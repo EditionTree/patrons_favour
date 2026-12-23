@@ -8,7 +8,12 @@ Turns an Obsidian session note into a short cinematic trailer for your players, 
 
 See [an example](examples/the-drowned-bell/) made from the [example vault](examples/vault/).
 
-## Install
+## Two ways to make one
+
+- **The engine** ([engine/](engine/)) turns a storyboard file into a longer, moodier trailer on your own computer, with no AI needed. See [its example](examples/drowned-bell-cinematic/). This is where the project is heading: [the plan](docs/SPEC.md).
+- **The `/trailer` skill**, described below, is the original version for Claude Code.
+
+## Install the skill
 
 Copy `skills/trailer` (and `skills/trailer-slim`, if you want it on its own) into `~/.claude/skills/`. You need Node.js 22+ and FFmpeg. The full workflow also uses Hyperframes, which `npx hyperframes doctor` checks.
 
@@ -45,6 +50,8 @@ Use Obsidian's official [Importer](https://obsidian.md/help/import/onenote) plug
 
 | Path | What it is |
 |---|---|
+| `engine/` | storyboard to video, without AI |
+| `docs/SPEC.md` | what this is becoming, and what is left |
 | `skills/trailer/` | full skill: story, Hyperframes, narration |
 | `skills/trailer-slim/` | single-file version for newer models, which `/trailer` switches to on its own |
 | `skills/trailer/scripts/prepare_source.mjs` | the spoiler filter |

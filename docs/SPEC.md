@@ -1,0 +1,82 @@
+# Product spec (draft 2)
+
+Status: draft for the GM to review. It replaces the original one-command brief.
+
+## What it is
+
+A free tool that turns an Obsidian vault into a cinematic trailer that never spoils the story. It runs on the user's own computer. AI makes it quicker to use, but is never required.
+
+For version one, the user is a **D&D or tabletop GM** making something for their players: a session intro, a "previously on", a campaign promo or a one-shot teaser. Fantasy writers are next, and nothing in the design should rule them out.
+
+## Principles
+
+1. **The program does the work.** Reading the vault, hiding secrets, checking, drawing, mixing and rendering are ordinary code. An AI may only write or edit the storyboard file.
+2. **One plain file is the trailer.** `trailer.json` lists the scenes, words, pictures and sounds. A person, a form or any AI can write it, and all get the same result.
+3. **Unsure means secret.** The filter hides anything not marked for players. This is code, so it holds whichever AI is used, or none.
+4. **Local by default.** No account, upload or tracking. If someone uses an online AI, only the player-safe text is meant for it.
+5. **Feedback is normal.** Nobody gets it right first time. Changing one line must be quick, so unchanged scenes are reused.
+6. **The GM's own material.** Their words and pictures come first. The tool animates pictures and draws scenery, but never invents a character's portrait or a plot point.
+
+## How people use it
+
+| | They need | How the storyboard gets written |
+|---|---|---|
+| **No AI** | the tool | a template and a form in the browser, filled from the player-safe notes |
+| **Any chat AI** (ChatGPT, Claude, Gemini, or a local model) | the tool and a chat window | the tool writes a prompt file; they paste it in, then save the reply |
+| **An AI agent** (Claude Code, Codex and similar) | the tool and the agent | the agent interviews them, edits the file and runs the commands |
+
+All three share the same steps:
+
+1. **Gather.** The filter reads the vault and writes the player-safe text. The GM checks it.
+2. **Interview.** What do the players already know? Which moment stayed with them? What is the mood? What must not even be hinted at?
+3. **Storyboard.** Every line and scene is shown as text and still pictures. The GM approves it before the slow render. A picture can spoil as much as a line can: a moving light in a maze gives away that something is in there.
+4. **Voice.** Record the lines on a phone, use the free local voice, or have none.
+5. **Render and revise.** Watch it, change it, and only the changed scenes are redrawn.
+
+## Where it stands
+
+| Part | State |
+|---|---|
+| Spoiler filter | works, tested |
+| Vault templates and OneNote route | works, tested |
+| Storyboard file, checker, 11 effects, sound mix, render | works, tested on Linux only |
+| Local narrator and whisper | works; optional and needs Python |
+| Filter output to storyboard | **missing** |
+| Templates, browser form, chat prompt | **missing** |
+| Installer; Windows and Mac tests | **missing** |
+| `/trailer` skill | still uses the old seven-beat, one-shot workflow |
+
+## Milestones
+
+**1. Works without AI, from the command line.** `trailer new` picks a template (session intro, recap, campaign promo or one-shot) and fills it from the player-safe notes. The checker also flags any withheld name used on screen.
+*Done when a GM with no AI turns the example vault into a video using only the README.*
+
+**2. Studio.** A page served from the user's own computer: edit lines, choose effects, click a picture to place its lamps, see stills, record a voice, render.
+*Done when the same GM never has to open the JSON file.*
+
+**3. Any AI.** A prompt file for chat windows, `AGENTS.md` for agents, and `/trailer` rewritten to interview, storyboard and revise with the same commands.
+*Done when two AIs from different companies, and one local model, each write a storyboard that passes the checker.*
+
+**4. Easy to install.** One command, or a download, for Windows and Mac. It says what is missing and how to get it.
+*Done when someone who doesn't write code installs it without help.*
+
+**5. Public release.** Tested on two real campaigns with different moods, credits and licences checked, example trailers, then the repository goes public.
+
+## Known limits
+
+- Without AI, results depend on the template and the user's own words. It will look good, but won't be as tailored.
+- Effects are general. A scene unique to one story still needs new code, by a person or an AI.
+- Landscape 1920×1080 only for now.
+- One minute of video took about 3.5 minutes to draw on a 4-core machine with no graphics card. Not yet timed on an ordinary PC.
+- No AI here can judge how the voice and music feel. The GM has to listen.
+
+## Out of scope for version one
+
+An Obsidian plugin, AI-generated pictures or video, hosting, accounts and payment.
+
+## Decisions needed
+
+1. Is version one for tabletop GMs only? *Suggested: yes.*
+2. Is the browser form (milestone 2) essential for the first public release? *Suggested: yes, or people without AI are left editing JSON.*
+3. What is it called? The repository is DM_companion, but the tool makes trailers.
+4. Which trailer is the public showcase? It must use only artwork we have the right to publish.

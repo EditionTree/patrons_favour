@@ -1,0 +1,307 @@
+{
+  "fps": 30,
+  "scenes": [
+    {
+      "id": "opening",
+      "effect": "page",
+      "seconds": 8.5,
+      "image": "images/saltmere-map.jpg",
+      "captions": [
+        {
+          "text": "Six nights running,\na bell has tolled\nfrom beneath the harbour\nat Saltmere.",
+          "at": 1.4,
+          "y": 360
+        }
+      ],
+      "sounds": [
+        {
+          "name": "bell-toll",
+          "at": 0.6,
+          "gain": -6
+        }
+      ]
+    },
+    {
+      "id": "tide",
+      "effect": "flow",
+      "seconds": 7.5,
+      "image": "images/saltmere-map.jpg",
+      "opening": [
+        [
+          649,
+          0
+        ],
+        [
+          665,
+          75
+        ],
+        [
+          741,
+          119
+        ],
+        [
+          837,
+          146
+        ],
+        [
+          901,
+          199
+        ],
+        [
+          923,
+          245
+        ],
+        [
+          981,
+          345
+        ],
+        [
+          855,
+          370
+        ],
+        [
+          672,
+          409
+        ],
+        [
+          501,
+          455
+        ],
+        [
+          398,
+          473
+        ],
+        [
+          363,
+          496
+        ],
+        [
+          352,
+          560
+        ],
+        [
+          398,
+          610
+        ],
+        [
+          439,
+          713
+        ],
+        [
+          421,
+          805
+        ],
+        [
+          306,
+          862
+        ],
+        [
+          283,
+          919
+        ],
+        [
+          295,
+          999
+        ],
+        [
+          1600,
+          999
+        ],
+        [
+          1600,
+          0
+        ]
+      ],
+      "centre": [
+        1130,
+        420
+      ],
+      "speed": 0.8,
+      "camera": {
+        "from": [
+          900,
+          480,
+          1.25
+        ],
+        "to": [
+          860,
+          470,
+          1.5
+        ]
+      },
+      "captions": [
+        {
+          "text": "Each morning the tide stands higher,\nand another house is empty.",
+          "at": 1.2
+        }
+      ],
+      "sounds": [
+        {
+          "name": "drone",
+          "at": 0,
+          "gain": -3
+        }
+      ]
+    },
+    {
+      "id": "lamps",
+      "effect": "room",
+      "seconds": 8.5,
+      "image": "images/quay.jpg",
+      "lights": [
+        {
+          "x": 1010,
+          "y": 455,
+          "radius": 60,
+          "outAt": 2.0
+        },
+        {
+          "x": 920,
+          "y": 435,
+          "radius": 75,
+          "outAt": 2.9
+        },
+        {
+          "x": 1120,
+          "y": 420,
+          "radius": 95,
+          "outAt": 3.8
+        },
+        {
+          "x": 760,
+          "y": 395,
+          "radius": 120,
+          "outAt": 4.7
+        },
+        {
+          "x": 1290,
+          "y": 365,
+          "radius": 150,
+          "outAt": 5.6
+        },
+        {
+          "x": 470,
+          "y": 320,
+          "radius": 200,
+          "outAt": 6.5
+        }
+      ],
+      "camera": {
+        "from": [
+          850,
+          470,
+          1.08
+        ],
+        "to": [
+          820,
+          450,
+          1.3
+        ]
+      },
+      "captions": [
+        {
+          "text": "“I counted six.\nPlease don’t let me count another.”",
+          "at": 1.2,
+          "delivery": "whisper"
+        }
+      ]
+    },
+    {
+      "id": "keeper",
+      "effect": "room",
+      "seconds": 7.5,
+      "image": "images/bellkeeper.jpg",
+      "camera": {
+        "from": [
+          900,
+          480,
+          1.1
+        ],
+        "to": [
+          950,
+          470,
+          1.45
+        ]
+      },
+      "captions": [
+        {
+          "text": "Something walks the harbour floor,\nand it is keeping time.",
+          "at": 1.2
+        }
+      ],
+      "sounds": [
+        {
+          "name": "heartbeat",
+          "at": 3.6
+        }
+      ]
+    },
+    {
+      "id": "seventh",
+      "effect": "figure",
+      "seconds": 9.5,
+      "image": "images/bell.png",
+      "coldAt": 4.2,
+      "dustAt": 6,
+      "captions": [
+        {
+          "text": "If the bell rings\na seventh time,\nSaltmere goes under.",
+          "at": 1.2,
+          "y": 430
+        }
+      ],
+      "sounds": [
+        {
+          "name": "bell-toll",
+          "at": 5.9,
+          "gain": 3
+        },
+        {
+          "name": "boom",
+          "at": 6
+        }
+      ]
+    },
+    {
+      "id": "warning",
+      "effect": "ink",
+      "seconds": 5.5,
+      "captions": [
+        {
+          "text": "Don’t count\nthe tolls.",
+          "at": 1
+        }
+      ]
+    },
+    {
+      "id": "title",
+      "effect": "title",
+      "seconds": 10,
+      "emblem": "images/bell.png",
+      "title": "The Drowned Bell",
+      "subtitle": "A one-shot in Saltmere",
+      "date": "Saturday 16 January 2027",
+      "credit": "Music: “Darkest Child” and “Long Note Two” by Kevin MacLeod (incompetech.com), CC BY 4.0, edited",
+      "fadeOut": 2,
+      "sounds": [
+        {
+          "name": "boom",
+          "at": 0
+        }
+      ]
+    }
+  ],
+  "music": [
+    {
+      "file": "bundled:darkest-child",
+      "until": "seventh"
+    },
+    {
+      "file": "bundled:long-note-two",
+      "scene": "seventh",
+      "at": 5.5,
+      "fadeIn": 0.05,
+      "fadeOut": 4
+    }
+  ]
+}

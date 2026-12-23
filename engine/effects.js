@@ -1,0 +1,163 @@
+// One function per effect: draw(scene, u, seconds, images). u is seconds since the scene began.
+// Options are described in engine/README.md. Defaults must always give a usable picture.
+import { W, H, g, cl, lin, ss, mix, rng, canvas, noiseTile, flicker, wander, cover, wash, floorShade, motes, parchmentBg, lightPool, caption, COLOURS } from './draw.js';
+import { shade } from './shaders.js';
+const memo = new Map(), once = (key, f) => { if (!memo.has(key)) memo.set(key, f()); return memo.get(key); };
+const say = (s, u, D, base) => (s.captions ?? []).forEach((c) => caption(c, u, D, base));
+const IT = { italic: true };
+/** Camera move as [x, y, zoom] in picture pixels, where zoom 1 just fills the frame. */
+function camera(s, img, u, D) {
+  const mid = [img.width / 2, img.height / 2, 1.06], a = s.camera?.from ?? mid, b = s.camera?.to ?? [a[0], a[1], a[2] + .14], k = lin(u, 0, D), fill = Math.max(W / img.width, H / img.height);
+  const z = Math.max(1, mix(a[2], b[2], k)) * fill, hw = W / 2 / z, hh = H / 2 / z;
+  return [cl(mix(a[0], b[0], k), hw, img.width - hw), cl(mix(a[1], b[1], k), hh, img.height - hh), z];
+}
+
+/** An object (book, letter, relic) floating over a backdrop. */
+function float(s, u, D, I) {
+  if (I.backdrop) { g.save(); g.globalAlpha = .42; cover(I.backdrop, 1.12 + u * .012); g.restore(); }
+  motes(u, 60, '#cfd6e6', .5, 4, .3);
+  if (I.image) { const h = 680 * (1 + u * .025), w = h * I.image.width / I.image.height; g.save(); g.shadowColor = 'rgba(0,0,0,.9)'; g.shadowBlur = 80; g.translate(W / 2, H / 2 - 6 * Math.sin(u * .6)); g.rotate(-.012 + u * .003); const k = Math.min(1, 1500 / w); g.drawImage(I.image, -w * k / 2, -h * k / 2, w * k, h * k); g.restore(); }
+  if (s.captions?.length) floorShade(.9, 700); say(s, u, D, IT);
+}
+/** A candlelit parchment page with an engraving on one side. */
+function page(s, u, D, I) {
+  parchmentBg(u); const left = s.side === 'left';
+  if (I.image) {
+    const e = once(I.image, () => { const k = 1000 / Math.max(I.image.width, I.image.height), w = I.image.width * k | 0, h = I.image.height * k | 0; return canvas(w, h, (x) => { x.drawImage(I.image, 0, 0, w, h); x.globalCompositeOperation = 'destination-in'; x.translate(w / 2, h / 2); x.scale(w / 2, h / 2); const q = x.createRadialGradient(0, 0, .6, 0, 0, 1); q.addColorStop(0, '#000'); q.addColorStop(1, 'transparent'); x.fillStyle = q; x.fillRect(-1, -1, 2, 2); }); });
+    const z = (.92 + u * .008) * (s.scale ?? 1); g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(e, (left ? 500 : 1425) - e.width * z / 2, 545 - e.height * z / 2 + Math.sin(u * .7) * 8, e.width * z, e.height * z); g.restore();
+  }
+  lightPool(u); say(s, u, D, { place: left ? 'right' : 'left', width: 780, colour: 'ink', size: 72, shadow: 0, italic: true });
+}
+/** A picture of a room whose lights flicker, and can go out. With no lights it is a slow push-in on any picture. */
+function room(s, u, D, I) {
+  const im = I.image, k0 = im.width / 1536, a = new Float32Array(64);
+  (s.lights ?? []).slice(0, 16).forEach((l, i) => {
+    let v = flicker(u + 5, i + 1); const o = l.outAt; if (o != null) v = u < o ? v * (1 + .35 * ss(u, o - .18, o)) : Math.max(.012, 1.3 * Math.exp(-(u - o) * 13));
+    a.set([l.x, l.y, l.radius ?? 110 * k0, v], i * 4);
+  });
+  shade('room', u + 5, W, H, { cam: camera(s, im, u, D), L: a, dim: [im.width, im.height], k0 }, { A: im });
+  motes(u, 50, '#ffcf8a', .7, 5, .4); if (s.captions?.length) floorShade(); say(s, u, D, IT);
+}
+/** Part of a picture (sky, sea, portal) swirls while the rest stays still. */
+function flow(s, u, D, I) {
+  const im = I.image, k0 = im.width / 1536, dim = [im.width, im.height];
+  const { mask, fill } = once(s, () => {
+    const mask = canvas(...dim, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); if (I.mask) return x.drawImage(I.mask, 0, 0, w, h); x.fillStyle = '#fff'; if (!s.opening) return x.fillRect(0, 0, w, h); x.filter = `blur(${2 * k0}px)`; x.beginPath(); s.opening.forEach((p, i) => i ? x.lineTo(...p) : x.moveTo(...p)); x.fill(); });
+    // Spread the moving part's colours outwards, so the still part never smears into it.
+    const cut = canvas(...dim, (x, w, h) => { x.drawImage(mask, 0, 0); const d = x.getImageData(0, 0, w, h); for (let i = 0; i < d.data.length; i += 4) d.data[i + 3] = d.data[i] > 235 ? 255 : 0; x.putImageData(d, 0, 0); x.globalCompositeOperation = 'source-in'; x.drawImage(im, 0, 0); });
+    const fill = canvas(...dim, (x) => { x.drawImage(im, 0, 0); for (const b of [90, 45, 22, 10, 4]) { x.filter = `blur(${b * k0}px)`; for (let i = 0; i < 5; i++) x.drawImage(cut, 0, 0); } x.filter = 'none'; x.drawImage(cut, 0, 0); });
+    return { mask, fill };
+  });
+  const fl = (s.flashes ?? []).reduce((a, x) => a + (u > x ? Math.exp(-(u - x) * 5) : 0), 0), c = s.centre ?? [im.width / 2, im.height / 2], fa = s.flashAt ?? [...c, 250 * k0];
+  shade('flow', u + 3, W, H, { cam: camera(s, im, u, D), dim, k0, speed: s.speed ?? 1, swirl: [...c, s.clockwise ? -1 : 1], flash: [fa[0], fa[1], fa[2] ?? 250 * k0, Math.min(1.2, fl)] }, { A: im, B: fill, M: mask });
+  if (s.captions?.length) floorShade(.95, 620); say(s, u, D, IT);
+}
+/** Broken pieces of several pictures drift apart in the dark. */
+function shards(s, u, D, I) {
+  g.fillStyle = '#0a0705'; g.fillRect(0, 0, W, H); const im = I.images ?? [];
+  const list = once(s, () => { const r = rng(21); return Array.from({ length: 13 }, (_, i) => { const n = 3 + (r() * 3 | 0), pg = [], R = 150 + r() * 170, a0 = r() * 6.3; for (let k = 0; k < n; k++) { const a = a0 + (k + r() * .55) / n * 6.283; pg.push([Math.cos(a) * R * (.65 + r() * .5), Math.sin(a) * R * (.65 + r() * .5)]); } return { pg, x: [.12, .32, .52, .72, .9, .2, .42, .64, .84, .1, .36, .6, .88][i] * W, y: (i < 5 ? .2 : i < 9 ? .5 : .8) * H + (r() - .5) * 120, rot: (r() - .5) * .5, sx: r(), sy: r(), z: .6 + r() * .7, d: r() }; }); });
+  list.forEach((p, i) => {
+    const a = ss(u, p.d * 2.2, p.d * 2.2 + .9), m = im[i % im.length]; if (!a || !m) return;
+    g.save(); g.globalAlpha = a; g.translate(p.x + (p.x - W / 2) * .028 * u, p.y + (p.y - H / 2) * .028 * u + Math.sin(u * .35 + p.d * 9) * 10); g.rotate(p.rot + u * .02 * (p.d - .5)); g.scale(p.z, p.z); g.beginPath(); p.pg.forEach((q, k) => k ? g.lineTo(...q) : g.moveTo(...q)); g.closePath();
+    g.save(); g.clip(); const q = Math.max(900 / m.width, 900 / m.height), w = m.width * q, h = m.height * q; g.drawImage(m, -w * (.3 + .4 * p.sx), -h * (.3 + .4 * p.sy), w, h); g.restore();
+    g.strokeStyle = 'rgba(255,226,160,.75)'; g.lineWidth = 2; g.shadowColor = '#ffb84d'; g.shadowBlur = 14; g.stroke(); g.restore();
+  });
+  const q = g.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, 900); q.addColorStop(0, 'rgba(8,5,3,.88)'); q.addColorStop(.5, 'rgba(8,5,3,.5)'); q.addColorStop(1, 'rgba(8,5,3,.1)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
+  say(s, u, D, { place: 'centre', size: 84 });
+}
+/** A bright drawing on black becomes a figure of light, can turn cold, and can crumble to dust. */
+function figure(s, u, D, I) {
+  const im = I.image, cold = s.coldAt == null ? 0 : ss(u, s.coldAt, s.coldAt + 1.4), die = s.dustAt == null ? -9 : u - s.dustAt;
+  const { warm, blue, pts } = once(s, () => {
+    const tint = (f) => canvas(im.width, im.height, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'multiply'; x.fillStyle = f(x, h); x.fillRect(0, 0, w, h); });
+    const warm = tint((x, h) => { const q = x.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#fff1c9'); q.addColorStop(.6, '#ffc970'); q.addColorStop(1, '#c9791f'); return q; }), blue = tint(() => '#b9cbe8');
+    const w = 374, h = Math.max(1, Math.round(w * im.height / im.width)), d = canvas(w, h, (x) => x.drawImage(warm, 0, 0, w, h)).getContext('2d').getImageData(0, 0, w, h).data, r = rng(5), pts = [];
+    for (let i = 0; i < 900000 && pts.length < 16000; i++) { const x = r() * w | 0, y = r() * h | 0, l = d[(y * w + x) * 4]; if (l > 60 && r() * 255 < l) pts.push([x / w, y / h, l / 255, r(), r(), r()]); }
+    return { warm, blue, pts };
+  });
+  if (I.backdrop) { g.save(); cover(I.backdrop, 1.2 + u * .014, -u * 5); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${mix(84, 5, cold)},${mix(82, 6, cold)},${mix(118, 12, cold)})`; g.fillRect(0, 0, W, H); g.restore(); } else motes(u, 90, '#cfd6e6', .4, 4, .4 * (1 - .8 * cold));
+  const z = 1 + u * .012 + .2 * cold, hh = Math.min(940, 900 * im.height / im.width) * z, ww = hh * im.width / im.height, x0 = (s.side === 'left' ? 560 : s.side === 'centre' ? 960 : 1310) - ww / 2, y0 = 560 - hh * .48;
+  const v = ss(u, .1, 2) * (1 - ss(die, 0, .8)); g.save(); g.globalCompositeOperation = 'screen';
+  if (v > 0) { const d = (m, a) => { if (a > .005) { g.globalAlpha = a; g.drawImage(m, x0, y0, ww, hh); } }; d(warm, v * (1 - cold) * .85); d(blue, v * cold * .62); g.filter = 'blur(20px)'; d(warm, v * (1 - cold) * .3); d(blue, v * cold * .22); } g.restore();
+  if (die > -.1) { g.save(); g.globalCompositeOperation = 'lighter'; for (const p of pts) { const k = cl((die - p[3] * 1.1 - (1 - p[1]) * .4 + .35) / 4), a = (1 - k) * ss(die, -.1, .3) * Math.min(1, p[2] * 1.2); if (a < .01) continue; const e = k * k, q = 1.8 + p[5] * 3; g.globalAlpha = a; g.fillStyle = cold > .5 ? (p[4] > .5 ? '#c9d6ea' : '#8fa3c4') : (p[4] > .5 ? '#ffd98a' : '#d08a34'); g.fillRect(x0 + p[0] * ww + e * (p[4] - .35) * 420 + Math.sin(p[3] * 30 + k * 4) * 26 * k, y0 + p[1] * hh + e * (300 + p[5] * 700), q, q); } g.restore(); }
+  if (s.side !== 'left' && s.side !== 'centre') { const q = g.createLinearGradient(0, 0, 1100, 0); q.addColorStop(0, 'rgba(2,2,8,.85)'); q.addColorStop(1, 'rgba(2,2,8,0)'); g.fillStyle = q; g.fillRect(0, 0, 1100, H); }
+  if (s.side === 'centre') floorShade();
+  say(s, u, D, { place: s.side === 'left' ? 'right' : s.side === 'centre' ? 'low' : 'left', width: 800, size: 84 });
+}
+/** Falling down a stone shaft with glowing veins. */
+function shaft(s, u, D) {
+  g.fillStyle = '#020204'; g.fillRect(0, 0, W, H); const vein = s.vein ?? [255, 176, 70], N = 17, cx = W / 2 + Math.sin(u * .33) * 50, cy = H / 2 + Math.cos(u * .27) * 32, pos = .55 * u + .0225 * u * u, dark = 1 - .6 * ss(u, D * .55, D);
+  const rings = once('rings', () => { const r = rng(33); return Array.from({ length: 46 }, () => ({ c: Array.from({ length: 4 }, () => { let a = r() * 6.283, rad = 0; return Array.from({ length: 6 }, () => { const p = [a, rad]; a += (r() - .5) * .16; rad += .18 + r() * .08; return p; }); }), j: Array.from({ length: 40 }, () => r()), rot: r() * 6 })); });
+  g.save();
+  for (let i = 0; i <= N; i++) {
+    const z = i + 1 - pos % 1, n = Math.floor(pos) + i, R = 820 / z, R2 = 820 / (z + 1), cr = rings[n % 46]; if (z < .02) continue;
+    const l = Math.pow(cl(1 - z / N), 1.5) * dark * ss(z, .05, .7), rot = cr.rot + u * .02; g.beginPath();
+    for (let k = 0; k <= 40; k++) { const a = k / 40 * 6.283 + rot, rr = R * (1 + (cr.j[k % 40] - .5) * .05); g[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+    const q = g.createRadialGradient(cx, cy, R2 * .9, cx, cy, R * 1.03); q.addColorStop(0, `rgb(${4 + 8 * l | 0},${6 + 15 * l | 0},${12 + 24 * l | 0})`); q.addColorStop(.86, `rgb(${14 + 42 * l | 0},${13 + 38 * l | 0},${20 + 50 * l | 0})`); q.addColorStop(1, `rgb(${20 + 105 * l | 0},${18 + 94 * l | 0},${26 + 118 * l | 0})`); g.fillStyle = q; g.fill(); g.strokeStyle = 'rgba(0,0,0,.9)'; g.lineWidth = Math.max(1, 12 / z); g.stroke();
+    g.globalCompositeOperation = 'lighter';
+    for (const p of cr.c) { g.beginPath(); p.forEach(([a, r], k) => { const rr = 820 / Math.max(.05, z + 1 - r); g[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a + rot) * rr, cy + Math.sin(a + rot) * rr); }); g.strokeStyle = `rgba(${vein},${Math.min(1, l * (.55 + .45 * Math.sin(u * 1.7 + n * 1.3)) * 1.5).toFixed(3)})`; g.lineWidth = Math.max(.8, 6 / z); g.stroke(); }
+    g.globalCompositeOperation = 'source-over';
+  }
+  g.restore(); const q = g.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, 900); q.addColorStop(0, 'rgba(0,0,0,.72)'); q.addColorStop(.55, 'rgba(0,0,0,.42)'); q.addColorStop(1, 'rgba(0,0,0,.05)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
+  say(s, u, D, { place: 'centre', italic: true });
+}
+/** Walking through winding stone corridors, with nothing at the end to give the way. */
+function corridor(s, u, D) {
+  shade('corridor', u, 1280, 720, { z0: 3 + u * 1.45 * (s.speed ?? 1), seen: ss(u, .1, 1.8) * (.9 + .12 * wander(u * 2.2, 3)), stone: s.stone ?? [.58, .47, .36] });
+  if (s.captions?.length) floorShade(.9, 700); say(s, u, D, IT);
+}
+/** Eyes open in the dark, blink, look at the viewer and vanish. */
+function eyes(s, u, D) {
+  const under = s.where !== 'dark', rgb = s.colour ?? [222, 158, 40], a = s.openAt ?? D * .5, gone = s.closeAt ?? D - 1;
+  g.save(); const z = 1 + u * .012; g.translate(W / 2, 740); g.scale(z, z); g.translate(-W / 2, -740);
+  if (under) g.drawImage(once('bed', bed), 0, 0); else { g.fillStyle = '#020203'; g.fillRect(-99, -99, W + 200, H + 200); motes(u, 40, '#8fa3c4', .3, 6, .25); }
+  const b = a + (gone - a) * .5; let o = ss(u, a, a + 1) * .8; if (u > b) o = u < b + .08 ? .8 * (1 - lin(u, b, b + .08)) : ss(u, b + .15, b + .29); if (u > gone) o = 1 - ss(u, gone, gone + .09);
+  const look = mix(-.75, 0, ss(u, b + .05, b + .15)), y = (under ? 748 : 620) + Math.sin(u * 1.6) * 2.5; for (const sd of [-1, 1]) eye(W / 2 + sd * 118, y, 50, o, look, .8 + .2 * ss(u, b, b + .3), -sd, rgb, s.pupil ?? 'slit');
+  g.restore(); say(s, u, D, { place: 'high', size: 92, italic: true });
+}
+function eye(x, y, s, open, look, br, sd, [r, gr, b], pupil) {
+  if (open <= .01) return; g.save(); g.translate(x, y); g.globalCompositeOperation = 'lighter'; const h = g.createRadialGradient(0, 0, 0, 0, 0, s * 3.4); h.addColorStop(0, `rgba(${r},${gr},${b},${.24 * br * open})`); h.addColorStop(1, `rgba(${r},${gr},${b},0)`); g.fillStyle = h; g.fillRect(-s * 4, -s * 4, s * 8, s * 8); g.globalCompositeOperation = 'source-over';
+  const o = open * s * .56, cx = look * s * .25; g.rotate(.13 * sd); g.beginPath(); g.moveTo(-s * 1.02, 0); g.bezierCurveTo(-s * .5, -o * 1.35, s * .5, -o * 1.35, s * 1.02, 0); g.bezierCurveTo(s * .5, o * 1.2, -s * .5, o * 1.2, -s * 1.02, 0); g.clip(); g.fillStyle = '#0d0702'; g.fillRect(-s * 2, -s, s * 4, s * 2);
+  const q = g.createRadialGradient(cx, 0, s * .06, cx, 0, s * .68), lift = (v) => mix(v, 255, .6) | 0; q.addColorStop(0, `rgba(${lift(r)},${lift(gr)},${lift(b)},${br})`); q.addColorStop(.5, `rgba(${r},${gr},${b},${br})`); q.addColorStop(.85, `rgba(${r * .5 | 0},${gr * .4 | 0},${b * .3 | 0},${br})`); q.addColorStop(1, '#120600'); g.fillStyle = q; g.beginPath(); g.arc(cx, 0, s * .68, 0, 7); g.fill();
+  g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 1.2; for (let i = 0; i < 30; i++) { const a = i * .2094; g.beginPath(); g.moveTo(cx + Math.cos(a) * s * .2, Math.sin(a) * s * .2); g.lineTo(cx + Math.cos(a + .06) * s * .62, Math.sin(a + .06) * s * .62); g.stroke(); }
+  g.fillStyle = '#030100'; g.beginPath(); g.ellipse(cx, 0, s * (pupil === 'round' ? .27 : .115), s * (pupil === 'round' ? .27 : .5), 0, 0, 7); g.fill(); g.fillStyle = 'rgba(235,240,255,.85)'; g.beginPath(); g.arc(cx - s * .2, -s * .2, s * .065, 0, 7); g.fill();
+  const lid = g.createLinearGradient(0, -o, 0, o); lid.addColorStop(0, 'rgba(0,0,0,.75)'); lid.addColorStop(.45, 'rgba(0,0,0,0)'); g.fillStyle = lid; g.fillRect(-s * 2, -o * 1.1, s * 4, o * 2.2); g.restore();
+}
+const bed = () => canvas(W, H, (x) => {
+  x.fillStyle = '#050608'; x.fillRect(0, 0, W, H); const r = rng(4), fl = x.createLinearGradient(0, 800, 0, H); fl.addColorStop(0, '#0a0c10'); fl.addColorStop(1, '#1d232c'); x.fillStyle = fl; x.fillRect(0, 800, W, 280);
+  for (let i = -14; i <= 14; i++) for (const [d, c, w] of [[0, 'rgba(0,0,0,.75)', 5], [5, 'rgba(120,140,165,.10)', 2]]) { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(960 + d + i * 88, 800); x.lineTo(960 + d + i * 158, H); x.stroke(); }
+  x.globalAlpha = .2; x.globalCompositeOperation = 'overlay'; x.drawImage(noiseTile(40, 64), 0, 800, W, 900); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  const gp = x.createLinearGradient(0, 560, 0, 905); gp.addColorStop(.75, '#000'); gp.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gp; x.fillRect(0, 560, W, 345);
+  const hem = Array.from({ length: 193 }, (_, i) => [i * 10, 604 + 9 * Math.sin(i * .043 + 1) + 5 * Math.abs(Math.sin(i * .125 + .4)) + 3 * Math.abs(Math.sin(i * .31))]), trace = (dy = 0) => hem.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1] + dy));
+  x.save(); x.beginPath(); trace(); x.lineTo(W, 0); x.lineTo(0, 0); x.clip(); x.fillStyle = '#10141b'; x.fillRect(0, 0, W, 700);
+  for (let i = 0; i < 46; i++) { const X = r() * W, w = 26 + r() * 80, q = x.createLinearGradient(X - w, 0, X + w, 0); q.addColorStop(0, 'transparent'); q.addColorStop(.5, r() > .5 ? 'rgba(96,114,142,.17)' : 'rgba(0,0,0,.42)'); q.addColorStop(1, 'transparent'); x.save(); x.transform(1, 0, (r() - .5) * .09, 1, 0, 0); x.fillStyle = q; x.fillRect(X - w, 0, w * 2, 700); x.restore(); }
+  const tp = x.createLinearGradient(0, 0, 0, 640); tp.addColorStop(0, 'rgba(2,3,5,.96)'); tp.addColorStop(.6, 'rgba(2,3,5,.62)'); tp.addColorStop(1, 'rgba(2,3,5,.12)'); x.fillStyle = tp; x.fillRect(0, 0, W, 700); x.restore();
+  x.setLineDash([9, 7]); x.strokeStyle = 'rgba(120,140,170,.16)'; x.lineWidth = 1.5; for (const d of [-26, -34]) { x.beginPath(); trace(d); x.stroke(); } x.setLineDash([]); x.strokeStyle = 'rgba(130,152,184,.22)'; x.lineWidth = 2; x.beginPath(); trace(); x.stroke();
+  const v = x.createRadialGradient(960, 720, 300, 960, 720, 1150); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.93)'); x.fillStyle = v; x.fillRect(0, 0, W, H);
+});
+/** Words written on a page as you watch. */
+function ink(s, u, D) {
+  parchmentBg(u, .85); lightPool(u, 860, 580, 1.35);
+  for (const c of s.captions ?? []) {
+    const rows = c.text.split('\n'), size = c.size ?? 118; let at = c.at;
+    rows.forEach((row, i) => {
+      g.save(); g.font = `italic ${size}px Fell`; const fit = Math.min(1, (1500 - i * 200) / g.measureText(row).width); g.font = `italic ${size * fit}px Fell`; const w = g.measureText(row).width, need = row.length * (c.perLetter ?? .1), k = lin(u, at, at + need), x = 300 + i * 240, y = (rows.length > 1 ? 500 : 570) + i * size * 1.36;
+      if (u >= at) { g.save(); g.beginPath(); g.rect(x - 30, y - size * 1.2, w * k + 30 + (k === 1 ? 60 : 0), size * 1.9); g.clip(); g.fillStyle = '#1c0d05'; g.fillText(row, x, y); g.restore(); if (k < 1) { g.fillStyle = '#120803'; g.beginPath(); g.arc(x + w * k, y - 24 + Math.sin(k * 70) * 26, 6, 0, 7); g.fill(); } }
+      g.restore(); at += need + .15;
+    });
+  }
+}
+/** The last card: emblem, title, subtitle, date and credit. */
+function title(s, u, D, I) {
+  if (I.backdrop) { g.save(); g.globalAlpha = .3; cover(I.backdrop, 1.15 + u * .012); g.restore(); } motes(u, 120, '#ffb45a', 1.2, 31, .9);
+  let y = 560;
+  if (I.emblem) {
+    const e = once(I.emblem, () => canvas(I.emblem.width, I.emblem.height, (x, w, h) => { x.drawImage(I.emblem, 0, 0); const d = x.getImageData(0, 0, w, h); for (let i = 0; i < d.data.length; i += 4) { d.data[i + 3] = Math.max(d.data[i], d.data[i + 1], d.data[i + 2]) * d.data[i + 3] / 255; d.data[i] = 236; d.data[i + 1] = 200; d.data[i + 2] = 128; } x.putImageData(d, 0, 0); }));
+    const k = 470 / Math.max(e.width, e.height) * (1.1 - .1 * ss(u, 0, 2.4) + u * .004); g.save(); g.translate(W / 2, 320); g.rotate(s.spin ? -.4 * (1 - ss(u, 0, 3.4)) : 0); g.shadowColor = '#ff9d33'; g.shadowBlur = 46 + 14 * Math.sin(u * 2); g.drawImage(e, -e.width * k / 2, -e.height * k / 2, e.width * k, e.height * k); g.restore(); y = 735;
+  }
+  g.save(); g.globalAlpha = ss(u, .1, 1.6); g.textAlign = 'center'; g.letterSpacing = '10px'; g.font = '150px FellSC'; g.font = `${150 * Math.min(1, 1660 / g.measureText(s.title).width)}px FellSC`; g.shadowColor = 'rgba(0,0,0,.95)'; g.shadowBlur = 30; g.fillStyle = COLOURS.gold; g.fillText(s.title, W / 2 + 5, y); g.restore();
+  if (s.subtitle) caption({ text: s.subtitle, at: 2.6, x: W / 2, y: y + 100, size: 54, colour: 'brass', spacing: 3, pace: .12 }, u, D);
+  if (s.date) caption({ text: s.date, at: 4.6, x: W / 2, y: y + 208, size: 62, colour: 'gold', caps: true, spacing: 8, fade: 1.1 }, u, D);
+  if (s.credit) caption({ text: s.credit, at: 3.6, x: W / 2, y: 1026, size: 24, colour: 'dim', pace: .01, shadow: 10 }, u, D);
+}
+export const EFFECTS = { float, page, room, flow, shards, figure, shaft, corridor, eyes, ink, title };

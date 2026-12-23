@@ -12,9 +12,15 @@ These outrank everything else.
 - Don't commit real session notes, or trailers made from them, unless the GM asks. `examples/` is invented.
 - Use images from the vault only. Never generate them.
 
+## Where this is going
+
+`docs/SPEC.md` is the draft plan: a tool that runs on people's own computers, with AI optional. `engine/` is its core. Anything an AI does must also be possible by editing `trailer.json`, so put new abilities in the engine, not in a prompt.
+
 ## Working on the code
 
-- Test with `node --test tests/*.test.mjs`. Node 22+, no dependencies to install.
+- Test with `node --test tests/*.test.mjs`. Node 22+. The filter has no dependencies. The engine needs `npm install`, FFmpeg and Chrome or Edge.
+- The engine must work on Windows and Mac: no shell commands, no Unix-only paths. Neither has been tested yet.
+- A new effect goes in `engine/effects.js`, in `NEEDS` in `engine/storyboard.mjs`, and in the table in `engine/README.md`. It must draw something sensible with only its required options.
 - After changing `skills/trailer/slim.md`, copy it to `skills/trailer-slim/SKILL.md`. After changing `skills/trailer/scripts/prepare_source.mjs`, copy it to `skills/trailer-slim/scripts/`. A test fails if they differ.
 - Property names are plain: `type`, not `trailer_type`. They are listed in `skills/trailer/references/note-schema.md`.
 - A missing optional property must never make a trailer fail.

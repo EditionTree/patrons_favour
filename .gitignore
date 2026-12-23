@@ -1,0 +1,4 @@
+node_modules/
+.trailer-cache/
+stills/
+__pycache__/

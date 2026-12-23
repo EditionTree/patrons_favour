@@ -1,0 +1,75 @@
+// Draws frames in the user's own browser and joins them with FFmpeg. Nothing leaves the computer.
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { ffmpeg, ffmpegPipe } from './ffmpeg.mjs';
+import { mix } from './mix.mjs';
+import { ENGINE, inside } from './storyboard.mjs';
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml' };
+function serve({ board, root }) {
+  const server = http.createServer((q, r) => {
+    let p; try { p = decodeURIComponent(q.url.split('?')[0]); } catch { r.writeHead(400); return r.end(); }
+    if (p === '/storyboard.json') { r.writeHead(200, { 'content-type': TYPES['.json'] }); return r.end(JSON.stringify(board)); }
+    const f = p.startsWith('/engine/') ? inside(ENGINE, p.slice(8)) : p.startsWith('/project/') ? inside(root, p.slice(9)) : null, type = f && TYPES[path.extname(f).toLowerCase()];
+    if (!type) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': type }); fs.createReadStream(f).pipe(r);
+  });
+  return new Promise((ok) => server.listen(0, '127.0.0.1', () => ok(server)));
+}
+async function launch() {
+  const need = createRequire(import.meta.url); let pw; for (const m of ['playwright-core', 'playwright']) { try { pw = need(m); break; } catch { /* try the next */ } }
+  if (!pw) throw new Error('Run "npm install" in this folder first.');
+  const own = process.env.TRAILER_BROWSER, tries = own ? [{ executablePath: own }] : [{ channel: 'chrome' }, { channel: 'msedge' }, {}]; let last;
+  for (const t of tries) { try { return await pw.chromium.launch(t); } catch (e) { last = e; } }
+  throw new Error(`Couldn't start Chrome or Edge. Install one, or set TRAILER_BROWSER to its program file.\n${last?.message.split('\n')[0]}`);
+}
+async function open(server) {
+  const browser = await launch(), page = await browser.newPage({ viewport: { width: 1920, height: 1080 } }), faults = []; page.on('pageerror', (e) => faults.push(e.message));
+  try { await page.goto(`http://127.0.0.1:${server.address().port}/engine/page.html`); await page.waitForFunction(() => 'shot' in window, null, { timeout: 20000 }); await page.evaluate(() => window.ready); } catch (e) { await browser.close(); throw new Error(faults[0] ?? e.message); }
+  return { browser, shot: async (n, u) => Buffer.from(await page.evaluate(([n, u]) => window.shot(n, u), [n, u]), 'base64') };
+}
+const hash = (...parts) => { const h = createHash('sha256'); for (const p of parts) h.update(p).update('\0'); return h.digest('hex').slice(0, 20); };
+function sceneKey(s, fps, root, engine) {
+  const { captions, sounds, id, start, firstFrame, ...look } = s, files = ['image', 'backdrop', 'mask', 'emblem'].map((k) => s[k]).concat(s.images ?? []).filter(Boolean);
+  return hash(engine, String(fps), JSON.stringify([look, (captions ?? []).map(({ voice, delivery, ...c }) => c)]), ...files.map((f) => fs.readFileSync(inside(root, f))));
+}
+const workers = () => Number(process.env.TRAILER_WORKERS) || Math.max(1, Math.min(4, Math.floor(os.cpus().length * .75), Math.floor(os.totalmem() / 2 ** 31)));
+
+/** One picture from the middle of each scene (or at given times), plus a contact sheet. */
+export async function stills(project, out, times) {
+  fs.mkdirSync(out, { recursive: true }); const { board } = project, server = await serve(project); let view;
+  const want = times?.length ? times.map((t) => { const s = board.scenes.findLast((x) => x.start <= t) ?? board.scenes[0]; return [board.scenes.indexOf(s), Math.min(t - s.start, s.seconds - .01)]; }) : board.scenes.map((s, i) => [i, s.effect === 'room' ? s.seconds * .5 : s.seconds * .72]);
+  const files = [];
+  try { view = await open(server); for (const [k, [n, u]] of want.entries()) { const f = path.join(out, `${String(k + 1).padStart(2, '0')}-${board.scenes[n].id}.jpg`); fs.writeFileSync(f, await view.shot(n, u)); files.push(f); } } finally { await view?.browser.close(); server.close(); }
+  const cols = Math.min(3, files.length);
+  ffmpeg(['-f', 'image2pipe', '-c:v', 'mjpeg', '-r', '1', '-i', '-', '-vf', `scale=640:-1,tile=${cols}x${Math.ceil(files.length / cols)}:padding=6`, '-frames:v', '1', '-update', '1', path.join(out, 'contact-sheet.jpg')], Buffer.concat(files.map((f) => fs.readFileSync(f))));
+  return files;
+}
+/** Render the video. A scene that hasn't changed is reused from the cache. */
+export async function render(project, out, { log = () => {}, cache = path.join(project.root, '.trailer-cache') } = {}) {
+  const { board, root } = project, { fps } = board; fs.mkdirSync(cache, { recursive: true }); fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+  const engine = hash(...['draw.js', 'shaders.js', 'effects.js', 'page.js', 'render.mjs'].map((f) => fs.readFileSync(path.join(ENGINE, f)))), clips = [], todo = [];
+  board.scenes.forEach((s, n) => { const key = sceneKey(s, fps, root, engine); for (let a = 0, i = 0; a < s.frames; a += 90, i++) { const file = path.join(cache, `${key}-${i}.mp4`); clips.push(file); if (!fs.existsSync(file)) todo.push({ n, from: a, to: Math.min(a + 90, s.frames), file }); } });
+  const jobs = [...new Map(todo.map((j) => [j.file, j])).values()], total = jobs.length, changed = new Set(jobs.map((j) => j.n)).size; let done = 0;
+  log(total ? `Drawing ${changed} of ${board.scenes.length} scenes` : 'No scene has changed, so only the sound is remade');
+  if (total) {
+    const server = await serve(project), views = [];
+    const work = async () => {
+      const view = await open(server); views.push(view);
+      for (let j; (j = jobs.shift());) {
+        const tmp = `${j.file}.${process.pid}.tmp.mp4`, p = ffmpegPipe(['-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(fps), '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '22', '-maxrate', '8M', '-bufsize', '16M', '-pix_fmt', 'yuv420p', '-threads', '1', tmp]); let err = ''; p.stderr.on('data', (d) => err += d); p.stdin.on('error', () => {});
+        const ended = new Promise((ok, bad) => { p.on('error', bad); p.on('close', (c) => c ? bad(new Error(`FFmpeg failed: ${err}`)) : ok()); }); ended.catch(() => {});
+        try { for (let f = j.from; f < j.to; f++) if (!p.stdin.write(await view.shot(j.n, f / fps))) await Promise.race([new Promise((r) => p.stdin.once('drain', r)), ended]); } catch (e) { p.kill(); throw e; }
+        p.stdin.end(); await ended; fs.renameSync(tmp, j.file); log(`  ${Math.round(++done / total * 100)}%`);
+      }
+    };
+    try { await Promise.all(Array.from({ length: Math.min(workers(), total) }, work)); } finally { await Promise.all(views.map((v) => v.browser.close())); server.close(); }
+  }
+  log('Mixing sound'); const wav = path.join(cache, 'sound.wav'), list = path.join(cache, 'clips.txt'); for (const w of mix(project, wav)) log(`Check: ${w}`);
+  fs.writeFileSync(list, clips.map((f) => `file '${path.basename(f)}'`).join('\n'));
+  ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '224k', '-movflags', '+faststart', path.resolve(out)]);
+  return { out, seconds: project.seconds, changed };
+}
