@@ -1,0 +1,10 @@
+DM Companion is free software under the MIT licence. It comes with other people's work:
+
+FFmpeg 7.1.1, which makes the videos, is a separate program under the GNU General Public License, version 3.
+  Its source code: https://github.com/FFmpeg/FFmpeg/releases/tag/n7.1.1
+  This build, with the source of its parts: https://www.gyan.dev/ffmpeg/builds/
+Node.js, which runs the program: see Node.js.txt.
+Playwright (playwright-core), which draws the scenes: Apache License 2.0, in app\node_modules\playwright-core.
+Fonts: SIL Open Font License 1.1, in app\engine\fonts\OFL.txt.
+Music: Kevin MacLeod (incompetech.com), CC BY 4.0. Any trailer that uses it must keep the credit.
+  See app\engine\music\README.md and app\skills\trailer\assets\README.md.

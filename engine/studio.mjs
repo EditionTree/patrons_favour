@@ -21,7 +21,11 @@ const HEARD = { 'audio/webm': '.webm', 'audio/ogg': '.ogg', 'audio/mp4': '.m4a',
 class Refused extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
 const readJson = (f, fallback) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fallback; } };
 /** Write whole or not at all, so closing the Studio mid-save can't lose a storyboard. */
-function writeJson(file, value) { const tmp = `${file}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + '\n'); fs.renameSync(tmp, file); }
+function writeJson(file, value) {
+  const tmp = `${file}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + '\n');
+  // On Windows, a virus checker or OneDrive can hold a file for a moment.
+  for (let i = 0; ; i++) try { fs.renameSync(tmp, file); return; } catch (e) { if (i >= 20 || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50); }
+}
 const one = (v) => String((Array.isArray(v) ? v[0] : v) ?? '');
 
 /** Session and campaign notes in a vault, newest first. Secret ones are named only by their reason. */
@@ -48,9 +52,13 @@ export function badName(name) {
 /** The vault a folder is inside, or null. */
 function vaultAround(dir) { for (let d = dir; ; d = path.dirname(d)) { if (fs.existsSync(path.join(d, '.obsidian'))) return d; if (path.dirname(d) === d) return null; } }
 /** Where people keep documents. On Windows, OneDrive often takes the folder over. */
-const documents = () => [process.env.OneDrive && path.join(process.env.OneDrive, 'Documents'), path.join(os.homedir(), 'Documents'), os.homedir()].find((d) => d && fs.existsSync(d));
+const documents = () => [process.env.DM_DOCUMENTS, process.env.OneDrive && path.join(process.env.OneDrive, 'Documents'), path.join(os.homedir(), 'Documents'), os.homedir()].find((d) => d && fs.existsSync(d));
 
-export function studio({ out = path.resolve('trailer-output'), log = () => {} } = {}) {
+const EXAMPLE = path.join(ENGINE, '../examples/vault');
+
+/** present(n) is told how many pages are open each time that changes. */
+export function studio({ out = path.resolve('trailer-output'), log = () => {}, present = () => {} } = {}) {
+  const pages = new Set();
   const token = randomBytes(24).toString('hex'), prefs = path.join(out, 'studio.json'); let project = null, job = null;
   const lengths = new Map();
   /** Seconds of sound in a recording. Browser recordings don't say, so it is decoded and counted. */
@@ -91,9 +99,9 @@ export function studio({ out = path.resolve('trailer-output'), log = () => {} } 
   const NAMES = { intro: 'Session intro', recap: 'Previously on…', promo: 'Campaign promo', oneshot: 'One-shot teaser' };
 
   const GET = {
-    start: () => ({ templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: NAMES[id], about: t.about })), moods: options(STYLES).map((m) => ({ ...m, font: STYLES[m.id].font })), paces: options(PACES), voices: options(VOICES), fonts: options(FONTS), lengths: LENGTHS, needs: NEEDS, vaults: (readJson(prefs, {}).vaults ?? []).filter((v) => fs.existsSync(v)), projects: projects(), out, documents: documents(), slash: path.sep, ffmpeg: hasFfmpeg(), narrator: narrator.installed() }),
+    start: () => ({ templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: NAMES[id], about: t.about })), moods: options(STYLES).map((m) => ({ ...m, font: STYLES[m.id].font })), paces: options(PACES), voices: options(VOICES), fonts: options(FONTS), lengths: LENGTHS, needs: NEEDS, vaults: (readJson(prefs, {}).vaults ?? []).filter((v) => fs.existsSync(v)), projects: projects(), out, documents: documents(), example: fs.existsSync(EXAMPLE) ? EXAMPLE : null, slash: path.sep, ffmpeg: hasFfmpeg(), narrator: narrator.installed() }),
     folder: (q) => { const f = folder(q.get('path')); const drives = process.platform === 'win32' && path.dirname(f) === f ? 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((d) => `${d}:\\`).filter((d) => fs.existsSync(d) && d !== f) : []; let list; try { list = fs.readdirSync(f, { withFileTypes: true }); } catch { throw new Refused(`This computer won't let me look in ${f}.`); } return { path: f, up: path.dirname(f) === f ? null : path.dirname(f), vault: fs.existsSync(path.join(f, '.obsidian')), folders: [...drives.map((d) => ({ name: d, path: d, vault: false })), ...list.filter((e) => e.isDirectory() && !/^[.$]/.test(e.name)).map((e) => ({ name: e.name, path: path.join(f, e.name), vault: fs.existsSync(path.join(f, e.name, '.obsidian')) }))].sort((a, b) => b.vault - a.vault || a.name.localeCompare(b.name)) }; },
-    notes: (q) => { const v = vaultAt(q.get('vault')); remember(v); return { vault: v, notes: notesIn(v) }; },
+    notes: (q) => { const v = vaultAt(q.get('vault')); if (path.relative(EXAMPLE, v)) remember(v); return { vault: v, notes: notesIn(v) }; },
     plan: (q) => { const v = vaultAt(q.get('vault')); return { vault: v, files: dashboard(v, { title: titled(q.get('title')), dry: true }) }; },
     project: () => (need(), view()), job: status,
     source: () => ({ text: fs.readFileSync(path.join(need(), 'player-safe-source.md'), 'utf8') }),
@@ -129,6 +137,7 @@ export function studio({ out = path.resolve('trailer-output'), log = () => {} } 
     install: () => begin('install', (t) => narrator.install(t)),
     speak: () => { need(); const b = board(); if (!narrator.toSpeak(b).length) throw new Refused('Choose a computer voice first.'); if (!narrator.installed()) throw new Refused('Set up the computer voice first.'); return begin('speak', async (t) => { t.log('Reading the lines'); await narrator.speak(b, project, t); save({ board: b, changed: 'all' }); }); },
     render: () => { need(); const { errors } = view(); if (errors.length) throw new Refused(errors[0]); const target = file(); return begin('render', (t) => { t.log('Opening the drawing board'); return narrator.run(process.execPath, [path.join(ENGINE, 'cli.mjs'), 'render', target], { onStart: t.onStart, onLine: (l) => { const p = l.match(/^\s*(\d+)%/); if (p) t.percent(p[1] * .95); else if (/^Check:/.test(l)) t.note(l.slice(7)); else if (!/^Done/.test(l)) t.log(l.trim()); } }); }); },
+    reveal: () => { const f = path.join(need(), 'trailer.mp4'); if (!fs.existsSync(f)) throw new Refused('Make the trailer first.'); reveal(f); return {}; },
     stop: () => { if (job?.state === 'running') { job.state = 'stopped'; job.text = 'Stopped'; job.child?.kill(); } return status(); },
   };
   const idle = () => { if (job?.state === 'running' && job.kind !== 'install') throw new Refused('Wait until the trailer has finished being made, or stop it.', 409); };
@@ -149,6 +158,7 @@ export function studio({ out = path.resolve('trailer-output'), log = () => {} } 
       if (q.headers.host !== `127.0.0.1:${port}` || (q.headers.origin && q.headers.origin !== home)) return reply(403, { error: 'Not allowed.' });
       if (p === '/' && same(url.searchParams.get('key'))) { r.writeHead(302, { location: '/', 'set-cookie': `studio${port}=${token}; HttpOnly; SameSite=Strict; Path=/`, 'referrer-policy': 'no-referrer' }); return r.end(); }
       if (!same(new RegExp(`(?:^|; )studio${port}=([^;]*)`).exec(q.headers.cookie ?? '')?.[1])) { r.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }); return r.end('Open DM Companion with the link shown in its window.'); }
+      if (p === '/api/alive' && q.method === 'GET') { r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); r.write(':\n\n'); pages.add(r); present(pages.size); r.on('close', () => { pages.delete(r); present(pages.size); }); return; }
       if (p.startsWith('/api/')) {
         const name = p.slice(5), table = q.method === 'GET' ? GET : q.method === 'POST' ? POST : {}; if (!Object.hasOwn(table, name)) return reply(404, { error: 'There is nothing here.' });
         const type = (q.headers['content-type'] ?? '').split(';')[0].trim(), raw = q.method === 'POST' ? await body(q) : null, json = type === 'application/json'; let data = {}; if (json && raw.length) try { data = JSON.parse(raw); } catch { throw new Refused('That request was garbled.'); }
@@ -161,7 +171,12 @@ export function studio({ out = path.resolve('trailer-output'), log = () => {} } 
       if (!f) return reply(404, { error: 'There is nothing here.' }); send(q, r, f);
     } catch (e) { if (r.headersSent) return r.destroy(); if (!(e instanceof Refused) && !e.message) log(e); reply(e.status ?? 400, { error: e.message }); }
   });
-  return { server, token, stop: () => { POST.stop(); server.close(); server.closeAllConnections?.(); }, listen: (port = 0) => new Promise((ok, bad) => server.once('error', bad).listen(port, '127.0.0.1', () => ok(`http://127.0.0.1:${server.address().port}/?key=${token}`))) };
+  return { server, token, watching: () => pages.size, stop: () => { POST.stop(); server.close(); server.closeAllConnections?.(); }, listen: (port = 0) => new Promise((ok, bad) => server.once('error', bad).listen(port, '127.0.0.1', () => ok(`http://127.0.0.1:${server.address().port}/?key=${token}`))) };
+}
+/** Show a file in the computer's own file browser. */
+function reveal(file) {
+  const [cmd, args, o] = process.platform === 'win32' ? ['explorer.exe', [`/select,"${file}"`], { windowsVerbatimArguments: true }] : process.platform === 'darwin' ? ['open', ['-R', file]] : ['xdg-open', [path.dirname(file)]];
+  const p = spawn(cmd, args, { stdio: 'ignore', detached: true, ...o }); p.on('error', () => {}); p.unref();
 }
 /** Open a link in the usual browser. If that fails, the link is on screen to copy. */
 export function openBrowser(url) {

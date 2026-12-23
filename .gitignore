@@ -3,3 +3,4 @@ node_modules/
 stills/
 trailer-output*/
 __pycache__/
+build/

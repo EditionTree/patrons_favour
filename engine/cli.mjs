@@ -5,6 +5,7 @@ import { check, load, script } from './storyboard.mjs';
 const HELP = `Turn a storyboard into a trailer. Runs on this computer, with no AI and no account.
 
   node engine/cli.mjs studio                           set up a vault or make a trailer in your browser: start here
+  node engine/cli.mjs app                              the same in its own window, which stops when you close it
   node engine/cli.mjs vault  new "My Vault"             make an Obsidian vault with a campaign dashboard
   node engine/cli.mjs new    "Session 12.md"          write a first storyboard from your notes, without secrets
         --template intro | recap | promo | oneshot    --mood mysterious | dread | epic | whimsical | sombre
@@ -29,6 +30,7 @@ async function start() {
 try {
   if (cmd === 'vault') { const { run } = await import('../skills/trailer/scripts/setup_vault.mjs'); run(process.argv.slice(3)); process.exit(0); }
   if (cmd === 'new' && file) await start();
+  if (cmd === 'app') { const { app } = await import('./app.mjs'); await app(); process.exit(0); }
   if (cmd === 'studio') {
     const { studio, openBrowser } = await import('./studio.mjs'), args = process.argv.slice(3), quiet = args.includes('--no-open'), at = args.indexOf('--out');
     const s = studio({ ...(at >= 0 && args[at + 1] ? { out: path.resolve(args[at + 1]) } : {}), log: console.error }), url = await s.listen();

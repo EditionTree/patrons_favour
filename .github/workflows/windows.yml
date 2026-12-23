@@ -1,0 +1,49 @@
+name: Windows installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['engine/**', 'skills/trailer/**', 'installer/**', 'tests/**', 'examples/**', 'package*.json', '.github/workflows/windows.yml']
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.24.0
+      - run: npm ci
+      - name: Get Inno Setup
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress; if ($LASTEXITCODE) { exit 1 } }
+      - name: Build the installer
+        shell: pwsh
+        run: ./installer/build.ps1
+      - name: Run the tests
+        if: success() || failure()
+        shell: pwsh
+        run: |
+          $env:Path = "$PWD\build\download\ffmpeg-7.1.1-essentials_build\bin;$env:Path"
+          node --test --test-reporter=spec tests/engine.test.mjs tests/new.test.mjs tests/prepare_source.test.mjs tests/studio.test.mjs
+      - name: Install it, use it and remove it
+        if: success() || failure()
+        run: node installer/trial.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DM-Companion-Setup
+          path: build/DM-Companion-Setup.exe
+          compression-level: 0
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trial
+          path: build/trial
+          retention-days: 7
