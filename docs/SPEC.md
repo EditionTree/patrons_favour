@@ -78,6 +78,7 @@ An Obsidian plugin, AI-generated pictures or video, hosting, accounts and paymen
 
 ## Decided
 
+- The pages are designed for a PC: a monitor, mouse and keyboard. Phones are not a target.
 - One download, two tools on one start page: set up a vault, and make a trailer. Each works without the other. They share the note properties and the spoiler rules, so they stay in one repository.
 - Version one is for tabletop GMs only.
 - The browser form (milestone 2) must be in the first public release.

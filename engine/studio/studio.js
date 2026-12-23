@@ -13,7 +13,7 @@ const PAGES = { home: homePage, vault: () => vaultPage({ start: S.start, refresh
 function go(step) {
   silence(); say(''); S.step = step; const trailer = STEPS.some(([id]) => id === step); $('#where').textContent = trailer ? 'Make a trailer' : step === 'vault' ? 'Set up a vault' : ''; $('#home').hidden = step === 'home';
   fill($('#steps'), trailer && STEPS.map(([id, label], i) => h('li', {}, h('button', { disabled: id === 'style' ? !S.note : id !== 'note' && !S.view, 'aria-current': id === step ? 'step' : null, onclick: act(async () => { await settle(); go(id); }) }, `${i + 1}. ${label}`))));
-  main.replaceChildren(...PAGES[step]()); window.scrollTo(0, 0);
+  document.body.classList.toggle('editing', step === 'scenes'); main.replaceChildren(...PAGES[step]()); window.scrollTo(0, 0);
 }
 const refresh = async () => { S.start = await api('start'); };
 async function openVault(path) { const r = await api(`notes?vault=${encodeURIComponent(path)}`); S.vault = r.vault; S.notes = r.notes; }
@@ -104,17 +104,37 @@ function scenesPage() {
   stage.addEventListener('load', async () => { const d = stage.contentDocument, st = d.createElement('style'); st.textContent = 'html,body{height:100%;overflow:hidden}canvas{width:100%!important;height:100%!important;display:block}'; d.head.append(st); for (let i = 0; i < 200 && !stage.contentWindow?.draw; i++) await new Promise((r) => setTimeout(r, 50)); try { await stage.contentWindow.ready; still(); thumbs(); } catch (e) { say(e.message, true); } });
   desk.play = h('button', { className: 'main', onclick: () => player.on ? halt() : player.start(S.scene, S.scene) }, 'Play scene'); desk.all = h('button', { onclick: () => player.on ? halt() : player.start(0, B().scenes.length - 1) }, 'Play all');
   desk.undo = h('button', { disabled: !S.undo.length, onclick: act(async () => { await settle(); const x = S.undo.pop(); if (!x) return; S.view.board = JSON.parse(x); S.scene = Math.min(S.scene, B().scenes.length - 1); await save([], true); go('scenes'); }) }, 'Undo');
-  desk.list = h('ol', { className: 'scenes', 'aria-label': 'Scenes' }); desk.editor = h('div'); desk.facts = h('div'); desk.voice = h('div'); desk.more = h('div'); const same = (label, id) => ({ id: '', label: `Same as mood (${label})` });
+  desk.list = h('ol', { className: 'scenes', 'aria-label': 'Scenes' }); dragging(desk.list); desk.editor = h('div'); desk.facts = h('div'); desk.voice = h('div'); desk.more = h('div'); const same = (label, id) => ({ id: '', label: `Same as mood (${label})` });
   const bar = () => h('div', { className: 'bar' }, choose('Mood', o.moods, b.style, act2((v) => look({ style: v }).then(() => go('scenes'))), false), choose('Pace', o.paces, b.pace, act2((v) => look({ pace: v })), false), choose('Voice', o.voices, b.voice ?? 'none', act2((v) => look({ voice: v })), false));
   const adjust = h('details', { open: Boolean(b.font || b.soundtrack) }, h('summary', {}, 'Adjust lettering and music'), h('div', { className: 'bar' }, choose('Lettering', [same(o.fonts.find((f) => f.id === STYLES[b.style ?? 'mysterious'].font).label), ...o.fonts], b.font ?? '', act2((v) => look({ font: v || null })), false), choose('Music', [same(STYLES[b.style ?? 'mysterious'].label), ...o.moods.map((m) => ({ id: m.id, label: `${m.label}: ${STYLES[m.id].tracks.map((t) => TRACKS[t]).join(', ')}` }))], b.soundtrack ?? '', act2((v) => look({ soundtrack: v || null })), false)));
-  const page = [h('section', { className: 'panel' }, bar(), adjust, desk.voice), S.told.length > 0 && h('details', { className: 'panel', open: true }, h('summary', {}, 'About this draft'), S.told.map((t) => h('p', { className: 'small' }, t)), h('button', { className: 'link', onclick: () => { S.told = []; go('scenes'); } }, 'Dismiss')),
-    h('div', { className: 'desk' }, h('div', {}, desk.list), h('div', {}, h('div', { className: 'stage' }, stage), h('div', { className: 'row', style: 'margin:12px 0 20px' }, desk.play, desk.all, desk.undo, h('div', { className: 'grow' }, desk.facts), h('button', { className: 'main', onclick: act(async () => { await settle(); go('make'); }) }, 'Next: make the trailer')), desk.editor, desk.more))].filter(Boolean);
+  const told = S.told.length > 0 && h('details', { className: 'panel', open: true }, h('summary', {}, 'About this draft'), S.told.map((t) => h('p', { className: 'small' }, t)), h('button', { className: 'link', onclick: () => { S.told = []; go('scenes'); } }, 'Dismiss'));
+  const page = [h('div', { className: 'desk' }, desk.list,
+    h('div', { className: 'middle' }, h('div', { className: 'stage' }, stage), h('div', { className: 'row controls' }, desk.play, desk.all, desk.undo, h('div', { className: 'grow' }, desk.facts), h('button', { className: 'main', onclick: act(async () => { await settle(); go('make'); }) }, 'Next →')),
+      h('section', { className: 'panel' }, h('h3', {}, 'Whole trailer'), bar(), adjust, desk.voice), told, h('p', { className: 'small quiet' }, 'Space plays the scene. ↑ and ↓ change scene. Ctrl+Z undoes. Drag a scene to move it.')),
+    h('div', { className: 'side' }, desk.editor, desk.more))];
   paint(); facts(); return page;
 }
 const act2 = (f) => async (v) => { try { await f(v); } catch (e) { say(e.message, true); go('scenes'); } };
+function showScene(i) { player.stop(); S.scene = i; marks(); editor(); still(); }
+const moveScene = (from, to) => edit((b) => { const [x] = b.scenes.splice(from, 1); b.scenes.splice(to, 0, x); S.scene = to; }, []);
+/** Drag a scene with the mouse. The title card always stays last. */
+function dragging(list) {
+  let from = -1; const card = (e) => e.target.closest?.('.card'), at = (c) => desk.cards.indexOf(c), clear = () => desk.cards.forEach((c) => c.classList.remove('before', 'after', 'held'));
+  const drop = (e) => { const c = card(e), i = at(c); if (from < 0 || i < 0) return null; const r = c.getBoundingClientRect(), after = e.clientY > r.top + r.height / 2 && i < desk.cards.length - 1; return { c, after, to: i + after - (from < i + after) }; };
+  list.addEventListener('dragstart', (e) => { from = at(card(e)); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', ''); card(e).classList.add('held'); });
+  list.addEventListener('dragover', (e) => { const d = drop(e); if (!d) return; e.preventDefault(); desk.cards.forEach((c) => c.classList.remove('before', 'after')); d.c.classList.add(d.after ? 'after' : 'before'); });
+  list.addEventListener('drop', (e) => { const d = drop(e); clear(); if (!d) return; e.preventDefault(); const was = from; from = -1; if (d.to !== was) moveScene(was, d.to); });
+  list.addEventListener('dragend', () => { from = -1; clear(); });
+}
+/** Keyboard shortcuts for the scene editor. They never take a key from a box someone is typing in. */
+document.addEventListener('keydown', (e) => {
+  if (S.step !== 'scenes' || !desk.cards || e.altKey || e.target.closest?.('input, textarea, select, summary')) return; const other = e.target.closest?.('button') && !e.target.closest('.card > button');
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); if (!e.repeat) desk.undo.click(); return; } if (e.ctrlKey || e.metaKey) return;
+  if (e.key === ' ' && !other) { e.preventDefault(); if (!e.repeat) (player.on ? halt() : desk.play.click()); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const i = S.scene + (e.key === 'ArrowDown' ? 1 : -1); if (!B().scenes[i]) return; showScene(i); if (document.activeElement?.closest('.card')) desk.cards[i].firstChild.focus(); }
+});
 function paint() {
   if (S.step !== 'scenes' || !desk.list) return; const { scenes } = B(); S.scene = Math.min(S.scene, scenes.length - 1); const old = new Map((desk.cards ?? []).map((c) => [c.dataset.id, c.querySelector('canvas')]));
-  desk.cards = scenes.map((s, i) => { const last = s.effect === 'title', at = i, move = (d) => edit((b) => { const [x] = b.scenes.splice(at, 1); b.scenes.splice(at + d, 0, x); S.scene = at + d; }, []); const c = h('li', { className: 'card' }, h('button', { 'aria-label': `Scene ${i + 1}: ${words(s)}`, onclick: () => { player.stop(); S.scene = i; marks(); editor(); still(); } }, old.get(s.id) ?? h('canvas', { width: 480, height: 270 }), h('span', { className: 'time' }, `${s.seconds.toFixed(1)} s`), h('span', { className: 'words' }, words(s))), !last && h('div', { className: 'moves' }, h('button', { disabled: i === 0, 'aria-label': `Move scene ${i + 1} up`, onclick: () => move(-1) }, '↑ Up'), h('button', { disabled: i >= scenes.length - 2, 'aria-label': `Move scene ${i + 1} down`, onclick: () => move(1) }, '↓ Down'), h('button', { disabled: scenes.length < 3, 'aria-label': `Remove scene ${i + 1}`, onclick: () => edit((b) => { b.scenes.splice(at, 1); S.scene = Math.max(0, at - 1); }, []) }, 'Remove'))); c.dataset.id = s.id; return c; });
+  desk.cards = scenes.map((s, i) => { const last = s.effect === 'title', at = i, move = (d) => moveScene(at, at + d); const c = h('li', { className: 'card', draggable: !last },  h('button', { 'aria-label': `Scene ${i + 1}: ${words(s)}`, onclick: () => showScene(i) }, old.get(s.id) ?? h('canvas', { width: 480, height: 270 }), h('span', { className: 'time' }, `${s.seconds.toFixed(1)} s`), h('span', { className: 'words' }, words(s))), !last && h('div', { className: 'moves' }, h('button', { disabled: i === 0, 'aria-label': `Move scene ${i + 1} up`, onclick: () => move(-1) }, '↑ Up'), h('button', { disabled: i >= scenes.length - 2, 'aria-label': `Move scene ${i + 1} down`, onclick: () => move(1) }, '↓ Down'), h('button', { disabled: scenes.length < 3, 'aria-label': `Remove scene ${i + 1}`, onclick: () => edit((b) => { b.scenes.splice(at, 1); S.scene = Math.max(0, at - 1); }, []) }, 'Remove'))); c.dataset.id = s.id; return c; });
   desk.list.replaceChildren(...desk.cards); marks(); editor(); extras();
 }
 const newId = () => { const have = new Set(B().scenes.map((s) => s.id)); let i = 1; while (have.has(`extra-${i}`)) i++; return `extra-${i}`; };
@@ -176,7 +196,7 @@ let makeBox;
 function makePage() {
   const v = S.view, all = v.board.scenes.flatMap((s) => s.effect === 'title' ? [[s.title, s.subtitle, s.date].filter(Boolean).join(' / ')] : [...(s.captions ?? [])].sort((a, b) => isLabel(b) - isLabel(a)).map((c) => c.text.replace(/\n/g, ' '))), show = (name, title) => { const box = h('details', { ontoggle: act(async () => { if (box.open && !box.querySelector('pre')) box.append(h('pre', {}, (await api(name)).text)); }) }, h('summary', {}, title)); return box; };
   makeBox = h('section', { className: 'panel' }); making();
-  return [h('section', { className: 'panel' }, h('h2', {}, 'Check it for spoilers'), h('p', { className: 'quiet' }, 'These are all the words your players will see.'), h('ol', { className: 'script' }, all.map((t) => h('li', {}, t))), show('source', 'Everything the draft was allowed to know'), show('held', 'What was held back from your note (contains spoilers)')), makeBox];
+  return [h('div', { className: 'halves' }, h('section', { className: 'panel' }, h('h2', {}, 'Check it for spoilers'), h('p', { className: 'quiet' }, 'These are all the words your players will see.'), h('ol', { className: 'script' }, all.map((t) => h('li', {}, t))), show('source', 'Everything the draft was allowed to know'), show('held', 'What was held back from your note (contains spoilers)')), makeBox)];
 }
 function making() {
   if (S.step !== 'make') return; const v = S.view, busy = S.job?.state === 'running', kind = S.job?.kind, needVoice = v.speak > 0;
