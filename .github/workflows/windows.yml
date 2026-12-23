@@ -38,8 +38,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: DM-Companion-Setup
-          path: build/DM-Companion-Setup.exe
+          name: Patrons-Favour-Setup
+          path: build/Patrons-Favour-Setup.exe
           compression-level: 0
           retention-days: 30
       - uses: actions/upload-artifact@v4
@@ -63,14 +63,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: DM-Companion-Setup
+          name: Patrons-Favour-Setup
       - run: |
           test "$TAG" = "v$(node -p "require('./package.json').version")"
           test -s "docs/releases/$TAG.md"
-          { cat "docs/releases/$TAG.md"; echo; echo "SHA-256 of the installer: \`$(sha256sum DM-Companion-Setup.exe | cut -d' ' -f1)\`"; } > notes.md
+          { cat "docs/releases/$TAG.md"; echo; echo "SHA-256 of the installer: \`$(sha256sum Patrons-Favour-Setup.exe | cut -d' ' -f1)\`"; } > notes.md
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" DM-Companion-Setup.exe
-            gh release edit "$TAG" --title "DM Companion ${TAG#v}" --notes-file notes.md
+            gh release upload "$TAG" Patrons-Favour-Setup.exe
+            gh release edit "$TAG" --title "Patron's Favour ${TAG#v}" --notes-file notes.md
           else
-            gh release create "$TAG" DM-Companion-Setup.exe --title "DM Companion ${TAG#v}" --notes-file notes.md --verify-tag
+            gh release create "$TAG" Patrons-Favour-Setup.exe --title "Patron's Favour ${TAG#v}" --notes-file notes.md --verify-tag
           fi

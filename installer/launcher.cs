@@ -1,4 +1,4 @@
-// "DM Companion.exe": starts the program without a terminal, and shows a message if it can't start.
+// "Patrons Favour.exe": starts the program without a terminal, and shows a message if it can't start.
 // Built with the compiler that comes with Windows, so keep to C# 5.
 using System;
 using System.Diagnostics;
@@ -8,17 +8,17 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("DM Companion")]
-[assembly: AssemblyProduct("DM Companion")]
+[assembly: AssemblyTitle("Patron's Favour")]
+[assembly: AssemblyProduct("Patron's Favour")]
 
 static class Launcher
 {
     [STAThread]
     static int Main()
     {
-        string here = AppDomain.CurrentDomain.BaseDirectory, data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DM Companion");
+        string here = AppDomain.CurrentDomain.BaseDirectory, data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Patrons Favour");
         // The installer looks for this name, so it can ask you to close the program before replacing it.
-        using (Mutex running = new Mutex(false, "DMCompanionRunning"))
+        using (Mutex running = new Mutex(false, "PatronsFavourRunning"))
         {
             StringBuilder said = new StringBuilder(); int code = 1;
             try
@@ -37,7 +37,7 @@ static class Launcher
                 }
             }
             catch (Exception e) { said.AppendLine(e.Message); }
-            if (code != 0) MessageBox.Show("DM Companion had to stop.\n\n" + said.ToString().Trim(), "DM Companion", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (code != 0) MessageBox.Show("Patron's Favour had to stop.\n\n" + said.ToString().Trim(), "Patron's Favour", MessageBoxButtons.OK, MessageBoxIcon.Error);
             GC.KeepAlive(running); return code;
         }
     }

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 
-const { env } = process, root = path.resolve(import.meta.dirname, '..'), shots = path.join(root, 'build/trial'), home = path.join(env.LOCALAPPDATA, 'Programs/DM Companion'), exe = path.join(home, 'DM Companion.exe'), data = path.join(env.LOCALAPPDATA, 'DM Companion'), note = path.join(data, 'open.json');
+const { env } = process, root = path.resolve(import.meta.dirname, '..'), shots = path.join(root, 'build/trial'), home = path.join(env.LOCALAPPDATA, 'Programs/Patrons Favour'), exe = path.join(home, 'Patrons Favour.exe'), data = path.join(env.LOCALAPPDATA, 'Patrons Favour'), note = path.join(data, 'open.json');
 fs.mkdirSync(shots, { recursive: true }); const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0)}s]`, ...a), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(what, f, ms = 60000) { for (const end = Date.now() + ms; Date.now() < end; await wait(250)) { const v = await f(); if (v) return v; } throw new Error(`Gave up waiting: ${what}`); }
 const ps = (c) => spawnSync('powershell', ['-NoProfile', '-Command', c], { encoding: 'utf8' }).stdout.trim();
@@ -13,8 +13,10 @@ const ps = (c) => spawnSync('powershell', ['-NoProfile', '-Command', c], { encod
 const bare = { ...env, DM_WINDOW_ARGS: '--remote-debugging-port=9333' }; for (const k of Object.keys(bare)) if (/^(path|node_.*|trailer_.*)$/i.test(k)) delete bare[k]; bare.Path = `${env.SystemRoot}\\System32;${env.SystemRoot}`;
 const start = () => { const p = spawn(exe, { env: bare, stdio: 'ignore' }); p.over = new Promise((r) => p.on('exit', r)); return p; };
 
-const setup = spawnSync(path.join(root, 'build/DM-Companion-Setup.exe'), ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=desktopicon', `/LOG=${path.join(shots, 'setup.log')}`]); assert.equal(setup.status, 0, 'the installer failed'); assert.ok(fs.existsSync(exe)); log('installed');
-for (const [n, d] of [['Start menu', ps('[Environment]::GetFolderPath("Programs")')], ['desktop', ps('[Environment]::GetFolderPath("Desktop")')]]) assert.ok(fs.existsSync(path.join(d, 'DM Companion.lnk')), `no ${n} icon`);
+// Leave what a test version, called DM Companion, would have left.
+const old = [path.join(env.LOCALAPPDATA, 'Programs/DM Companion/DM Companion.exe'), path.join(ps('[Environment]::GetFolderPath("Desktop")'), 'DM Companion.lnk')], kept = 'narrator/from-before.txt'; for (const f of [...old, path.join(env.LOCALAPPDATA, 'DM Companion', kept)]) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, 'old'); }
+const setup = spawnSync(path.join(root, 'build/Patrons-Favour-Setup.exe'), ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/TASKS=desktopicon', `/LOG=${path.join(shots, 'setup.log')}`]); assert.equal(setup.status, 0, 'the installer failed'); assert.ok(fs.existsSync(exe)); assert.ok(!old.some((f) => fs.existsSync(f)), 'the old version is still there'); assert.ok(fs.existsSync(path.join(data, kept)), 'the old settings were lost'); log('installed, in place of the old version');
+for (const [n, d] of [['Start menu', ps('[Environment]::GetFolderPath("Programs")')], ['desktop', ps('[Environment]::GetFolderPath("Desktop")')]]) assert.ok(fs.existsSync(path.join(d, "Patron's Favour.lnk")), `no ${n} icon`);
 let video, page, cdp;
 /** A picture for the results, and a small copy in the log, where it can be seen without a download. */
 const shot = async (name) => { await page.screenshot({ path: path.join(shots, `${name}.png`) }); console.log(`::group::PICTURE ${name}\n${(await page.screenshot({ type: 'jpeg', quality: 55 })).toString('base64')}\n::endgroup::`); };
@@ -39,7 +41,7 @@ try {
   await page.click('text=Next →'); await page.check('input[type=checkbox]'); await page.click('button.main:has-text("Make the trailer")'); await page.waitForSelector('.job'); await wait(8000);
   log('windows on screen while it works:', ps('(Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.ProcessName + ":" + $_.MainWindowTitle }) -join " | "'));
   await page.waitForSelector('video', { timeout: 420000 }); await wait(1000); log('trailer made, seconds:', await page.evaluate(() => document.querySelector('video').duration)); await shot('3-made');
-  const videos = path.join(ps('[Environment]::GetFolderPath("MyVideos")'), 'DM Companion'); video = fs.readdirSync(videos, { recursive: true }).map((f) => path.join(videos, f)).find((f) => path.basename(f) === 'trailer.mp4'); assert.ok(video); log('saved in', video); fs.copyFileSync(video, path.join(shots, 'trailer.mp4'));
+  const videos = path.join(ps('[Environment]::GetFolderPath("MyVideos")'), 'Patrons Favour'); video = fs.readdirSync(videos, { recursive: true }).map((f) => path.join(videos, f)).find((f) => path.basename(f) === 'trailer.mp4'); assert.ok(video); log('saved in', video); fs.copyFileSync(video, path.join(shots, 'trailer.mp4'));
   await page.click('text=Show in folder'); await wait(1500); await page.click('#steps button:has-text("Shape")'); await page.waitForSelector('.card'); await page.click('#steps button:has-text("Make")'); await page.check('input[type=checkbox]'); await page.click('text=Make it again'); await page.waitForSelector('.job'); await page.waitForSelector('video', { timeout: 120000 }); log('made again over the top');
   assert.deepEqual(faults, []); await page.close(); const t = Date.now(); assert.equal(await Promise.race([program.over, wait(90000)]), 0, 'closing the window should stop the program'); log(`stopped ${((Date.now() - t) / 1000).toFixed(0)}s after its window closed`); assert.ok(!fs.existsSync(note));
 } catch (e) { if (page) await shot('failed').catch(() => {}); console.log('Windows:', ps('(Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.ProcessName + ":" + $_.MainWindowTitle }) -join " | "')); throw e; } finally { await cdp?.close().catch(() => {}); }

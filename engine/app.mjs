@@ -1,4 +1,4 @@
-// Runs DM Companion as a program: its own window, no terminal, and it stops when the window is closed.
+// Runs Patron's Favour as a program: its own window, no terminal, and it stops when the window is closed.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -17,13 +17,13 @@ function browser() {
 /** Whether a copy that is already open answers at this link. */
 const answers = (url) => new Promise((ok) => { try { http.get(url, { timeout: 2000 }, (r) => { r.resume(); ok(r.statusCode === 302); }).on('error', () => ok(false)).on('timeout', function late() { this.destroy(); }); } catch { ok(false); } });
 /** The first folder that can be written to. Windows can block programs from Videos and Documents. */
-function writable(dirs) { for (const d of dirs) { if (!d) continue; try { fs.mkdirSync(d, { recursive: true }); const t = path.join(d, `.test-${process.pid}`); fs.writeFileSync(t, ''); fs.rmSync(t); return d; } catch { /* try the next */ } } throw new Error('DM Companion can\'t save files in your Videos folder or its own.'); }
+function writable(dirs) { for (const d of dirs) { if (!d) continue; try { fs.mkdirSync(d, { recursive: true }); const t = path.join(d, `.test-${process.pid}`); fs.writeFileSync(t, ''); fs.rmSync(t); return d; } catch { /* try the next */ } } throw new Error('Patron\'s Favour can\'t save files in your Videos folder or its own.'); }
 
 export async function app() {
-  const data = env.DM_DATA || (platform === 'win32' && env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'DM Companion') : path.join(os.homedir(), '.dm-companion')), note = path.join(data, 'open.json'); fs.mkdirSync(data, { recursive: true });
+  const data = env.DM_DATA || (platform === 'win32' && env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'Patrons Favour') : path.join(os.homedir(), '.patrons-favour')), note = path.join(data, 'open.json'); fs.mkdirSync(data, { recursive: true });
   const show = (url) => { const exe = browser(); if (!exe) { openBrowser(url); return null; } return spawn(exe, [`--app=${url}`, `--user-data-dir=${path.join(data, 'window')}`, '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--window-size=1600,1000', ...(env.DM_WINDOW_ARGS ? env.DM_WINDOW_ARGS.split(' ') : [])], { stdio: 'ignore' }).on('error', () => openBrowser(url)); };
   let old; try { old = JSON.parse(fs.readFileSync(note, 'utf8')).url; } catch { /* not open */ } if (old && await answers(old)) { show(old)?.unref(); return; }
-  const videos = env.DM_VIDEOS || path.join(os.homedir(), 'Videos'), out = writable([path.join(videos, 'DM Companion'), path.join(data, 'Trailers')]);
+  const videos = env.DM_VIDEOS || path.join(os.homedir(), 'Videos'), out = writable([path.join(videos, 'Patrons Favour'), path.join(data, 'Trailers')]);
   let child, timer, seen = false, finish; const over = new Promise((r) => { finish = r; }), quit = (why) => { clearTimeout(timer); finish(why); };
   // Reloading drops the page for a moment, and a sleeping PC for longer, so wait before stopping.
   const present = (n) => { clearTimeout(timer); if (n) { seen = true; return; } const closed = !child || child.exitCode !== null || child.signalCode !== null; timer = setTimeout(quit, closed ? 5000 : 45000); };

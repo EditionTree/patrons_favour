@@ -157,7 +157,7 @@ export function studio({ out = path.resolve('trailer-output'), log = () => {}, p
       // Another site can't reach this by pointing its own name here, or by posting to it from a page.
       if (q.headers.host !== `127.0.0.1:${port}` || (q.headers.origin && q.headers.origin !== home)) return reply(403, { error: 'Not allowed.' });
       if (p === '/' && same(url.searchParams.get('key'))) { r.writeHead(302, { location: '/', 'set-cookie': `studio${port}=${token}; HttpOnly; SameSite=Strict; Path=/`, 'referrer-policy': 'no-referrer' }); return r.end(); }
-      if (!same(new RegExp(`(?:^|; )studio${port}=([^;]*)`).exec(q.headers.cookie ?? '')?.[1])) { r.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }); return r.end('Open DM Companion with the link shown in its window.'); }
+      if (!same(new RegExp(`(?:^|; )studio${port}=([^;]*)`).exec(q.headers.cookie ?? '')?.[1])) { r.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }); return r.end('Open Patron\'s Favour with the link shown in its window.'); }
       if (p === '/api/alive' && q.method === 'GET') { r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); r.write(':\n\n'); pages.add(r); present(pages.size); r.on('close', () => { pages.delete(r); present(pages.size); }); return; }
       if (p.startsWith('/api/')) {
         const name = p.slice(5), table = q.method === 'GET' ? GET : q.method === 'POST' ? POST : {}; if (!Object.hasOwn(table, name)) return reply(404, { error: 'There is nothing here.' });

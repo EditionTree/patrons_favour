@@ -1,4 +1,4 @@
-# DM Companion
+<h1 align="center"><img src="docs/images/patrons-favour.png" alt="Patron's Favour" width="480"></h1>
 
 Two tools for tabletop GMs who keep their notes in Obsidian. Each works without the other, and both run on your own computer.
 
@@ -7,11 +7,11 @@ Two tools for tabletop GMs who keep their notes in Obsidian. Each works without 
 
 ## Install it on Windows
 
-Download `DM-Companion-Setup.exe` from the [latest release](https://github.com/EditionTree/DM_companion/releases/latest) and open it. It works on 64-bit Windows 10 and 11, installs for you alone, and brings everything it needs. Then open **DM Companion** from the Start menu.
+Download `Patrons-Favour-Setup.exe` from the [latest release](https://github.com/EditionTree/DM_companion/releases/latest) and open it. It works on 64-bit Windows 10 and 11, installs for you alone, and brings everything it needs. Then open **Patron's Favour** from the Start menu.
 
 Windows may say "Windows protected your PC", because the installer isn't signed. If you got the file from this repository, choose **More info**, then **Run anyway**.
 
-Your trailers are kept in `Videos\DM Companion`. Removing the program from Windows Settings leaves them, and your vaults, alone.
+Your trailers are kept in `Videos\Patrons Favour`. Removing the program from Windows Settings leaves them, and your vaults, alone.
 
 ## Run it from this folder
 
@@ -46,7 +46,7 @@ To see one filled in, open [examples/vault](examples/vault/) in Obsidian.
 3. Change the words, pictures and order of the scenes, and play them back.
 4. Check the words for spoilers, then make the video.
 
-It uses your own words and pictures and doesn't need AI. It runs on your computer, uploads nothing and never changes your vault. Trailers are kept in `Videos\DM Companion`, or in `trailer-output/` if you run it from this folder. Share only `trailer.mp4`, because the other files there contain spoilers.
+It uses your own words and pictures and doesn't need AI. It runs on your computer, uploads nothing and never changes your vault. Trailers are kept in `Videos\Patrons Favour`, or in `trailer-output/` if you run it from this folder. Share only `trailer.mp4`, because the other files there contain spoilers.
 
 The computer voice is optional. The Studio offers to download it (about 420 MB), and it then runs on your computer. It brings its own private copy of Python and doesn't touch any other. On a Mac, which is untested, it may also need Apple's command line tools.
 

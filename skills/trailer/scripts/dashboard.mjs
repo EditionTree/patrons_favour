@@ -42,7 +42,7 @@ const guide = (campaign) => `> [!warning] This board is for the GM
 
 \`secret: true\` hides a whole note, including its name. New NPCs, places and factions start that way, so untick it when players may see one. Look over the red **Trailer check** panel before you make a trailer.
 
-**5. Make a trailer.** Open DM Companion, choose **Make a trailer** and pick this vault. If you didn't use the Windows installer, run \`npm start\` in the tool's folder to open it.
+**5. Make a trailer.** Open Patron's Favour, choose **Make a trailer** and pick this vault. If you didn't use the Windows installer, run \`npm start\` in the tool's folder to open it.
 
 **6. Rearrange the board.** Drag and resize panels as you like. Updating the vault never overwrites this board.
 `;

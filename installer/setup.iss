@@ -4,11 +4,12 @@
 #endif
 [Setup]
 AppId={{6E0B6B1C-52C7-4B0C-9D0B-3B6E5C1C7D41}
-AppName=DM Companion
+AppName=Patron's Favour
 AppVersion={#AppVersion}
-AppPublisher=DM Companion
+AppPublisher=Patron's Favour
 VersionInfoVersion={#AppVersion}
-DefaultDirName={localappdata}\Programs\DM Companion
+DefaultDirName={localappdata}\Programs\Patrons Favour
+UsePreviousAppDir=no
 DisableProgramGroupPage=yes
 DisableDirPage=auto
 ; For this user only, so Windows doesn't ask for an administrator.
@@ -16,15 +17,17 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
-AppMutex=DMCompanionRunning
+; The second name is from before the program was called Patron's Favour.
+AppMutex=PatronsFavourRunning,DMCompanionRunning
 SetupIconFile=icon.ico
-UninstallDisplayIcon={app}\DM Companion.exe
-UninstallDisplayName=DM Companion
+WizardSmallImageFile=wizard.bmp
+UninstallDisplayIcon={app}\Patrons Favour.exe
+UninstallDisplayName=Patron's Favour
 WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir=..\build
-OutputBaseFilename=DM-Companion-Setup
+OutputBaseFilename=Patrons-Favour-Setup
 
 [Tasks]
 Name: desktopicon; Description: "Put an icon on the desktop"
@@ -32,20 +35,34 @@ Name: desktopicon; Description: "Put an icon on the desktop"
 [InstallDelete]
 ; An update must not leave files from the last version behind.
 Type: filesandordirs; Name: "{app}\app"
+; Test versions were called DM Companion.
+Type: filesandordirs; Name: "{localappdata}\Programs\DM Companion"
+Type: files; Name: "{autoprograms}\DM Companion.lnk"
+Type: files; Name: "{autodesktop}\DM Companion.lnk"
 
 [Files]
 Source: "..\build\app\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{autoprograms}\DM Companion"; Filename: "{app}\DM Companion.exe"
-Name: "{autodesktop}\DM Companion"; Filename: "{app}\DM Companion.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Patron's Favour"; Filename: "{app}\Patrons Favour.exe"
+Name: "{autodesktop}\Patron's Favour"; Filename: "{app}\Patrons Favour.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\DM Companion.exe"; Description: "Open DM Companion"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Patrons Favour.exe"; Description: "Open Patron's Favour"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-; Its own settings and the downloaded voice. Trailers, in Videos\DM Companion, are never removed.
-Type: filesandordirs; Name: "{localappdata}\DM Companion\window"
-Type: filesandordirs; Name: "{localappdata}\DM Companion\narrator"
-Type: files; Name: "{localappdata}\DM Companion\open.json"
-Type: dirifempty; Name: "{localappdata}\DM Companion"
+; Its own settings and the downloaded voice. Trailers, in Videos\Patrons Favour, are never removed.
+Type: filesandordirs; Name: "{localappdata}\Patrons Favour\window"
+Type: filesandordirs; Name: "{localappdata}\Patrons Favour\narrator"
+Type: files; Name: "{localappdata}\Patrons Favour\open.json"
+Type: dirifempty; Name: "{localappdata}\Patrons Favour"
+
+[Code]
+// Keep the settings and voice of a test version, which was called DM Companion.
+procedure CurStepChanged(Step: TSetupStep);
+var Was, Dest: String;
+begin
+  if Step <> ssInstall then exit;
+  Was := ExpandConstant('{localappdata}\DM Companion'); Dest := ExpandConstant('{localappdata}\Patrons Favour');
+  if DirExists(Was) and not DirExists(Dest) then RenameFile(Was, Dest);
+end;

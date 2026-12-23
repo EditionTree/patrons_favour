@@ -1,4 +1,4 @@
-DM Companion is free software under the MIT licence. It comes with other people's work:
+Patron's Favour is free software under the MIT licence. It comes with other people's work:
 
 FFmpeg 7.1.1, which makes the videos, is a separate program under the GNU General Public License, version 3.
   Its source code: https://github.com/FFmpeg/FFmpeg/releases/tag/n7.1.1

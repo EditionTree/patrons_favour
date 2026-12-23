@@ -81,11 +81,11 @@ An Obsidian plugin, AI-generated pictures or video, hosting, accounts and paymen
 
 - The pages are designed for a PC: a monitor, mouse and keyboard. Phones are not a target.
 - One download, two tools on one start page: set up a vault, and make a trailer. Each works without the other. They share the note properties and the spoiler rules, so they stay in one repository.
+- It is called Patron's Favour. File and folder names leave out the apostrophe.
 - Version one is for tabletop GMs only.
 - The browser form (milestone 2) must be in the first public release.
 - Vault setup includes a campaign dashboard, built on Obsidian's own features so nobody has to install a plugin.
 
 ## Decisions needed
 
-1. What is it called? The repository is DM_companion, but the tool makes trailers.
-2. Which trailer is the public showcase? It must use only artwork we have the right to publish.
+1. Which trailer is the public showcase? It must use only artwork we have the right to publish.

@@ -117,7 +117,7 @@ Record each line and save it under the name `script` gives you, such as `voice/h
 
 ## Settings
 
-`TRAILER_BROWSER` and `TRAILER_FFMPEG` point to those programs if they aren't found. `TRAILER_WORKERS` sets how many scenes are drawn at once. `TRAILER_NARRATOR` moves the computer voice, which is normally in `.dm-companion/narrator` in your home folder.
+`TRAILER_BROWSER` and `TRAILER_FFMPEG` point to those programs if they aren't found. `TRAILER_WORKERS` sets how many scenes are drawn at once. `TRAILER_NARRATOR` moves the computer voice, which is normally in `.patrons-favour/narrator` in your home folder.
 
 ## Licences
 

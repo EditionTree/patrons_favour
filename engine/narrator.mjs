@@ -10,7 +10,7 @@ import { ENGINE } from './storyboard.mjs';
 import { PACES, VOICES } from './styles.js';
 import { isLabel } from './timing.js';
 
-export const HOME = process.env.TRAILER_NARRATOR || path.join(os.homedir(), '.dm-companion', 'narrator');
+export const HOME = process.env.TRAILER_NARRATOR || path.join(os.homedir(), '.patrons-favour', 'narrator');
 const MODELS = 'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/', PYTHONS = 'https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.13.18+20261215-';
 /** Every download is an exact version, checked against its known SHA-256. */
 const MODEL = [

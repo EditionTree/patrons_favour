@@ -10,7 +10,7 @@ export function h(tag, props = {}, ...kids) {
 export const fill = (e, ...kids) => e.replaceChildren(...kids.flat(Infinity).filter((x) => x != null && x !== false));
 let hush; export function say(text, bad) { const p = $('#say'); p.textContent = text; p.className = bad ? 'bad' : ''; p.hidden = !text; clearTimeout(hush); if (text) hush = setTimeout(() => { p.hidden = true; }, bad ? 9000 : 4000); }
 export async function api(name, body, type) {
-  const r = await fetch(`/api/${name}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': type ?? 'application/json' }, body: type ? body : JSON.stringify(body) }).catch(() => { throw new Error('DM Companion has been closed. Start it again from its window.'); });
+  const r = await fetch(`/api/${name}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': type ?? 'application/json' }, body: type ? body : JSON.stringify(body) }).catch(() => { throw new Error('Patron\'s Favour has been closed. Start it again from its window.'); });
   const d = await r.json(); if (!r.ok) throw new Error(d.error); return d;
 }
 /** Run something from a button: block double clicks and show what went wrong. */
