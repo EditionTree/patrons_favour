@@ -56,5 +56,5 @@ test('every effect draws a picture', needsFfmpeg, async () => {
 test('rendering reuses scenes that have not changed', needsFfmpeg, async () => {
   const root = tmp(), board = { scenes: [{ effect: 'title', seconds: 1, title: 'One' }, { effect: 'title', seconds: 1, title: 'Two' }] }, out = path.join(root, 'out.mp4');
   assert.equal((await render(prepare(board, root), out)).changed, 2); board.scenes[1].title = 'Three'; assert.equal((await render(prepare(board, root), out)).changed, 1); assert.equal((await render(prepare(board, root), out)).changed, 0);
-  const r = spawnSync('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', out], { encoding: 'utf8' }); assert.equal(Number(r.stdout), 60);
+  const r = spawnSync('ffprobe', ['-v', 'error', '-count_packets', '-select_streams', 'v', '-show_entries', 'stream=nb_read_packets', '-of', 'csv=p=0', out], { encoding: 'utf8' }); assert.equal(Number.parseInt(r.stdout, 10), 60, r.stdout) // newer versions add a comma;
 });

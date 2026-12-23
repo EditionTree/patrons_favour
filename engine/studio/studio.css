@@ -1,7 +1,7 @@
 @font-face{font-family:Fell;src:url(/engine/fonts/im-fell-english-latin-400-normal.woff2)}
 @font-face{font-family:FellSC;src:url(/engine/fonts/im-fell-english-sc-latin-400-normal.woff2)}
 :root{color-scheme:dark;--bg:#14110e;--panel:#1e1a15;--raise:#2a241d;--line:#40372c;--text:#ece3d0;--quiet:#b3a68f;--gold:#e2b866;--on-gold:#1d1406;--bad:#f0998a;--good:#a3cf9a}
-*{box-sizing:border-box}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
 header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:14px 24px;border-bottom:1px solid var(--line)}
