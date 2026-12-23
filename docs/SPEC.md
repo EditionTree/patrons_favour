@@ -38,7 +38,8 @@ All three share the same steps:
 | Part | State |
 |---|---|
 | Spoiler filter | works, tested |
-| Vault templates and OneNote route | works, tested |
+| Vault templates | works, tested |
+| Sorting imported notes, with undo | works, tested on invented notes |
 | Campaign dashboard | works, checked in Obsidian 1.16.2 on Linux |
 | Storyboard file, checker, 12 effects, sound mix, render | works, tested on Linux only |
 | Local narrator and whisper | works; an optional download with its own Python |

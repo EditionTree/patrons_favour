@@ -6,12 +6,14 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { CANVAS } from '../skills/trailer/scripts/dashboard.mjs';
 import { dashboard, newVault } from '../skills/trailer/scripts/setup_vault.mjs';
 import { prepare as filter, parseNote, secretReason } from '../skills/trailer/scripts/prepare_source.mjs';
 import { ffmpeg, hasFfmpeg } from './ffmpeg.mjs';
 import * as narrator from './narrator.mjs';
 import { create, restyle, suggest, TEMPLATES } from './new.mjs';
 import { score } from './score.mjs';
+import { lastSort, listNotes, readNote, sortNotes, undoSort } from './sort.mjs';
 import { check, ENGINE, inside, NEEDS, prepare } from './storyboard.mjs';
 import { FONTS, LENGTHS, PACES, STYLES, VOICES } from './styles.js';
 import { timed } from './timing.js';
@@ -57,7 +59,7 @@ const documents = () => [process.env.DM_DOCUMENTS, process.env.OneDrive && path.
 const EXAMPLE = path.join(ENGINE, '../examples/vault');
 
 /** present(n) is told how many pages are open each time that changes. */
-export function studio({ out = path.resolve('trailer-output'), log = () => {}, present = () => {} } = {}) {
+export function studio({ out = path.resolve('trailer-output'), data = out, log = () => {}, present = () => {} } = {}) {
   const pages = new Set();
   const token = randomBytes(24).toString('hex'), prefs = path.join(out, 'studio.json'); let project = null, job = null;
   const lengths = new Map();
@@ -92,6 +94,7 @@ export function studio({ out = path.resolve('trailer-output'), log = () => {}, p
   const remember = (vault) => { fs.mkdirSync(out, { recursive: true }); const old = readJson(prefs, {}).vaults ?? []; writeJson(prefs, { vaults: [vault, ...old.filter((v) => v !== vault)].slice(0, 6) }); };
   const folder = (p) => { const f = path.resolve(String(p ?? '').trim().replace(/^["']|["']$/g, '') || os.homedir()); let ok = false; try { ok = fs.statSync(f).isDirectory(); } catch { /* not there */ } if (!ok) throw new Refused(`There is no folder at ${f}.`); return f; };
   const vaultAt = (p) => { const v = folder(p); if (!fs.existsSync(path.join(v, '.obsidian'))) throw new Refused('That folder isn\'t an Obsidian vault. Choose the folder you open in Obsidian.'); return v; };
+  const mine = (p) => { const v = vaultAt(p); if (!path.relative(EXAMPLE, v)) throw new Refused('That is the example vault, which stays as it is. Choose your own.'); return v; }, backups = path.join(data, 'Note backups');
   const titled = (t) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
   /** Turn the computer's own refusals into something a person can act on. */
   const writing = (where, f) => { try { return f(); } catch (e) { if (['EACCES', 'EPERM', 'EROFS'].includes(e.code)) throw new Refused(`This computer won't let me write in ${where}. Choose another folder.`); if (e.code === 'ENOSPC') throw new Refused('The disk is full.'); throw e; } };
@@ -103,6 +106,8 @@ export function studio({ out = path.resolve('trailer-output'), log = () => {}, p
     folder: (q) => { const f = folder(q.get('path')); const drives = process.platform === 'win32' && path.dirname(f) === f ? 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((d) => `${d}:\\`).filter((d) => fs.existsSync(d) && d !== f) : []; let list; try { list = fs.readdirSync(f, { withFileTypes: true }); } catch { throw new Refused(`This computer won't let me look in ${f}.`); } return { path: f, up: path.dirname(f) === f ? null : path.dirname(f), vault: fs.existsSync(path.join(f, '.obsidian')), folders: [...drives.map((d) => ({ name: d, path: d, vault: false })), ...list.filter((e) => e.isDirectory() && !/^[.$]/.test(e.name)).map((e) => ({ name: e.name, path: path.join(f, e.name), vault: fs.existsSync(path.join(f, e.name, '.obsidian')) }))].sort((a, b) => b.vault - a.vault || a.name.localeCompare(b.name)) }; },
     notes: (q) => { const v = vaultAt(q.get('vault')); if (path.relative(EXAMPLE, v)) remember(v); return { vault: v, notes: notesIn(v) }; },
     plan: (q) => { const v = vaultAt(q.get('vault')); return { vault: v, files: dashboard(v, { title: titled(q.get('title')), dry: true }) }; },
+    sort: (q) => { const v = mine(q.get('vault')); remember(v); return { vault: v, notes: listNotes(v), undo: lastSort(v, backups), dashboard: fs.existsSync(path.join(v, CANVAS)) }; },
+    read: (q) => readNote(vaultAt(q.get('vault')), q.get('note')),
     project: () => (need(), view()), job: status,
     source: () => ({ text: fs.readFileSync(path.join(need(), 'player-safe-source.md'), 'utf8') }),
     held: () => ({ text: fs.readFileSync(path.join(need(), 'gm-report.md'), 'utf8') }),
@@ -115,6 +120,8 @@ export function studio({ out = path.resolve('trailer-output'), log = () => {}, p
       const files = writing(parent, () => newVault(dir, { title })); remember(dir); return { vault: dir, title, files };
     },
     dashboard: (_, body) => { const v = vaultAt(body.vault), files = writing(v, () => dashboard(v, { title: titled(body.title) })); remember(v); return { vault: v, files }; },
+    sort: (_, body) => { const v = mine(body.vault); return writing(v, () => sortNotes(v, body.changes, backups)); },
+    unsort: (_, body) => { const v = mine(body.vault); return writing(v, () => undoSort(v, String(body.id), backups)); },
     new: (_, body) => {
       const v = folder(body.vault), note = notesIn(v).find((n) => n.path === body.note); if (!note) throw new Refused('Choose a note from the list.'); if (note.blocked) throw new Refused(note.blocked);
       const title = filter(note.path, { vault: v }).source.session.title, base = `${title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'trailer'}-${body.template ?? note.suggest.template}`;

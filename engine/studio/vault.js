@@ -8,9 +8,9 @@ const files = (list) => h('ul', { className: 'small' }, list.filter((f) => !f.st
 const BOARD = 'Campaign Dashboard.canvas';
 
 /** trailer(path) opens the trailer tool on a vault. */
-export function vaultPage({ start, refresh, trailer }) {
+export function vaultPage({ start, refresh, trailer, sort, at }) {
   const page = h('div', { className: 'tools', style: 'align-items:start;margin-top:0' });
-  page.append(fresh({ start, refresh, trailer, page }), existing({ start, refresh, trailer, page })); return [page];
+  page.append(fresh({ start, refresh, trailer, page }), existing({ start, refresh, trailer, page, at }), h('section', { className: 'panel' }, h('h2', {}, 'Sort notes you\'ve imported'), h('p', { className: 'quiet' }, 'For notes brought in from OneNote or anywhere else. Say which are NPCs, places, sessions and so on, and they\'ll appear on your dashboard.'), h('p', { className: 'small quiet' }, 'You see each note before anything changes, and you can undo it.'), h('button', { className: 'main', onclick: () => sort() }, 'Sort my notes'))); return [page];
 }
 function fresh({ start, page, ...rest }) {
   let named = false; const will = h('p', { className: 'small quiet' });
@@ -21,16 +21,17 @@ function fresh({ start, page, ...rest }) {
     h('label', { className: 'field' }, h('span', {}, 'Campaign name'), title), h('div', { className: 'field' }, where.row, where.browse), h('label', { className: 'field' }, h('span', {}, 'Folder name'), name), will,
     h('button', { className: 'main', onclick: act(async () => { const r = await api('vault', { title: title.value, parent: where.box.value, name: name.value }); await rest.refresh(); done(page, r, rest, true); }) }, 'Create the vault'));
 }
-function existing({ start, page, ...rest }) {
+function existing({ start, page, at, ...rest }) {
   const result = h('div', { style: 'margin-top:16px' }), title = h('input', { type: 'text', maxLength: 120, placeholder: 'Optional', oninput: () => fill(result) });
   const look = async (p) => { fill(result); const r = await api(`plan?vault=${encodeURIComponent(p)}&title=${encodeURIComponent(title.value)}`); where.box.value = r.vault; where.close();
     if (!r.files.length) return fill(result, h('p', { className: 'good' }, 'This vault already has the dashboard and everything it needs.'));
     fill(result, h('h3', {}, `This will add ${r.files.length} file${r.files.length > 1 ? 's' : ''}`), files(r.files), h('p', { className: 'small quiet' }, 'Your own notes and files won\'t be changed.'), h('button', { className: 'main', onclick: act(async () => { const d = await api('dashboard', { vault: r.vault, title: title.value }); await rest.refresh(); done(page, d, rest, false); }) }, 'Add them')); };
   const where = folderPicker({ label: 'Vault folder', want: 'vault', onpick: (p, typing) => typing ? fill(result) : look(p) });
+  if (at) act(() => look(at))();
   return h('section', { className: 'panel' }, h('h2', {}, 'Use a vault you already have'), h('p', { className: 'quiet' }, 'Adds the campaign dashboard. You see what will be added first.'),
     h('div', { className: 'field' }, where.row, where.browse), start.vaults.length > 0 && h('p', { className: 'small' }, 'Recent: ', start.vaults.map((v) => [h('button', { className: 'link', onclick: act(() => look(v)) }, v), h('br')])),
     h('label', { className: 'field' }, h('span', {}, 'Campaign name'), title), h('button', { onclick: act(() => look(where.box.value)) }, 'See what it adds'), result,
-    h('p', { className: 'small quiet', style: 'margin:16px 0 0' }, 'The dashboard lists notes by their "type" property, such as npc or location. Notes without one won\'t show up on it. The README explains how to add types to a whole folder.'));
+    h('p', { className: 'small quiet', style: 'margin:16px 0 0' }, 'The dashboard lists notes by their "type" property, such as npc or location. Notes without one won\'t show up on it, so sort them too.'));
 }
 function done(page, r, { trailer }, isNew) {
   const board = BOARD.replace('.canvas', ''), obsidian = h('a', { href: 'https://obsidian.md/download', target: '_blank', rel: 'noreferrer', style: 'color:var(--gold)' }, 'obsidian.md');

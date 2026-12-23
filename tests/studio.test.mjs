@@ -99,3 +99,9 @@ test('adding a dashboard shows the plan first, then adds exactly that and change
   const plan = (await get(q)).json; assert.deepEqual(list(), ['Campaign.md'], 'the plan writes nothing'); assert.ok(plan.files.includes('Campaign Dashboard.canvas'));
   const did = (await post('/api/dashboard', { vault: dir })).json; assert.deepEqual(did.files, plan.files); assert.deepEqual(list(), ['Campaign.md', ...plan.files].sort()); assert.equal(fs.readFileSync(path.join(dir, 'Campaign.md'), 'utf8'), 'my own note'); assert.deepEqual((await get(q)).json.files, []);
 });
+test('the sorting page shows every note, changes only what was chosen, and undoes it', async (t) => {
+  const { get, post, out } = await open(t), dir = tmp(t), q = encodeURIComponent(dir); fs.mkdirSync(path.join(dir, '.obsidian')); fs.mkdirSync(path.join(dir, 'NPCs')); fs.writeFileSync(path.join(dir, 'NPCs/Mara.md'), 'A spy.'); fs.writeFileSync(path.join(dir, 'Shopping.md'), 'Eggs');
+  const r = (await get(`/api/sort?vault=${q}`)).json; assert.deepEqual(r.notes.map((n) => [n.note, n.guess]), [['Shopping.md', null], ['NPCs/Mara.md', 'npc']]); assert.equal(r.undo, null); assert.equal(r.dashboard, false); assert.equal((await get(`/api/read?vault=${q}&note=NPCs%2FMara.md`)).json.text, 'A spy.'); assert.equal((await get(`/api/read?vault=${q}&note=..%2Fx.md`)).status, 400);
+  const d = (await post('/api/sort', { vault: dir, changes: [{ note: 'NPCs/Mara.md', type: 'npc' }] })).json; assert.equal(d.changed.length, 1); assert.equal(fs.readFileSync(path.join(dir, 'Shopping.md'), 'utf8'), 'Eggs'); assert.ok(path.relative(dir, d.backup).startsWith('..'), 'copies are kept outside the vault');
+  assert.equal((await post('/api/unsort', { vault: dir, id: d.undo.id })).json.restored.length, 1); assert.equal(fs.readFileSync(path.join(dir, 'NPCs/Mara.md'), 'utf8'), 'A spy.'); assert.equal((await post('/api/sort', { vault: VAULT, changes: [{ note: 'Campaign.md', type: 'npc' }] })).status, 400);
+});

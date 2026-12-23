@@ -3,17 +3,19 @@ import { STYLES, TRACKS } from '/engine/styles.js';
 import { count, inkRows, isLabel, readAt } from '/engine/timing.js';
 
 import { $, act, api, fill, folderPicker, h, say } from './ui.js';
+import { sortPage } from './sort.js';
 import { vaultPage } from './vault.js';
 
 const main = $('#main');
 const S = { start: null, vault: null, notes: null, note: null, choice: null, view: null, scene: 0, step: 'home', undo: [], approved: false, job: null, told: [] };
 const B = () => S.view.board, sceneNow = () => B().scenes[S.scene], minutes = (s) => s < 60 ? `${Math.round(s)} seconds` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
 const STEPS = [['note', 'Choose a note'], ['style', 'Set the style'], ['scenes', 'Shape the scenes'], ['make', 'Make the trailer']];
-const PAGES = { home: homePage, vault: () => vaultPage({ start: S.start, refresh, trailer: async (v) => { await openVault(v); go('note'); } }), note: notePage, style: stylePage, scenes: scenesPage, make: makePage };
-function go(step) {
-  silence(); say(''); S.step = step; const trailer = STEPS.some(([id]) => id === step); $('#where').textContent = trailer ? 'Make a trailer' : step === 'vault' ? 'Set up a vault' : ''; $('#home').hidden = step === 'home';
+const trailer = async (v) => { await openVault(v); go('note'); };
+const PAGES = { home: homePage, vault: (at) => vaultPage({ start: S.start, refresh, trailer, at, sort: (v) => go('sort', v) }), sort: (at) => sortPage({ start: S.start, refresh, trailer, at, setup: (v) => go('vault', v) }), note: notePage, style: stylePage, scenes: scenesPage, make: makePage };
+function go(step, at) {
+  silence(); say(''); S.step = step; const trailer = STEPS.some(([id]) => id === step); $('#where').textContent = trailer ? 'Make a trailer' : { vault: 'Set up a vault', sort: 'Sort your notes' }[step] ?? ''; $('#home').hidden = step === 'home';
   fill($('#steps'), trailer && STEPS.map(([id, label], i) => h('li', {}, h('button', { disabled: id === 'style' ? !S.note : id !== 'note' && !S.view, 'aria-current': id === step ? 'step' : null, onclick: act(async () => { await settle(); go(id); }) }, `${i + 1}. ${label}`))));
-  document.body.classList.toggle('editing', step === 'scenes'); main.replaceChildren(...PAGES[step]()); window.scrollTo(0, 0);
+  document.body.classList.toggle('editing', step === 'scenes'); main.replaceChildren(...PAGES[step](at)); window.scrollTo(0, 0);
 }
 const refresh = async () => { S.start = await api('start'); };
 async function openVault(path) { const r = await api(`notes?vault=${encodeURIComponent(path)}`); S.vault = r.vault; S.notes = r.notes; }
@@ -23,7 +25,7 @@ $('#home').addEventListener('click', act(async () => { await settle(); await ref
 function homePage() {
   const tool = (title, text, points, button, step) => h('section', { className: 'panel tool' }, h('h2', {}, title), h('p', {}, text), h('ul', { className: 'quiet' }, points.map((x) => h('li', {}, x))), h('button', { className: 'main', onclick: () => go(step) }, button));
   return [h('div', { className: 'tools' },
-    tool('Set up a vault', 'Get your campaign organised in Obsidian.', ['Folders and templates for sessions, characters, NPCs, places and factions', 'A dashboard that links it all together', 'Works for a new campaign or a vault you already have'], 'Set up a vault', 'vault'),
+    tool('Set up a vault', 'Get your campaign organised in Obsidian.', ['Folders and templates for sessions, characters, NPCs, places and factions', 'A dashboard that links it all together', 'Works for a new campaign or a vault you already have', 'Sorts notes you\'ve imported, such as from OneNote'], 'Set up a vault', 'vault'),
     tool('Make a trailer', 'Turn a session or campaign note into a video for your players.', ['Session intros, recaps, promos and one-shot teasers', 'Uses your own words and pictures, with music and an optional voice', 'Keeps your GM secrets out'], 'Make a trailer', 'note')),
   h('p', { className: 'quiet' }, 'Each tool works without the other. Everything stays on this computer.')];
 }

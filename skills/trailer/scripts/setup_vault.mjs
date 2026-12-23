@@ -22,14 +22,15 @@ import { pathToFileURL } from 'node:url';
 import { CANVAS, dashboardFiles } from './dashboard.mjs';
 import { parseNote } from './prepare_source.mjs';
 
+const CAMPAIGN = ['title', 'date', 'featured', 'threat', 'stakes', 'tagline', 'tone', 'image'];
 const PROPERTIES = {
+  campaign: CAMPAIGN,
   session: ['title', 'date', 'format', 'status', 'featured', 'threat', 'stakes', 'tagline', 'tone', 'previously', 'image'],
   pc: ['player', 'hook', 'quote', 'image'],
   npc: ['hook', 'quote', 'role', 'image'],
   location: ['hook', 'image'],
   faction: ['hook', 'image'],
 };
-const CAMPAIGN = ['title', 'date', 'featured', 'threat', 'stakes', 'tagline', 'tone', 'image'];
 const SECTIONS = {
   session: '## Premise\n\n\n## Trailer beats\n\n\n## GM Only\n\n',
   other: '## Player Safe\n\n\n## GM Only\n\n',
@@ -96,7 +97,7 @@ export function dashboard(dir, { title, dry } = {}) {
   return c.made;
 }
 
-function notesIn(dir) {
+export function notesIn(dir) {
   const out = [];
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     if (e.name.startsWith('.') || /^(?:Templates|trailer-output.*)$/.test(e.name)) continue;
@@ -107,38 +108,42 @@ function notesIn(dir) {
   return out;
 }
 
+/** The kinds a note can be sorted into. */
+export const KINDS = Object.keys(PROPERTIES);
+/**
+ * A note's text with a type and that type's missing properties added. The rest is never altered.
+ * Returns { text, added, was }, where was is a type that was replaced, or { skip } with the reason.
+ */
+export function withType(text, type, { retype } = {}) {
+  const { data, error } = parseNote(text);
+  if (error) return { skip: error };
+  // Imported notes start out secret, so that nothing is usable until reviewed.
+  const wanted = [['type', type], ['secret', ['session', 'campaign'].includes(type) ? 'false' : 'true'], ...PROPERTIES[type].map((p) => [p, ''])];
+  const missing = wanted.filter(([k]) => !(k in data)), differs = 'type' in data && data.type !== type;
+  if (differs && typeof data.type !== 'string') return { skip: 'it has more than one type' };
+  if (differs && !retype) return { skip: `it already has type "${data.type}"`, typed: true };
+  if (!missing.length && !differs) return { text, added: [] };
+  const eol = /\r\n/.test(text) ? '\r\n' : '\n', bom = text.startsWith('\uFEFF') ? '\uFEFF' : '', body = text.slice(bom.length);
+  const lines = missing.map(([k, v]) => (v ? `${k}: ${v}` : `${k}:`) + eol).join('');
+  const existing = body.match(/^---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?(?=---[ \t]*(?:\r?\n|$))/)?.[0];
+  const head = existing && differs ? existing.replace(/^(["']?type["']?[ \t]*:)[^\r\n]*/im, `$1 ${type}`) : existing;
+  return { text: bom + (existing ? head + lines + body.slice(existing.length) : `---${eol}${lines}---${eol}${body}`), added: missing.map(([k]) => k), ...(differs ? { was: data.type } : {}) };
+}
+
 export function tag(dir, { type, write, retype } = {}) {
-  if (!Object.hasOwn(PROPERTIES, type ?? '')) throw new UsageError(`--type must be one of ${Object.keys(PROPERTIES).join(', ')}.`);
+  if (!Object.hasOwn(PROPERTIES, type ?? '')) throw new UsageError(`--type must be one of ${KINDS.join(', ')}.`);
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new UsageError(`No such folder: ${dir}`);
   let changed = 0;
   for (const full of notesIn(dir)) {
-    const name = path.relative(dir, full);
-    const text = fs.readFileSync(full, 'utf8');
-    const { data, error } = parseNote(text);
-    if (error) {
-      console.log(`Skipped ${name}: ${error}`);
+    const name = path.relative(dir, full), text = fs.readFileSync(full, 'utf8'), r = withType(text, type, { retype });
+    if (r.skip) {
+      console.log(`Skipped ${name}: ${r.skip}${r.typed ? '. Add --retype to change it.' : ''}`);
       continue;
     }
-    // Imported notes start out secret, so that nothing is usable until reviewed.
-    const wanted = [['type', type], ['secret', type === 'session' ? 'false' : 'true'], ...PROPERTIES[type].map((p) => [p, ''])];
-    const missing = wanted.filter(([k]) => !(k in data));
-    const differs = 'type' in data && data.type !== type;
-    const swap = differs && retype && typeof data.type === 'string';
-    if (differs && !swap) {
-      console.log(`Skipped ${name}: it already has type "${data.type}". Add --retype to change it.`);
-      continue;
-    }
-    if (!missing.length && !swap) continue;
+    if (r.text === text) continue;
     changed++;
-    console.log(`${write ? 'Updated' : 'Would update'} ${name}: ${[...(swap ? [`type from ${data.type || 'blank'} to ${type}`] : []), ...missing.map(([k]) => k)].join(', ')}`);
-    if (!write) continue;
-    const eol = /\r\n/.test(text) ? '\r\n' : '\n';
-    const bom = text.startsWith('\uFEFF') ? '\uFEFF' : '';
-    const body = text.slice(bom.length);
-    const lines = missing.map(([k, v]) => (v ? `${k}: ${v}` : `${k}:`) + eol).join('');
-    const existing = body.match(/^---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?(?=---[ \t]*(?:\r?\n|$))/);
-    const head = existing && swap ? existing[0].replace(/^(["']?type["']?[ \t]*:)[^\r\n]*/im, `$1 ${type}`) : existing?.[0];
-    fs.writeFileSync(full, bom + (existing ? head + lines + body.slice(existing[0].length) : `---${eol}${lines}---${eol}${body}`));
+    console.log(`${write ? 'Updated' : 'Would update'} ${name}: ${[...('was' in r ? [`type from ${r.was || 'blank'} to ${type}`] : []), ...r.added].join(', ')}`);
+    if (write) fs.writeFileSync(full, r.text);
   }
   if (!changed) console.log('Nothing needs changing.');
   else if (!write) console.log(`\n${changed} note(s) would change. Nothing has been changed yet; add --write to do it.`);
@@ -152,7 +157,7 @@ export function run([command, target, ...rest]) {
     else throw new UsageError(`Unknown option ${rest[i]}`);
   }
   const f = { new: newVault, dashboard, tag }[Object.hasOwn({ new: 1, dashboard: 1, tag: 1 }, command ?? '') ? command : ''];
-  if (!f || !target) throw new UsageError('Usage: new "<vault folder>" [--title "..."]  |  dashboard "<vault folder>" [--title "..."]  |  tag "<folder>" --type session|pc|npc|location|faction [--retype] [--write]');
+  if (!f || !target) throw new UsageError('Usage: new "<vault folder>" [--title "..."]  |  dashboard "<vault folder>" [--title "..."]  |  tag "<folder>" --type campaign|session|pc|npc|location|faction [--retype] [--write]');
   const made = f(target, opts);
   if (made) report(target, made);
 }

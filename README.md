@@ -74,15 +74,15 @@ Note text is hidden unless you put it under a `## Player Safe` heading or in a p
 
 Use Obsidian's official [Importer](https://obsidian.md/help/import/onenote) plugin. It reads a signed-in Microsoft account, or `.onepkg` and `.one` files with no account. Then:
 
-1. Sort the imported notes into folders by kind, then add the properties to a whole folder at once. Without `--write` it only shows what would change.
+1. On the start page, choose **Set up a vault**, then **Sort my notes**, and open your vault. Read each note and say what it is, or set a whole folder at once. Plain folder names, such as NPCs or Locations, are filled in for you to check.
+
+   Nothing changes until you press **Sort**. It then adds properties at the top of those notes, without touching your writing or moving anything. Everything except sessions and campaign notes starts as `secret: true`. A copy of each note is kept outside the vault, and **Undo the last sort** puts them back.
+
+   You can also do a folder from the command line. Without `--write` it only shows what would change, and it keeps no copies.
 
    ```bash
    node engine/cli.mjs vault tag "My Vault/NPCs" --type npc --write
    ```
-
-   Types are `session`, `pc` (player character), `npc`, `location` and `faction`. To turn notes already marked `npc` into player characters, use `--type pc --retype`.
-
-   Everything except sessions starts as `secret: true`. Your text isn't touched.
 2. For each note you want in a trailer, set `secret` to `false` and fill in `hook`. Leave the rest alone.
 3. Check long page titles, because imported titles have been [reported cut short](https://github.com/obsidianmd/obsidian-importer/issues/710). A secret note's name can only be redacted if the title is complete.
 4. Read `gm-report.md` on the first run to see what was held back.
