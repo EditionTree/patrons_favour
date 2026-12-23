@@ -1,0 +1,19 @@
+filters:
+  and:
+    - "type == \"location\""
+    - '!file.inFolder("Templates")'
+properties:
+  file.name:
+    displayName: Name
+views:
+  - type: table
+    name: Everywhere
+    order:
+      - file.name
+      - secret
+    sort:
+      - property: file.name
+        direction: ASC
+    columnSize:
+      file.name: 330
+      note.secret: 80

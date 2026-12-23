@@ -1,0 +1,23 @@
+filters:
+  and:
+    - "type == \"session\""
+    - '!file.inFolder("Templates")'
+properties:
+  file.name:
+    displayName: Name
+views:
+  - type: table
+    name: All sessions
+    order:
+      - file.name
+      - title
+      - date
+      - status
+    sort:
+      - property: date
+        direction: DESC
+    columnSize:
+      file.name: 300
+      note.title: 270
+      note.date: 120
+      note.status: 100

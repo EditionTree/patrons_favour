@@ -162,7 +162,7 @@ test('previously, status and format override', () => {
   const { source } = run({ 'S.md': '---\ntype: session\nstatus: played\nformat: oneshot\npreviously: "[[P]]"\n---\n', 'P.md': session('recap', '') }, { format: 'campaign' });
   assert.equal(source.session.format, 'campaign');
   assert.equal(source.session.status, 'played');
-  assert.equal(source.previously.text, 'recap');
+  assert.equal(source.previously.text, '# Player Safe\nrecap');
   assert.ok(source.warnings.some((w) => /already played/.test(w)));
 });
 
@@ -283,4 +283,63 @@ test('setup_vault tag: previews first, only adds, and starts notes as secret', (
   setup('tag', dir, '--type', 'npc', '--write');
   assert.equal(read('b.md'), before);
   assert.equal(setup('tag', dir, '--type', 'dragon').status, 1);
+});
+
+// ------------------------------------------------------------- the dashboard
+
+const canvasOf = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'Campaign Dashboard.canvas'), 'utf8'));
+/** Every file the board, its guide and its title point at must exist, and no two panels may overlap. */
+function checkBoard(dir) {
+  const { nodes, edges } = canvasOf(dir), ids = nodes.map((n) => n.id);
+  assert.equal(new Set(ids).size, ids.length); assert.deepEqual(edges, []);
+  for (const n of nodes) {
+    if (n.type === 'file') assert.ok(fs.existsSync(path.join(dir, n.file)), n.file);
+    for (const m of (n.text ?? '').matchAll(/\[\[([^\]|#]+)/g)) assert.ok(fs.existsSync(path.join(dir, m[1] + '.md')), m[1]);
+  }
+  const boxes = nodes.filter((n) => n.type === 'group' || n.id === 'title');
+  for (const a of boxes) for (const b of boxes) if (a !== b) assert.ok(a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y, `${a.id} overlaps ${b.id}`);
+  return nodes;
+}
+
+test('dashboard: every panel has something behind it, and nothing is overwritten', () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vault-')), 'My "Vault"');
+  assert.equal(setup('new', dir, '--title', 'The "Salt" Road: One').status, 0);
+  const labels = checkBoard(dir).map((n) => n.label).filter(Boolean);
+  for (const want of ['How to use', 'Campaign overview', 'Player characters', 'All sessions']) assert.ok(labels.includes(want), want);
+  assert.equal(parseNote(fs.readFileSync(path.join(dir, 'Campaign.md'), 'utf8')).data.title, 'The "Salt" Road: One');
+  fs.writeFileSync(path.join(dir, 'Campaign Dashboard.canvas'), 'mine');
+  assert.match(setup('new', dir).stdout, /already there/);
+  assert.equal(fs.readFileSync(path.join(dir, 'Campaign Dashboard.canvas'), 'utf8'), 'mine');
+});
+
+test('dashboard: added to an existing vault without touching its notes', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vault-'));
+  assert.equal(setup('dashboard', dir).status, 1); // not a vault
+  fs.mkdirSync(path.join(dir, '.obsidian')); fs.writeFileSync(path.join(dir, 'Campaign.md'), 'my own page');
+  assert.equal(setup('dashboard', dir).status, 0); checkBoard(dir);
+  assert.equal(fs.readFileSync(path.join(dir, 'Campaign.md'), 'utf8'), 'my own page');
+  assert.ok(!fs.existsSync(path.join(dir, '.obsidian/workspace.json')));
+  // A campaign note that already exists is the one shown, wherever it is.
+  const two = fs.mkdtempSync(path.join(os.tmpdir(), 'vault-')); fs.mkdirSync(path.join(two, '.obsidian')); fs.mkdirSync(path.join(two, 'Lore'));
+  fs.writeFileSync(path.join(two, 'Lore/World.md'), '---\ntype: campaign\ntitle: Old World\n---\nText'); setup('dashboard', two);
+  const nodes = checkBoard(two); assert.equal(nodes.find((n) => n.id === 'campaign').file, 'Lore/World.md'); assert.match(nodes.find((n) => n.id === 'title').text, /# Old World/); assert.ok(!fs.existsSync(path.join(two, 'Campaign.md')));
+});
+
+test('dashboard: the example vault has the current one', () => {
+  const dir = path.join(ROOT, 'examples/vault'), fresh = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vault-')), 'v'); checkBoard(dir);
+  fs.cpSync(dir, fresh, { recursive: true, filter: (f) => !/Dashboard/.test(path.relative(dir, f)) }); setup('dashboard', fresh);
+  for (const f of ['Campaign Dashboard.canvas', ...fs.readdirSync(path.join(fresh, 'Dashboard')).map((f) => `Dashboard/${f}`)]) assert.equal(fs.readFileSync(path.join(dir, f), 'utf8').replace(/\r/g, ''), fs.readFileSync(path.join(fresh, f), 'utf8'), f);
+});
+
+test('a campaign note works like a session note, and hides its overview and GM text', () => {
+  const { source } = prepare(path.join(ROOT, 'examples/vault/Campaign.md')), all = JSON.stringify(source);
+  assert.equal(source.session.type, 'campaign'); assert.match(source.session.text, /thirty towns/);
+  for (const secret of ['following the bells', 'Thing Below', 'same bargain', 'promised to the sea', 'third grave']) assert.ok(!all.includes(secret), secret);
+});
+
+test('setup_vault tag --retype turns npc notes into player characters and changes nothing else', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vault-')), f = path.join(dir, 'a.md'), text = '---\ntype: npc\nsecret: true\nhook: Mine\n---\n\ntype: npc in the text\n'; fs.writeFileSync(f, text);
+  assert.match(setup('tag', dir, '--type', 'pc', '--write').stdout, /Add --retype/); assert.equal(fs.readFileSync(f, 'utf8'), text);
+  setup('tag', dir, '--type', 'pc', '--retype', '--write');
+  assert.equal(fs.readFileSync(f, 'utf8'), '---\ntype: pc\nsecret: true\nhook: Mine\nplayer:\nquote:\nimage:\n---\n\ntype: npc in the text\n');
 });

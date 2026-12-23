@@ -1,10 +1,10 @@
 # Note properties
 
-Properties go in the note's frontmatter. Only `type` is required, plus `type: session` on the note you run the skill on.
+Properties go in the note's frontmatter. Only `type` is required, plus `type: session` (or `campaign`) on the note the trailer is about. A campaign note takes the same properties as a session.
 
 | Property | On | Meaning | If missing |
 |---|---|---|---|
-| `type` | all | `session`, `npc`, `location` or `faction` | the note is skipped |
+| `type` | all | `campaign`, `session`, `pc`, `npc`, `location` or `faction` | the note is skipped |
 | `secret` | all | anything except `false` hides the note, its images and its name | not secret |
 | `trailer` | all | `false` skips the note | used |
 | `image` | all | hero image | text card |
@@ -18,8 +18,9 @@ Properties go in the note's frontmatter. Only `type` is required, plus `type: se
 | `tone` | session | same as `--tone` | inferred |
 | `status` | session | `prep`, `ready` or `played`; warns if `played` | no warning |
 | `previously` | session | link to the last session | no recap |
-| `hook` | npc, location, faction | one line for the screen | written from the player-safe text |
-| `quote` | npc | a line of dialogue for the screen | none |
+| `player` | pc | who plays them; for the dashboard only, never passed on | nothing |
+| `hook` | pc, npc, location, faction | one line for the screen | written from the player-safe text |
+| `quote` | pc, npc | a line of dialogue for the screen | none |
 | `role` | npc | `villain`, `ally` or `neutral`; sets the order only | neutral |
 
 ## What a trailer can see
@@ -28,7 +29,7 @@ A note's text is **hidden by default**, on the assumption that it is written for
 
 - the properties above that hold words or images for the screen, such as `hook`, `quote`, `stakes`, `tagline` and `image`
 - text and images under a `## Player Safe` or `## For Players` heading, down to the next heading of the same or a higher level
-- in the session note, also `## Premise` and `## Trailer beats`
+- in a session or campaign note, also `## Premise` and `## Trailer beats`
 
 A note with nothing but a `hook` is enough for a shot.
 

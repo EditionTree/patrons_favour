@@ -101,6 +101,11 @@ function shaft(s, u, D) {
   g.restore(); const q = g.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, 900); q.addColorStop(0, 'rgba(0,0,0,.72)'); q.addColorStop(.55, 'rgba(0,0,0,.42)'); q.addColorStop(1, 'rgba(0,0,0,.05)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
   say(s, u, D, { place: 'centre', italic: true });
 }
+/** Mist over dark water, for when there is no picture. */
+function mist(s, u, D) {
+  shade('mist', u, 1280, 720, { tint: s.tint ?? [.50, .62, .74], seen: ss(u, 0, 1.6), seed: s.seed ?? 0 }); motes(u, 30, '#cfd6e6', .4, 7, .25);
+  if (s.captions?.length) floorShade(.8, 700); say(s, u, D, IT);
+}
 /** Walking through winding stone corridors, with nothing at the end to give the way. */
 function corridor(s, u, D) {
   shade('corridor', u, 1280, 720, { z0: 3 + u * 1.45 * (s.speed ?? 1), seen: ss(u, .1, 1.8) * (.9 + .12 * wander(u * 2.2, 3)), stone: s.stone ?? [.58, .47, .36] });
@@ -160,4 +165,4 @@ function title(s, u, D, I) {
   if (s.date) caption({ text: s.date, at: 4.6, x: W / 2, y: y + 208, size: 62, colour: 'gold', caps: true, spacing: 8, fade: 1.1 }, u, D);
   if (s.credit) caption({ text: s.credit, at: 3.6, x: W / 2, y: 1026, size: 24, colour: 'dim', pace: .01, shadow: 10 }, u, D);
 }
-export const EFFECTS = { float, page, room, flow, shards, figure, shaft, corridor, eyes, ink, title };
+export const EFFECTS = { float, page, room, flow, shards, figure, shaft, corridor, mist, eyes, ink, title };

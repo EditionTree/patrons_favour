@@ -1,51 +1,93 @@
 #!/usr/bin/env node
 /**
- * Set up an Obsidian vault for /trailer. No dependencies; Node 22+.
+ * Set up an Obsidian vault for trailers. No dependencies; Node 22+.
  *
- *   node setup_vault.mjs new "path/to/My Vault"
- *       Folders and note templates. Existing files are never overwritten.
+ *   node setup_vault.mjs new "path/to/My Vault" [--title "Campaign name"]
+ *       Folders, note templates and a campaign dashboard.
  *
- *   node setup_vault.mjs tag "path/to/folder" --type npc [--write]
+ *   node setup_vault.mjs dashboard "path/to/Existing Vault" [--title "Campaign name"]
+ *       Add only the dashboard, and a campaign note if there isn't one.
+ *
+ *   node setup_vault.mjs tag "path/to/folder" --type npc [--retype] [--write]
  *       Add the missing properties to every note in a folder, for example a
  *       section imported from OneNote. Shows what would change unless --write
- *       is given. Existing properties and text are never altered.
+ *       is given. Text is never altered. --retype also replaces a different
+ *       type, for example to turn npc notes into player characters (pc).
+ *
+ * Nothing here overwrites a file that already exists.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { CANVAS, dashboardFiles } from './dashboard.mjs';
 import { parseNote } from './prepare_source.mjs';
 
 const PROPERTIES = {
   session: ['title', 'date', 'format', 'status', 'featured', 'threat', 'stakes', 'tagline', 'tone', 'previously', 'image'],
+  pc: ['player', 'hook', 'quote', 'image'],
   npc: ['hook', 'quote', 'role', 'image'],
   location: ['hook', 'image'],
   faction: ['hook', 'image'],
 };
+const CAMPAIGN = ['title', 'date', 'featured', 'threat', 'stakes', 'tagline', 'tone', 'image'];
 const SECTIONS = {
   session: '## Premise\n\n\n## Trailer beats\n\n\n## GM Only\n\n',
   other: '## Player Safe\n\n\n## GM Only\n\n',
 };
-const fail = (message) => {
-  console.error(`Error: ${message}`);
-  process.exit(1);
-};
+const TEMPLATES = [['session', 'Session'], ['pc', 'Player Character'], ['npc', 'NPC'], ['location', 'Location'], ['faction', 'Faction']];
+export class UsageError extends Error {}
 
-function newVault(dir) {
+function creator(dir) {
   const made = [];
-  const file = (name, text) => {
+  return { made, file(name, text) {
     const full = path.join(dir, name);
     if (fs.existsSync(full)) return;
     fs.mkdirSync(path.dirname(full), { recursive: true });
     fs.writeFileSync(full, text);
     made.push(name);
-  };
-  for (const d of ['Sessions', 'NPCs', 'Locations', 'Factions', 'Images', '.obsidian']) fs.mkdirSync(path.join(dir, d), { recursive: true });
-  file('.obsidian/templates.json', '{\n  "folder": "Templates"\n}\n');
-  for (const [type, name] of [['session', 'Session'], ['npc', 'NPC'], ['location', 'Location'], ['faction', 'Faction']]) {
-    const props = PROPERTIES[type].map((p) => `${p}:`).join('\n');
-    file(`Templates/${name}.md`, `---\ntype: ${type}\nsecret: false\n${props}\n---\n\n${SECTIONS[type] ?? SECTIONS.other}`);
-  }
+  } };
+}
+const report = (dir, made) => {
   console.log(`Vault ready: ${dir}`);
   console.log(made.length ? `Created: ${made.join(', ')}` : 'Everything was already there.');
+  if (made.includes(CANVAS)) console.log(`In Obsidian, open "${CANVAS}" to begin.`);
+};
+
+function addDashboard(dir, { file }, title) {
+  const found = notesIn(dir).find((f) => String(parseNote(fs.readFileSync(f, 'utf8')).data.type).toLowerCase() === 'campaign');
+  let campaign = found ? path.relative(dir, found).split(path.sep).join('/') : 'Campaign.md';
+  if (!found && fs.existsSync(path.join(dir, campaign))) campaign = 'Dashboard/Campaign overview.md'; // someone's own note has the name
+  if (!found) {
+    const name = title?.trim() || 'Your campaign title';
+    const props = CAMPAIGN.map((p) => (p === 'title' && title ? `title: ${JSON.stringify(name)}` : `${p}:`)).join('\n');
+    file(campaign, `---\ntype: campaign\nsecret: false\n${props}\n---\n\n# ${name}\n\n## Overview\n\nThe campaign in a paragraph or two, for you: the setting, what the party wants and where things stand. Trailers never see this.\n\n## Premise\n\nWhat the players already know. This can appear in a trailer.\n\n## GM Only\n\nWhat is really going on, and where it is heading.\n`);
+  }
+  // Someone's own campaign note may have no Overview heading, so then the panel shows the whole note.
+  const text = fs.readFileSync(path.join(dir, campaign), 'utf8'), { data } = parseNote(text), overview = text.match(/^#{1,6}[ \t]+(overview)[ \t]*\r?$/im)?.[1];
+  const heading = title?.trim() || (typeof data.title === 'string' && data.title.trim()) || text.match(/^#[ \t]+(.+?)[ \t]*\r?$/m)?.[1] || path.basename(campaign, '.md');
+  for (const [name, body] of dashboardFiles({ campaign, title: heading, overview })) file(name, body);
+}
+
+export function newVault(dir, { title } = {}) {
+  const fresh = !fs.existsSync(path.join(dir, '.obsidian'));
+  for (const d of ['Sessions', 'Player Characters', 'NPCs', 'Locations', 'Factions', 'Images', '.obsidian']) fs.mkdirSync(path.join(dir, d), { recursive: true });
+  const c = creator(dir);
+  c.file('.obsidian/templates.json', '{\n  "folder": "Templates"\n}\n');
+  // Open on the dashboard the first time. Obsidian looks after this file from then on.
+  if (fresh) c.file('.obsidian/workspace.json', JSON.stringify({ main: { id: 'main', type: 'split', children: [{ id: 'tabs', type: 'tabs', children: [{ id: 'board', type: 'leaf', state: { type: 'canvas', state: { file: CANVAS } } }] }], direction: 'vertical' }, active: 'board', lastOpenFiles: [CANVAS] }, null, 2) + '\n');
+  for (const [type, name] of TEMPLATES) {
+    const props = PROPERTIES[type].map((p) => `${p}:`).join('\n');
+    c.file(`Templates/${name}.md`, `---\ntype: ${type}\nsecret: ${['session', 'pc'].includes(type) ? 'false' : 'true'}\n${props}\n---\n\n${SECTIONS[type] ?? SECTIONS.other}`);
+  }
+  addDashboard(dir, c, title);
+  report(dir, c.made);
+}
+
+export function dashboard(dir, { title } = {}) {
+  if (!fs.existsSync(path.join(dir, '.obsidian'))) throw new UsageError(`${dir} isn't an Obsidian vault: it has no .obsidian folder. Use "new" to make one.`);
+  const c = creator(dir);
+  addDashboard(dir, c, title);
+  report(dir, c.made);
 }
 
 function notesIn(dir) {
@@ -59,9 +101,9 @@ function notesIn(dir) {
   return out;
 }
 
-function tag(dir, type, write) {
-  if (!Object.hasOwn(PROPERTIES, type ?? '')) fail(`--type must be one of ${Object.keys(PROPERTIES).join(', ')}.`);
-  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) fail(`No such folder: ${dir}`);
+export function tag(dir, { type, write, retype } = {}) {
+  if (!Object.hasOwn(PROPERTIES, type ?? '')) throw new UsageError(`--type must be one of ${Object.keys(PROPERTIES).join(', ')}.`);
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new UsageError(`No such folder: ${dir}`);
   let changed = 0;
   for (const full of notesIn(dir)) {
     const name = path.relative(dir, full);
@@ -74,25 +116,45 @@ function tag(dir, type, write) {
     // Imported notes start out secret, so that nothing is usable until reviewed.
     const wanted = [['type', type], ['secret', type === 'session' ? 'false' : 'true'], ...PROPERTIES[type].map((p) => [p, ''])];
     const missing = wanted.filter(([k]) => !(k in data));
-    if (data.type && data.type !== type) console.log(`Note: ${name} already has type "${data.type}"; leaving it.`);
-    if (!missing.length) continue;
+    const differs = 'type' in data && data.type !== type;
+    const swap = differs && retype && typeof data.type === 'string';
+    if (differs && !swap) {
+      console.log(`Skipped ${name}: it already has type "${data.type}". Add --retype to change it.`);
+      continue;
+    }
+    if (!missing.length && !swap) continue;
     changed++;
-    console.log(`${write ? 'Updated' : 'Would update'} ${name}: ${missing.map(([k]) => k).join(', ')}`);
+    console.log(`${write ? 'Updated' : 'Would update'} ${name}: ${[...(swap ? [`type from ${data.type || 'blank'} to ${type}`] : []), ...missing.map(([k]) => k)].join(', ')}`);
     if (!write) continue;
     const eol = /\r\n/.test(text) ? '\r\n' : '\n';
     const bom = text.startsWith('\uFEFF') ? '\uFEFF' : '';
     const body = text.slice(bom.length);
     const lines = missing.map(([k, v]) => (v ? `${k}: ${v}` : `${k}:`) + eol).join('');
     const existing = body.match(/^---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?(?=---[ \t]*(?:\r?\n|$))/);
-    fs.writeFileSync(full, bom + (existing ? existing[0] + lines + body.slice(existing[0].length) : `---${eol}${lines}---${eol}${body}`));
+    const head = existing && swap ? existing[0].replace(/^(["']?type["']?[ \t]*:)[^\r\n]*/im, `$1 ${type}`) : existing?.[0];
+    fs.writeFileSync(full, bom + (existing ? head + lines + body.slice(existing[0].length) : `---${eol}${lines}---${eol}${body}`));
   }
-  if (!changed) console.log('Every note already has these properties.');
+  if (!changed) console.log('Nothing needs changing.');
   else if (!write) console.log(`\n${changed} note(s) would change. Nothing has been changed yet; add --write to do it.`);
 }
 
-const [command, target, ...rest] = process.argv.slice(2);
-if (command === 'new' && target && !rest.length) newVault(target);
-else if (command === 'tag' && target) {
-  const at = rest.indexOf('--type');
-  tag(target, at < 0 ? undefined : rest[at + 1], rest.includes('--write'));
-} else fail('Usage: setup_vault.mjs new "<vault folder>"  |  setup_vault.mjs tag "<folder>" --type session|npc|location|faction [--write]');
+export function run([command, target, ...rest]) {
+  const opts = {};
+  for (let i = 0; i < rest.length; i++) {
+    if (rest[i] === '--write' || rest[i] === '--retype') opts[rest[i].slice(2)] = true;
+    else if ((rest[i] === '--type' || rest[i] === '--title') && rest[i + 1]) opts[rest[i].slice(2)] = rest[++i];
+    else throw new UsageError(`Unknown option ${rest[i]}`);
+  }
+  const f = { new: newVault, dashboard, tag }[Object.hasOwn({ new: 1, dashboard: 1, tag: 1 }, command ?? '') ? command : ''];
+  if (!f || !target) throw new UsageError('Usage: new "<vault folder>" [--title "..."]  |  dashboard "<vault folder>" [--title "..."]  |  tag "<folder>" --type session|pc|npc|location|faction [--retype] [--write]');
+  f(target, opts);
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
+  try {
+    run(process.argv.slice(2));
+  } catch (e) {
+    if (!(e instanceof UsageError)) throw e;
+    console.error(`Error: ${e.message}`);
+    process.exit(1);
+  }
+}

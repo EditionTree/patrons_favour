@@ -1,0 +1,18 @@
+filters:
+  and:
+    - "type == \"pc\""
+    - '!file.inFolder("Templates")'
+properties:
+  file.name:
+    displayName: Name
+views:
+  - type: cards
+    name: Party
+    order:
+      - file.name
+      - player
+      - hook
+    image: note.image
+    imageFit: cover
+    cardSize: 190
+    imageAspectRatio: 0.8

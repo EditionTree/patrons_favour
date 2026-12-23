@@ -1,0 +1,186 @@
+{
+	"nodes": [
+		{
+			"id": "title",
+			"type": "text",
+			"text": "# The Drowned Coast\n[[Campaign|Open the campaign note]] · double-click here to change the title",
+			"x": -1160,
+			"y": -200,
+			"width": 2540,
+			"height": 130,
+			"color": "6"
+		},
+		{
+			"id": "guide-box",
+			"type": "group",
+			"label": "How to use",
+			"x": -1160,
+			"y": 0,
+			"width": 560,
+			"height": 1080,
+			"color": "4"
+		},
+		{
+			"id": "guide",
+			"type": "file",
+			"file": "Dashboard/How to use.md",
+			"x": -1140,
+			"y": 50,
+			"width": 520,
+			"height": 1010
+		},
+		{
+			"id": "campaign-box",
+			"type": "group",
+			"label": "Campaign overview",
+			"x": -560,
+			"y": 0,
+			"width": 1040,
+			"height": 500,
+			"color": "6"
+		},
+		{
+			"id": "campaign",
+			"type": "text",
+			"x": -540,
+			"y": 50,
+			"width": 1000,
+			"height": 430,
+			"text": "![[Campaign#Overview]]"
+		},
+		{
+			"id": "next-box",
+			"type": "group",
+			"label": "Coming up",
+			"x": 520,
+			"y": 0,
+			"width": 860,
+			"height": 500,
+			"color": "2"
+		},
+		{
+			"id": "next",
+			"type": "file",
+			"file": "Dashboard/Next Session.base",
+			"x": 540,
+			"y": 50,
+			"width": 820,
+			"height": 430
+		},
+		{
+			"id": "party-box",
+			"type": "group",
+			"label": "Player characters",
+			"x": -560,
+			"y": 560,
+			"width": 1040,
+			"height": 520,
+			"color": "5"
+		},
+		{
+			"id": "party",
+			"type": "file",
+			"file": "Dashboard/Player Characters.base",
+			"x": -540,
+			"y": 610,
+			"width": 1000,
+			"height": 450
+		},
+		{
+			"id": "sessions-box",
+			"type": "group",
+			"label": "All sessions",
+			"x": 520,
+			"y": 560,
+			"width": 860,
+			"height": 520,
+			"color": "2"
+		},
+		{
+			"id": "sessions",
+			"type": "file",
+			"file": "Dashboard/Sessions.base",
+			"x": 540,
+			"y": 610,
+			"width": 820,
+			"height": 450
+		},
+		{
+			"id": "npcs-box",
+			"type": "group",
+			"label": "NPCs",
+			"x": -1160,
+			"y": 1140,
+			"width": 560,
+			"height": 520,
+			"color": "3"
+		},
+		{
+			"id": "npcs",
+			"type": "file",
+			"file": "Dashboard/NPCs.base",
+			"x": -1140,
+			"y": 1190,
+			"width": 520,
+			"height": 450
+		},
+		{
+			"id": "locations-box",
+			"type": "group",
+			"label": "Locations",
+			"x": -560,
+			"y": 1140,
+			"width": 500,
+			"height": 520,
+			"color": "3"
+		},
+		{
+			"id": "locations",
+			"type": "file",
+			"file": "Dashboard/Locations.base",
+			"x": -540,
+			"y": 1190,
+			"width": 460,
+			"height": 450
+		},
+		{
+			"id": "factions-box",
+			"type": "group",
+			"label": "Factions",
+			"x": -20,
+			"y": 1140,
+			"width": 500,
+			"height": 520,
+			"color": "3"
+		},
+		{
+			"id": "factions",
+			"type": "file",
+			"file": "Dashboard/Factions.base",
+			"x": 0,
+			"y": 1190,
+			"width": 460,
+			"height": 450
+		},
+		{
+			"id": "shown-box",
+			"type": "group",
+			"label": "Trailer check: what players may be shown",
+			"x": 520,
+			"y": 1140,
+			"width": 860,
+			"height": 520,
+			"color": "1"
+		},
+		{
+			"id": "shown",
+			"type": "file",
+			"file": "Dashboard/Shown to Players.base",
+			"x": 540,
+			"y": 1190,
+			"width": 820,
+			"height": 450
+		}
+	],
+	"edges": []
+}

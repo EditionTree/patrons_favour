@@ -4,7 +4,7 @@
  *
  *   node prepare_source.mjs "path/to/Session 12.md" [--vault DIR] [--out DIR]
  *
- * Reads one Obsidian session note plus the notes it features (one level deep)
+ * Reads one Obsidian session (or campaign) note plus the notes it features (one level deep)
  * and writes to the output directory:
  *
  *   player-safe-source.md    everything the trailer is allowed to know
@@ -22,7 +22,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const TYPES = new Set(['session', 'npc', 'location', 'faction']);
+const TYPES = new Set(['campaign', 'session', 'pc', 'npc', 'location', 'faction']);
+const MAIN = new Set(['campaign', 'session']); // notes a trailer can be about
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
 const SESSION_FIELDS = ['title', 'date', 'format', 'stakes', 'status', 'tagline', 'tone'];
 const NOTE_FIELDS = ['hook', 'quote', 'role'];
@@ -231,7 +232,7 @@ export function keepPlayerSafe(text, isSession) {
     if (level && inside && level <= inside) inside = 0;
     if (atx && !inside) {
       const title = plain(atx[2]).replace(/:$/, '');
-      if (/^(?:player safe|for (?:the )?players)$/i.test(title)) { inside = level; continue; }
+      if (/^(?:player safe|for (?:the )?players)$/i.test(title)) { inside = level; if (isSession) kept.push(lines[i]); continue; }
       if (isSession && /^(?:premise|trailer beats)$/i.test(title)) inside = level;
     }
     if (inside) kept.push(lines[i]);
@@ -336,7 +337,7 @@ export function prepare(sessionPath, { vault, format } = {}) {
   if (session.error) throw new FatalError(`The session note's properties can't be read: ${session.error}.`);
   if (session.secret) throw new FatalError('The session note is marked secret, so there is nothing a trailer may show.');
   const typeOf = (n) => String(first(n.data.type)).toLowerCase();
-  if (typeOf(session) !== 'session') throw new FatalError('The session note needs "type: session" in its properties.');
+  if (!MAIN.has(typeOf(session))) throw new FatalError('The session note needs "type: session" in its properties (or "type: campaign" for a campaign note).');
   const blocked = (n) => list(n.data.trailer).some((v) => String(v).toLowerCase() !== 'true');
   if (blocked(session)) throw new FatalError('The session note has "trailer: false".');
 
@@ -344,7 +345,7 @@ export function prepare(sessionPath, { vault, format } = {}) {
     if (note.safe === undefined) {
       const a = stripComments(note.body);
       const b = stripGmSections(a.text);
-      const c = keepPlayerSafe(b.text, typeOf(note) === 'session');
+      const c = keepPlayerSafe(b.text, MAIN.has(typeOf(note)));
       note.safe = c.text;
       if (c.withheld) report.push({ note: note.name, what: 'text that is not under a player-facing heading' });
       for (const what of [...a.hidden, ...b.hidden]) report.push({ note: note.name, what });
@@ -488,12 +489,12 @@ export function prepare(sessionPath, { vault, format } = {}) {
   const cast = admitted.filter((n) => n !== previously || n === threat).map((n) => ({ ...describe(n, NOTE_FIELDS), isThreat: n === threat }));
   const previous = previously && previously !== threat ? describe(previously, ['title']) : null;
   for (const n of cast) {
-    if (n.hook || n.type === 'session') continue;
+    if (n.hook || MAIN.has(n.type)) continue;
     warnings.push(n.text ? `"${n.name}" has no hook; write one using only its text below.` : `"${n.name}" has no hook and no player-safe text. Show its name and image only, and ask the GM for a hook.`);
   }
 
   const source = { session: s, featured: cast, previously: previous, images: images.map(({ id, file, notes: from }) => ({ id, file, from })), warnings: [...new Set(warnings)] };
-  return { source, report, images, root };
+  return { source, report, images, root, secretNames: [...secretNames], safeNames };
 }
 
 function toMarkdown({ session, featured, previously, images, warnings }) {
@@ -506,8 +507,8 @@ function toMarkdown({ session, featured, previously, images, warnings }) {
     // Indented so that headings inside notes don't break this file's outline.
     out.push('', ...(n.text ? n.text.split('\n').map((l) => (l ? `> ${l}` : '>')) : ['> (no player-safe text)']), '');
   };
-  block(`Session: ${session.title}`, session, SESSION_FIELDS.slice(1));
-  for (const n of featured) block(`${n.isThreat ? 'Threat' : n.type === 'npc' ? 'NPC' : n.type[0].toUpperCase() + n.type.slice(1)}: ${n.name}`, n, NOTE_FIELDS);
+  block(`${session.type === 'campaign' ? 'Campaign' : 'Session'}: ${session.title}`, session, SESSION_FIELDS.slice(1));
+  for (const n of featured) block(`${n.isThreat ? 'Threat' : n.type === 'npc' ? 'NPC' : n.type === 'pc' ? 'Player character' : n.type[0].toUpperCase() + n.type.slice(1)}: ${n.name}`, n, NOTE_FIELDS);
   if (previously) block(`Previously: ${previously.title || previously.name}`, previously, []);
   out.push('## Images', '', ...(images.length ? images.map((i) => `- ${i.id}: ![](${i.file}) from ${i.from.join(', ')}`) : ['None. Use text cards throughout.']), '');
   return out.join('\n');

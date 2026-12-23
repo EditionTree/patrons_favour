@@ -1,0 +1,26 @@
+filters:
+  and:
+    - "secret != true"
+    - '!file.inFolder("Templates")'
+properties:
+  file.name:
+    displayName: Name
+views:
+  - type: table
+    name: Can appear in a trailer
+    filters:
+      and:
+        - "[\"campaign\", \"session\", \"pc\", \"npc\", \"location\", \"faction\"].contains(type)"
+    order:
+      - file.name
+      - type
+      - hook
+      - image
+    sort:
+      - property: type
+        direction: ASC
+    columnSize:
+      file.name: 190
+      note.type: 90
+      note.hook: 330
+      note.image: 170

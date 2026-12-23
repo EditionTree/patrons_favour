@@ -22,6 +22,14 @@ vec3 S(vec2 p){vec2 v=flow(p);float a=fract(t*.17*speed+no(p*.004/k0)*.6),b=frac
 void main(){vec2 f=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y)-R*.5;vec2 p=cam.xy+f/cam.z,ps=p+5.*k0*vec2(sin(p.y*.012/k0+t*.9),cos(p.x*.011/k0+t*.7));vec3 c=S(ps);
 c*=.86+.16*sin(t*.8+ps.x*.004/k0);float near=exp(-length(ps-flash.xy)/max(flash.z,1.));c*=1.+2.*flash.w*near;c+=vec3(.25,.1,.08)*flash.w*near;
 float m=texture2D(M,p/dim).r;vec3 k=texture2D(A,p/dim).rgb;k*=.85+.1*sin(t*1.1)+.05*sin(t*2.7)+.6*flash.w*near;gl_FragColor=vec4(mix(k,c,m),1);}`,
+  // Mist rolling over water under a low light. There is nothing in it to give a secret away.
+  mist: COMMON + `uniform vec3 tint;uniform float seen,seed;
+void main(){vec2 u=(gl_FragCoord.xy-R*.5)/R.y;float hz=-.08,y=u.y-hz;vec2 q;float sea=smoothstep(.004,-.004,y);
+q=mix(vec2(u.x*1.3,y*2.6),vec2(u.x*.55/(.10-y),.9/(.10-y)),sea);
+vec2 d=vec2(t*.055,t*.012)+seed*7.;float a=fb(q*1.2+d),b=fb(q*1.1+vec2(a*1.9-t*.03,a+t*.02)+seed*3.);float m=smoothstep(.22,.72,b);
+vec2 l=vec2(u.x-(.46*sin(seed*2.4)),y*1.5-.10);float lamp=exp(-dot(l,l)*5.5)*(.94+.06*sin(t*.7));float column=exp(-l.x*l.x*22.)*(.45+.55*no(vec2(u.x*26.,y*90.+t*1.1)));
+vec3 c=tint*(.055+.62*lamp*(.35+m)+.17*m*exp(-abs(y)*3.2));c=mix(c,tint*(.03+.10*m+.42*column*exp(y*3.4)),sea);
+c+=tint*.16*exp(-y*y*420.)*(.5+m);c*=1.-.55*dot(u,u);gl_FragColor=vec4(max(c*seen,0.),1);}`,
   corridor: COMMON + `uniform float z0,seen;uniform vec3 stone;
 float cx(float z){return 1.9*sin(z*.36)+1.2*sin(z*.61+1.3);}
 float map(vec3 p){p.x-=cx(p.z);float rb=.13*smoothstep(.30,.24,abs(mod(p.z,3.4)-1.7));float r=1.12-rb;float w=p.y>.55?r-length(vec2(p.x,p.y-.55)):r-abs(p.x);
@@ -58,7 +66,7 @@ function bind(img, unit) {
   gl.bindTexture(gl.TEXTURE_2D, textures.get(img));
 }
 export function shade(name, t, w, h, uniforms, images = {}) {
-  if (!gl) throw new Error('This browser has no WebGL, which the room, flow and corridor effects need.');
+  if (!gl) throw new Error('This browser has no WebGL, which the room, flow, mist and corridor effects need.');
   const p = program(name); if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
   gl.viewport(0, 0, w, h); gl.useProgram(p); const at = (k) => gl.getUniformLocation(p, k);
   gl.uniform2f(at('R'), w, h); gl.uniform1f(at('t'), t);

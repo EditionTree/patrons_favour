@@ -1,0 +1,24 @@
+filters:
+  and:
+    - "type == \"session\""
+    - '!file.inFolder("Templates")'
+properties:
+  file.name:
+    displayName: Name
+views:
+  - type: table
+    name: Not played yet
+    filters:
+      and:
+        - "status != \"played\""
+    order:
+      - file.name
+      - date
+      - status
+    sort:
+      - property: date
+        direction: ASC
+    columnSize:
+      file.name: 400
+      note.date: 150
+      note.status: 120

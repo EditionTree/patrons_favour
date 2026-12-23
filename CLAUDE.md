@@ -20,6 +20,8 @@ These outrank everything else.
 
 - Test with `node --test tests/*.test.mjs`. Node 22+. The filter has no dependencies. The engine needs `npm install`, FFmpeg and Chrome or Edge.
 - The engine must work on Windows and Mac: no shell commands, no Unix-only paths. Neither has been tested yet.
+- `trailer.json` drafts come from `engine/new.mjs`. A template uses the GM's words exactly and never adds a story line. Every template must pass the leak tests in `tests/new.test.mjs`.
+- The dashboard is made by `skills/trailer/scripts/dashboard.mjs`, using only Obsidian's own Canvas and Bases. After changing it, delete the generated files in `examples/vault` and run `node engine/cli.mjs vault dashboard examples/vault`. Then open that vault in Obsidian, because tests can't see how it looks.
 - A new effect goes in `engine/effects.js`, in `NEEDS` in `engine/storyboard.mjs`, and in the table in `engine/README.md`. It must draw something sensible with only its required options.
 - After changing `skills/trailer/slim.md`, copy it to `skills/trailer-slim/SKILL.md`. After changing `skills/trailer/scripts/prepare_source.mjs`, copy it to `skills/trailer-slim/scripts/`. A test fails if they differ.
 - Property names are plain: `type`, not `trailer_type`. They are listed in `skills/trailer/references/note-schema.md`.
@@ -31,8 +33,8 @@ These outrank everything else.
 The GM's notes come from OneNote through Obsidian Importer. This job does read the whole vault, so do it in a different session from making a trailer.
 
 1. Work on a copy, or make a backup first. Never delete or reword the GM's text.
-2. Work out each note's type from what it says: `session`, `npc`, `location` or `faction`. Leave a note that is none of these where it is, and list it for the GM.
-3. Move notes into the matching folder without breaking links or images. Add missing properties with `skills/trailer/scripts/setup_vault.mjs tag`.
+2. Work out each note's type from what it says: `campaign`, `session`, `pc`, `npc`, `location` or `faction`. Leave a note that is none of these where it is, and list it for the GM.
+3. Move notes into the matching folder without breaking links or images. Add missing properties with `node engine/cli.mjs vault tag`.
 4. Fill in a property only when the note clearly supports it. Never invent lore, dates or quotes.
 5. Keep the original text under `## GM Only`. Its own headings must sit at a deeper level than that heading, or they end the section.
 6. Keep `secret: true` on characters, places and factions. Suggest what could be shown, but only the GM sets `secret: false` or puts text under `## Player Safe`.

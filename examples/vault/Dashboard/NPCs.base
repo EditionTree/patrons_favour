@@ -1,0 +1,21 @@
+filters:
+  and:
+    - "type == \"npc\""
+    - '!file.inFolder("Templates")'
+properties:
+  file.name:
+    displayName: Name
+views:
+  - type: table
+    name: Everyone
+    order:
+      - file.name
+      - role
+      - secret
+    sort:
+      - property: file.name
+        direction: ASC
+    columnSize:
+      file.name: 260
+      note.role: 100
+      note.secret: 80

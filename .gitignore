@@ -1,4 +1,5 @@
 node_modules/
 .trailer-cache/
 stills/
+trailer-output*/
 __pycache__/

@@ -39,16 +39,17 @@ All three share the same steps:
 |---|---|
 | Spoiler filter | works, tested |
 | Vault templates and OneNote route | works, tested |
-| Storyboard file, checker, 11 effects, sound mix, render | works, tested on Linux only |
+| Campaign dashboard | works, checked in Obsidian 1.16.2 on Linux |
+| Storyboard file, checker, 12 effects, sound mix, render | works, tested on Linux only |
 | Local narrator and whisper | works; optional and needs Python |
-| Filter output to storyboard | **missing** |
-| Templates, browser form, chat prompt | **missing** |
+| Notes to storyboard, with four templates | works, tested on the example vault only |
+| Browser form, chat prompt | **missing** |
 | Installer; Windows and Mac tests | **missing** |
 | `/trailer` skill | still uses the old seven-beat, one-shot workflow |
 
 ## Milestones
 
-**1. Works without AI, from the command line.** `trailer new` picks a template (session intro, recap, campaign promo or one-shot) and fills it from the player-safe notes. The checker also flags any withheld name used on screen.
+**1. Works without AI, from the command line.** Built; waiting for a GM to try it. `new` picks a template (session intro, recap, campaign promo or one-shot) and fills it from the player-safe notes. The checker refuses any withheld name used on screen. The vault comes with a dashboard: one board that links to everything, with the details kept in their own notes.
 *Done when a GM with no AI turns the example vault into a video using only the README.*
 
 **2. Studio.** A page served from the user's own computer: edit lines, choose effects, click a picture to place its lamps, see stills, record a voice, render.
@@ -74,9 +75,13 @@ All three share the same steps:
 
 An Obsidian plugin, AI-generated pictures or video, hosting, accounts and payment.
 
+## Decided
+
+- Version one is for tabletop GMs only.
+- The browser form (milestone 2) must be in the first public release.
+- Vault setup includes a campaign dashboard, built on Obsidian's own features so nobody has to install a plugin.
+
 ## Decisions needed
 
-1. Is version one for tabletop GMs only? *Suggested: yes.*
-2. Is the browser form (milestone 2) essential for the first public release? *Suggested: yes, or people without AI are left editing JSON.*
-3. What is it called? The repository is DM_companion, but the tool makes trailers.
-4. Which trailer is the public showcase? It must use only artwork we have the right to publish.
+1. What is it called? The repository is DM_companion, but the tool makes trailers.
+2. Which trailer is the public showcase? It must use only artwork we have the right to publish.

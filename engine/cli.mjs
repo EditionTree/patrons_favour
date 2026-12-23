@@ -4,12 +4,29 @@ import { hasFfmpeg } from './ffmpeg.mjs';
 import { check, load, script } from './storyboard.mjs';
 const HELP = `Turn a storyboard into a trailer. Runs on this computer, with no AI and no account.
 
+  node engine/cli.mjs vault  new "My Vault"             make an Obsidian vault with a campaign dashboard
+  node engine/cli.mjs new    "Session 12.md"          write a first storyboard from your notes, without secrets
+        --template intro | recap | promo | oneshot    --out folder    --vault folder
   node engine/cli.mjs check  trailer.json              find mistakes before rendering
   node engine/cli.mjs script trailer.json              list the lines to record, and their file names
   node engine/cli.mjs stills trailer.json [seconds...] one picture per scene, or at the times given
   node engine/cli.mjs render trailer.json [out.mp4]    make the video`;
 const [cmd, file, ...rest] = process.argv.slice(2);
+/** `new`: say what was made, what was left out, and what to do next. */
+async function start() {
+  const { create, TEMPLATES } = await import('./new.mjs'), opts = {};
+  for (let i = 0; i < rest.length; i += 2) { const k = rest[i].slice(2); if (!['--template', '--out', '--vault'].includes(rest[i]) || !rest[i + 1]) throw new Error(`I don't understand "${rest[i]}". Use --template, --out or --vault, each followed by a value.`); opts[k] = rest[i + 1]; }
+  const r = create(file, opts), rel = path.relative(process.cwd(), r.file) || r.file, tell = (l) => console.log(l);
+  tell(`Made a storyboard with the "${r.template}" template (${TEMPLATES[r.template].about}).`); tell(`${r.board.scenes.length} scenes, ${Math.round(r.project.seconds)} seconds: ${r.file}\n`);
+  for (const s of r.board.scenes) { tell(`  ${s.id} (${s.effect})`); for (const c of s.captions ?? [{ text: s.title }]) tell(`      ${c.text.replace(/\n/g, ' / ')}`); } tell('');
+  for (const w of [...r.problems, ...r.warnings]) tell(`Check: ${w}`); for (const e of r.errors) console.error(`Fix: ${e}`);
+  if (r.missed.length) tell(`Not shown, to keep it short: ${r.missed.join(', ')}.`); if (r.leftOut.length) tell(`${r.leftOut.length} more caption(s) of your text didn't fit. They are in player-safe-source.md.`);
+  if (r.board.scenes.length === 1) tell('There is only a title so far. Write something under "## Premise" in the note, then try again.');
+  tell(`${r.withheld} thing(s) were held back. gm-report.md lists them, so don't share that file.\n`); tell(`Next, look at the pictures:  node engine/cli.mjs stills "${rel}"\nThen make the video:          node engine/cli.mjs render "${rel}"`); process.exit(r.errors.length ? 1 : 0);
+}
 try {
+  if (cmd === 'vault') { const { run } = await import('../skills/trailer/scripts/setup_vault.mjs'); run(process.argv.slice(3)); process.exit(0); }
+  if (cmd === 'new' && file) await start();
   if (!['check', 'script', 'stills', 'render'].includes(cmd) || !file) { console.log(HELP); process.exit(cmd && cmd !== 'help' && cmd !== '--help' ? 2 : 0); }
   const project = load(file);
   if (cmd === 'script') { for (const l of script(project)) console.log(`${l.done ? '[done]  ' : '[needed]'} ${l.file}${l.delivery === 'narrator' ? '' : ` (${l.delivery})`}\n          ${l.text}`); process.exit(0); }

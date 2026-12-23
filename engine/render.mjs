@@ -38,10 +38,16 @@ function sceneKey(s, fps, root, engine) {
 }
 const workers = () => Number(process.env.TRAILER_WORKERS) || Math.max(1, Math.min(4, Math.floor(os.cpus().length * .75), Math.floor(os.totalmem() / 2 ** 31)));
 
-/** One picture from the middle of each scene (or at given times), plus a contact sheet. */
+/** The moment a scene's last words have all appeared. */
+function readAt(s) {
+  if (s.effect === 'title') return s.seconds * .72;
+  const done = Math.max(0, ...(s.captions ?? []).map((c) => c.at + (s.effect === 'ink' ? c.text.length * (c.perLetter ?? .1) + .4 : (c.text.trim().split(/\s+/).length - 1) * (c.pace ?? .34) + 1.6)));
+  return done ? Math.min(done, s.seconds - (s.fadeOut ?? .8) - .05) : s.seconds * .6;
+}
+/** One picture from each scene, once its words are up (or at given times), plus a contact sheet. */
 export async function stills(project, out, times) {
   fs.mkdirSync(out, { recursive: true }); const { board } = project, server = await serve(project); let view;
-  const want = times?.length ? times.map((t) => { const s = board.scenes.findLast((x) => x.start <= t) ?? board.scenes[0]; return [board.scenes.indexOf(s), Math.min(t - s.start, s.seconds - .01)]; }) : board.scenes.map((s, i) => [i, s.effect === 'room' ? s.seconds * .5 : s.seconds * .72]);
+  const want = times?.length ? times.map((t) => { const s = board.scenes.findLast((x) => x.start <= t) ?? board.scenes[0]; return [board.scenes.indexOf(s), Math.min(t - s.start, s.seconds - .01)]; }) : board.scenes.map((s, i) => [i, readAt(s)]);
   const files = [];
   try { view = await open(server); for (const [k, [n, u]] of want.entries()) { const f = path.join(out, `${String(k + 1).padStart(2, '0')}-${board.scenes[n].id}.jpg`); fs.writeFileSync(f, await view.shot(n, u)); files.push(f); } } finally { await view?.browser.close(); server.close(); }
   const cols = Math.min(3, files.length);

@@ -1,0 +1,19 @@
+filters:
+  and:
+    - "type == \"faction\""
+    - '!file.inFolder("Templates")'
+properties:
+  file.name:
+    displayName: Name
+views:
+  - type: table
+    name: All factions
+    order:
+      - file.name
+      - secret
+    sort:
+      - property: file.name
+        direction: ASC
+    columnSize:
+      file.name: 330
+      note.secret: 80

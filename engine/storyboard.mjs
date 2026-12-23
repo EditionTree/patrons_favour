@@ -2,11 +2,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { guard } from './withheld.mjs';
 
 export const ENGINE = path.dirname(fileURLToPath(import.meta.url));
 export const SFX = path.join(ENGINE, '../skills/trailer/assets/sfx');
 export const MADE_SOUNDS = ['puff', 'thunder'];
-export const NEEDS = { float: [], page: [], room: ['image'], flow: ['image'], shards: ['images'], figure: ['image'], shaft: [], corridor: [], eyes: [], ink: [], title: ['title'] };
+export const NEEDS = { float: [], page: [], room: ['image'], flow: ['image'], shards: ['images'], figure: ['image'], shaft: [], corridor: [], mist: [], eyes: [], ink: [], title: ['title'] };
 const VOICE_TYPES = ['.wav', '.mp3', '.m4a', '.ogg', '.flac'];
 const PICTURES = ['image', 'backdrop', 'mask', 'emblem'];
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -36,7 +37,7 @@ export function prepare(input, root) {
   return { board, root, frames: frame, seconds: frame / fps };
 }
 export function check({ board, root }) {
-  const errors = [], warnings = [], ids = new Set(), known = Object.keys(NEEDS).join(', ');
+  const errors = [], warnings = [], ids = new Set(), known = Object.keys(NEEDS).join(', '), secret = guard(root);
   if (!board.scenes.length) errors.push('There are no scenes.');
   if (!Number.isInteger(board.fps) || board.fps < 1 || board.fps > 60) errors.push('"fps" must be a whole number from 1 to 60.');
   for (const s of board.scenes) {
@@ -50,11 +51,13 @@ export function check({ board, root }) {
     for (const p of [...PICTURES.map((k) => s[k]).filter(Boolean), ...(Array.isArray(s.images) ? s.images : [])]) if (!inside(root, p)) errors.push(`${at}: can't find the picture "${p}" inside the project folder.`);
     if (s.effect === 'room' && s.lights?.some((l) => !num(l.x) || !num(l.y))) errors.push(`${at}: every light needs an x and a y.`);
     if (s.lights?.length > 16) errors.push(`${at}: a room can have at most 16 lights.`);
+    for (const k of ['title', 'subtitle', 'date', 'credit']) if (/\[REDACTED\]/i.test(s[k] ?? '') || secret(s[k])) errors.push(`${at}: the ${k} names something you marked secret. Change it.`);
     if (s.captions != null && !Array.isArray(s.captions)) { errors.push(`${at}: "captions" must be a list.`); continue; }
     (s.captions ?? []).forEach((c, i) => {
       const which = `${at}, caption ${i + 1}`;
       if (typeof c.text !== 'string' || !c.text.trim()) return errors.push(`${which}: there is no text.`);
       if (/\[REDACTED\]/i.test(c.text)) errors.push(`${which}: contains [REDACTED], so it touches a secret. Cut the line.`);
+      if (secret(c.text) || secret(c.say)) errors.push(`${which}: names something you marked secret. Cut or change the line.`);
       if (!num(c.at)) return errors.push(`${which}: "at" must be a number of seconds.`);
       const words = c.text.trim().split(/\s+/).length, shown = s.effect === 'ink' ? c.text.length * (c.perLetter ?? .1) : (words - 1) * (c.pace ?? .34) + .8, end = Math.min(c.until ?? s.seconds, s.seconds - (s.fadeOut ?? .8) / 2);
       if (c.at + shown > end) errors.push(`${which}: the words haven't all appeared before it goes. Make the scene at least ${(s.seconds + c.at + shown - end + .5).toFixed(1)} s, or start it sooner.`);
@@ -72,4 +75,4 @@ export function check({ board, root }) {
   return { errors, warnings };
 }
 /** Lines for someone to record, with the file name that makes each one play. */
-export const script = ({ board, root }) => board.scenes.flatMap((s) => (s.captions ?? []).map((c, i) => ({ file: `voice/${s.id}-${i + 1}.wav`, text: c.text.replace(/\n/g, ' '), delivery: c.delivery ?? 'narrator', done: Boolean(c.voice && inside(root, c.voice)) })));
+export const script = ({ board, root }) => board.scenes.flatMap((s) => (s.captions ?? []).map((c, i) => ({ file: `voice/${s.id}-${i + 1}.wav`, text: c.text.replace(/\n/g, ' '), delivery: c.delivery ?? 'narrator', done: Boolean(c.voice && inside(root, c.voice)), silent: c.silent })).filter((l) => !l.silent).map(({ silent, ...l }) => l));

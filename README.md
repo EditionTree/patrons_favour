@@ -10,8 +10,20 @@ See [an example](examples/the-drowned-bell/) made from the [example vault](examp
 
 ## Two ways to make one
 
-- **The engine** ([engine/](engine/)) turns a storyboard file into a longer, moodier trailer on your own computer, with no AI needed. See [its example](examples/drowned-bell-cinematic/). This is where the project is heading: [the plan](docs/SPEC.md).
+- **The engine** ([engine/](engine/)) turns your notes into a longer, moodier trailer on your own computer, with no AI needed. See [its example](examples/drowned-bell-cinematic/). This is where the project is heading: [the plan](docs/SPEC.md).
 - **The `/trailer` skill**, described below, is the original version for Claude Code.
+
+## Make a trailer without AI
+
+You need [Node.js 22+](https://nodejs.org), [FFmpeg](https://ffmpeg.org/download.html), and Chrome or Edge. Run `npm install` once in this folder. Then, to try it on the example vault:
+
+```bash
+node engine/cli.mjs new "examples/vault/Campaign.md" --out my-trailer
+node engine/cli.mjs stills my-trailer/trailer.json
+node engine/cli.mjs render my-trailer/trailer.json
+```
+
+The first command writes a storyboard from your own words, the second shows every scene as a picture, and the third makes `my-trailer/trailer.mp4`. Read `my-trailer/player-safe-source.md` before you share it. To change a line, edit `trailer.json` and render again. [More on templates and effects](engine/README.md).
 
 ## Install the skill
 
@@ -26,10 +38,18 @@ Note text is hidden unless you put it under a `## Player Safe` heading or in a p
 ## Set up a vault
 
 ```bash
-node skills/trailer/scripts/setup_vault.mjs new "My Vault"
+node engine/cli.mjs vault new "My Vault" --title "The Drowned Coast"
 ```
 
-This makes folders and a template for each kind of note. It never overwrites a file.
+This makes folders, a template for each kind of note, and a **campaign dashboard**: one board with a how-to guide, the campaign overview, player characters, sessions, NPCs, locations, factions, and a check of what players may be shown. The panels are live lists, so a new note appears by itself and clicking a name opens it. It uses Obsidian's own Canvas and Bases, so there are no plugins to install, but you need Obsidian 1.9.10 or newer. The board shows secrets: keep it off a shared screen.
+
+To add the dashboard to a vault you already have:
+
+```bash
+node engine/cli.mjs vault dashboard "My Vault" --title "The Drowned Coast"
+```
+
+Neither command overwrites a file. To see one filled in, open [examples/vault](examples/vault/) in Obsidian.
 
 ## Coming from OneNote
 
@@ -38,10 +58,12 @@ Use Obsidian's official [Importer](https://obsidian.md/help/import/onenote) plug
 1. Sort the imported notes into folders by kind, then add the properties to a whole folder at once. Without `--write` it only shows what would change.
 
    ```bash
-   node skills/trailer/scripts/setup_vault.mjs tag "My Vault/NPCs" --type npc --write
+   node engine/cli.mjs vault tag "My Vault/NPCs" --type npc --write
    ```
 
-   Characters, places and factions start as `secret: true`. Your text isn't touched.
+   Types are `session`, `pc` (player character), `npc`, `location` and `faction`. To turn notes already marked `npc` into player characters, use `--type pc --retype`.
+
+   Everything except sessions starts as `secret: true`. Your text isn't touched.
 2. For each note you want in a trailer, set `secret` to `false` and fill in `hook`. Leave the rest alone.
 3. Check long page titles, because imported titles have been [reported cut short](https://github.com/obsidianmd/obsidian-importer/issues/710). A secret note's name can only be redacted if the title is complete.
 4. Read `gm-report.md` on the first run to see what was held back.
@@ -50,7 +72,7 @@ Use Obsidian's official [Importer](https://obsidian.md/help/import/onenote) plug
 
 | Path | What it is |
 |---|---|
-| `engine/` | storyboard to video, without AI |
+| `engine/` | notes to storyboard to video, without AI |
 | `docs/SPEC.md` | what this is becoming, and what is left |
 | `skills/trailer/` | full skill: story, Hyperframes, narration |
 | `skills/trailer-slim/` | single-file version for newer models, which `/trailer` switches to on its own |
