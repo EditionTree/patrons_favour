@@ -1,0 +1,144 @@
+// The Studio: a page on this computer for making a trailer without touching a file.
+// It listens only to this machine, and only to a browser that opened the link it printed.
+import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { prepare as filter, parseNote, secretReason } from '../skills/trailer/scripts/prepare_source.mjs';
+import { ffmpeg, hasFfmpeg } from './ffmpeg.mjs';
+import * as narrator from './narrator.mjs';
+import { create, restyle, suggest, TEMPLATES } from './new.mjs';
+import { score } from './score.mjs';
+import { check, ENGINE, inside, NEEDS, prepare } from './storyboard.mjs';
+import { FONTS, LENGTHS, PACES, STYLES, VOICES } from './styles.js';
+import { timed } from './timing.js';
+
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.webm': 'audio/webm', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.flac': 'audio/flac' };
+const HEARD = { 'audio/webm': '.webm', 'audio/ogg': '.ogg', 'audio/mp4': '.m4a', 'audio/wav': '.wav', 'audio/x-wav': '.wav', 'audio/mpeg': '.mp3', 'audio/x-m4a': '.m4a', 'audio/flac': '.flac' };
+class Refused extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
+const readJson = (f, fallback) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return fallback; } };
+/** Write whole or not at all, so closing the Studio mid-save can't lose a storyboard. */
+function writeJson(file, value) { const tmp = `${file}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(value, null, 2) + '\n'); fs.renameSync(tmp, file); }
+const one = (v) => String((Array.isArray(v) ? v[0] : v) ?? '');
+
+/** Session and campaign notes in a vault, newest first. Secret ones are named only by their reason. */
+export function notesIn(vault) {
+  const out = [], walk = (dir, depth) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const f = path.join(dir, e.name); if (e.name.startsWith('.') || e.name === 'node_modules' || /^(Templates|trailer-output.*)$/.test(e.name)) continue;
+      if (e.isDirectory()) { if (depth < 8) walk(f, depth + 1); continue; } if (!e.isFile() || !/\.md$/i.test(e.name)) continue;
+      const n = parseNote(fs.readFileSync(f, 'utf8')), type = one(n.data.type).toLowerCase(); if (!['session', 'campaign'].includes(type)) continue;
+      const why = secretReason(n, n.body); out.push({ path: f, name: e.name.replace(/\.md$/i, ''), title: one(n.data.title), date: one(n.data.date), type, recap: Boolean(one(n.data.previously)), blocked: why ? 'This note is marked secret.' : null, suggest: suggest(n.data) });
+    }
+  };
+  walk(vault, 0); return out.sort((a, b) => (b.type === 'campaign') - (a.type === 'campaign') || b.date.localeCompare(a.date) || b.name.localeCompare(a.name, undefined, { numeric: true }));
+}
+
+export function studio({ out = path.resolve('trailer-output'), log = () => {} } = {}) {
+  const token = randomBytes(24).toString('hex'), prefs = path.join(out, 'studio.json'); let project = null, job = null;
+  const lengths = new Map();
+  /** Seconds of sound in a recording. Browser recordings don't say, so it is decoded and counted. */
+  const seconds = (root, file) => { const f = inside(root, file); if (!f) return 0; const key = `${f}|${fs.statSync(f).mtimeMs}`; if (!lengths.has(key)) { try { lengths.set(key, ffmpeg(['-i', f, '-vn', '-ac', '1', '-ar', '8000', '-f', 'f32le', '-']).length / 32000); } catch { lengths.set(key, 0); } } return lengths.get(key); };
+  const file = () => path.join(project, 'trailer.json');
+  const need = () => { if (!project) throw new Refused('Open a trailer first.', 409); return project; };
+  const board = () => readJson(file(), null) ?? (() => { throw new Refused('trailer.json is missing or damaged.'); })();
+  const measured = (b) => (c) => c.voice && b.voice && b.voice !== 'none' ? seconds(project, c.voice) : 0;
+  const pictures = () => { const dir = path.join(project, 'images'); return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /\.(png|jpe?g|webp|gif)$/i.test(f)).sort().map((f) => `images/${f}`) : []; };
+  function view() {
+    const b = board(), p = prepare(b, project), { errors, warnings } = check(p), video = path.join(project, 'trailer.mp4');
+    return { board: b, folder: project, seconds: p.seconds, starts: p.board.scenes.map((s) => s.start), errors, warnings, pictures: pictures(), speak: narrator.toSpeak(b).filter((c) => c.voice !== narrator.spokenFile(c, b)).length, video: fs.existsSync(video) ? { made: fs.statSync(video).mtimeMs, stale: fs.statSync(video).mtimeMs < fs.statSync(file()).mtimeMs } : null };
+  }
+  /** Save an edited storyboard. Scenes named in changed get new timings; the music is laid again to fit. */
+  function save({ board: b, changed = [] }) {
+    if (!b || !Array.isArray(b.scenes) || !b.scenes.length) throw new Refused('That storyboard has no scenes.');
+    if (b.scenes.some((s) => !s || typeof s !== 'object' || !Object.hasOwn(NEEDS, s.effect) || (s.captions != null && (!Array.isArray(s.captions) || s.captions.some((c) => typeof c?.text !== 'string'))))) throw new Refused('That storyboard has a scene the Studio can\'t read.');
+    for (const s of b.scenes) for (const c of s.captions ?? []) if (narrator.isSpoken(c.voice) && c.voice !== narrator.spokenFile(c, b)) delete c.voice; // read out in other words, or another voice
+    const all = changed === 'all', heard = measured(b); b.scenes = b.scenes.map((s) => all || changed.includes(s.id) ? timed(s, b.pace, heard) : s);
+    score(b); writeJson(file(), b); return view();
+  }
+  function begin(kind, work) {
+    if (job?.state === 'running') throw new Refused('Something is already being made. Wait for it, or stop it.', 409);
+    const j = job = { id: randomUUID(), kind, state: 'running', percent: 0, text: 'Starting', notes: [], child: null };
+    work({ log: (t) => { j.text = t; }, note: (t) => j.notes.push(t), percent: (n) => { j.percent = Math.min(100, Math.round(n)); }, onStart: (p) => { j.child = p; if (j.state === 'stopped') p.kill(); } })
+      .then(() => { if (j.state === 'running') Object.assign(j, { state: 'done', percent: 100, text: 'Done' }); }, (e) => { if (j.state === 'running') Object.assign(j, { state: 'failed', text: e.message }); }).finally(() => { j.child = null; });
+    return status();
+  }
+  const status = () => { if (!job) return null; const { child, ...j } = job; return j; };
+  const projects = () => fs.existsSync(out) ? fs.readdirSync(out, { withFileTypes: true }).filter((e) => e.isDirectory() && fs.existsSync(path.join(out, e.name, 'trailer.json'))).map((e) => { const f = path.join(out, e.name, 'trailer.json'), b = readJson(f, {}); return { id: e.name, title: b.scenes?.findLast?.((s) => s.effect === 'title')?.title ?? e.name, changed: fs.statSync(f).mtimeMs }; }).sort((a, b) => b.changed - a.changed) : [];
+  const remember = (vault) => { fs.mkdirSync(out, { recursive: true }); const old = readJson(prefs, {}).vaults ?? []; writeJson(prefs, { vaults: [vault, ...old.filter((v) => v !== vault)].slice(0, 6) }); };
+  const folder = (p) => { const f = path.resolve(String(p ?? '').trim().replace(/^["']|["']$/g, '') || os.homedir()); let ok = false; try { ok = fs.statSync(f).isDirectory(); } catch { /* not there */ } if (!ok) throw new Refused(`There is no folder at ${f}.`); return f; };
+  const options = (o) => Object.entries(o).map(([id, { label, about }]) => ({ id, label, about }));
+  const NAMES = { intro: 'Session intro', recap: 'Previously on…', promo: 'Campaign promo', oneshot: 'One-shot teaser' };
+
+  const GET = {
+    start: () => ({ templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: NAMES[id], about: t.about })), moods: options(STYLES).map((m) => ({ ...m, font: STYLES[m.id].font })), paces: options(PACES), voices: options(VOICES), fonts: options(FONTS), lengths: LENGTHS, needs: NEEDS, vaults: (readJson(prefs, {}).vaults ?? []).filter((v) => fs.existsSync(v)), projects: projects(), out, ffmpeg: hasFfmpeg(), narrator: narrator.installed() }),
+    folder: (q) => { const f = folder(q.get('path')); const drives = process.platform === 'win32' && path.dirname(f) === f ? 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((d) => `${d}:\\`).filter((d) => fs.existsSync(d) && d !== f) : []; let list; try { list = fs.readdirSync(f, { withFileTypes: true }); } catch { throw new Refused(`This computer won't let me look in ${f}.`); } return { path: f, up: path.dirname(f) === f ? null : path.dirname(f), vault: fs.existsSync(path.join(f, '.obsidian')), folders: [...drives.map((d) => ({ name: d, path: d, vault: false })), ...list.filter((e) => e.isDirectory() && !/^[.$]/.test(e.name)).map((e) => ({ name: e.name, path: path.join(f, e.name), vault: fs.existsSync(path.join(f, e.name, '.obsidian')) }))].sort((a, b) => b.vault - a.vault || a.name.localeCompare(b.name)) }; },
+    notes: (q) => { const v = folder(q.get('vault')); if (!fs.existsSync(path.join(v, '.obsidian'))) throw new Refused('That folder isn\'t an Obsidian vault. Choose the folder you open in Obsidian.'); remember(v); return { vault: v, notes: notesIn(v) }; },
+    project: () => (need(), view()), job: status,
+    source: () => ({ text: fs.readFileSync(path.join(need(), 'player-safe-source.md'), 'utf8') }),
+    held: () => ({ text: fs.readFileSync(path.join(need(), 'gm-report.md'), 'utf8') }),
+  };
+  const POST = {
+    new: (_, body) => {
+      const v = folder(body.vault), note = notesIn(v).find((n) => n.path === body.note); if (!note) throw new Refused('Choose a note from the list.'); if (note.blocked) throw new Refused(note.blocked);
+      const title = filter(note.path, { vault: v }).source.session.title, base = `${title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'trailer'}-${body.template ?? note.suggest.template}`;
+      let dir = path.join(out, base); for (let i = 2; fs.existsSync(dir); i++) dir = path.join(out, `${base}-${i}`);
+      const r = create(note.path, { vault: v, out: dir, template: body.template, mood: body.mood, pace: body.pace, length: body.length ?? undefined, voice: body.voice ?? 'none' }); project = r.dir; return { ...view(), notes: [...r.problems, ...r.warnings], short: Boolean(body.length && r.project.seconds < body.length * .8), withheld: r.withheld };
+    },
+    open: (_, body) => { const p = projects().find((x) => x.id === body.id); if (!p) throw new Refused('That trailer isn\'t there any more.', 404); project = path.join(out, p.id); return view(); },
+    save: (_, body) => (need(), idle(), save(body)),
+    look: (_, body) => {
+      need(); idle(); const b = board(), of = { style: STYLES, pace: PACES, voice: VOICES, font: FONTS, soundtrack: STYLES };
+      for (const [k, v] of Object.entries(body)) { if (!Object.hasOwn(of, k) || (v !== null && !Object.hasOwn(of[k], v))) throw new Refused('That isn\'t one of the choices.'); if (k === 'style' && v) restyle(b, v); else if (v === null) delete b[k]; else b[k] = v; }
+      return save({ board: b, changed: 'all' });
+    },
+    voice: (q, body, raw, type) => {
+      need(); idle(); const b = board(), s = b.scenes.find((x) => x.id === q.get('scene')), c = s?.captions?.[Number(q.get('line'))]; if (!c) throw new Refused('That line isn\'t there any more.');
+      if (raw) { const ext = HEARD[type]; if (!ext) throw new Refused('That isn\'t a kind of recording I can use. Try WAV, MP3 or M4A.'); const name = `voice/mine-${randomBytes(6).toString('hex')}${ext}`; fs.mkdirSync(path.join(project, 'voice'), { recursive: true }); fs.writeFileSync(path.join(project, name), raw); if (seconds(project, name) < .2) { fs.rmSync(path.join(project, name)); throw new Refused('That recording is empty. Check the microphone and try again.'); } c.voice = name; c.recorded = c.text; } else { delete c.voice; delete c.recorded; }
+      return save({ board: b, changed: [s.id] });
+    },
+    picture: (q, _, raw, type) => { need(); const ext = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' }[type]; if (!ext || !raw?.length) throw new Refused('Use a JPG, PNG, WebP or GIF picture.'); const name = `images/mine-${randomBytes(5).toString('hex')}${ext}`; fs.mkdirSync(path.join(project, 'images'), { recursive: true }); fs.writeFileSync(path.join(project, name), raw); return { picture: name, pictures: pictures() }; },
+    install: () => begin('install', (t) => narrator.install(t)),
+    speak: () => { need(); const b = board(); if (!narrator.toSpeak(b).length) throw new Refused('Choose a computer voice first.'); if (!narrator.installed()) throw new Refused('Set up the computer voice first.'); return begin('speak', async (t) => { t.log('Reading the lines'); await narrator.speak(b, project, t); save({ board: b, changed: 'all' }); }); },
+    render: () => { need(); const { errors } = view(); if (errors.length) throw new Refused(errors[0]); const target = file(); return begin('render', (t) => { t.log('Opening the drawing board'); return narrator.run(process.execPath, [path.join(ENGINE, 'cli.mjs'), 'render', target], { onStart: t.onStart, onLine: (l) => { const p = l.match(/^\s*(\d+)%/); if (p) t.percent(p[1] * .95); else if (/^Check:/.test(l)) t.note(l.slice(7)); else if (!/^Done/.test(l)) t.log(l.trim()); } }); }); },
+    stop: () => { if (job?.state === 'running') { job.state = 'stopped'; job.text = 'Stopped'; job.child?.kill(); } return status(); },
+  };
+  const idle = () => { if (job?.state === 'running' && job.kind !== 'install') throw new Refused('Wait until the trailer has finished being made, or stop it.', 409); };
+
+  function send(q, r, f, { download } = {}) {
+    const type = TYPES[path.extname(f).toLowerCase()]; if (!type) { r.writeHead(404); return r.end(); }
+    const { size } = fs.statSync(f), m = /^bytes=(\d*)-(\d*)$/.exec(q.headers.range ?? ''), head = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(type.startsWith('text/html') ? { 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'self'; form-action 'none'; base-uri 'none'", 'referrer-policy': 'no-referrer' } : {}), ...(download ? { 'content-disposition': 'attachment; filename="trailer.mp4"' } : {}) };
+    let a = 0, b = size - 1; if (m && (m[1] || m[2])) { if (m[1]) { a = +m[1]; if (m[2]) b = Math.min(b, +m[2]); } else a = Math.max(0, size - +m[2]); if (a > b) { r.writeHead(416, { 'content-range': `bytes */${size}` }); return r.end(); } head['content-range'] = `bytes ${a}-${b}/${size}`; }
+    r.writeHead(head['content-range'] ? 206 : 200, { ...head, 'content-length': size ? b - a + 1 : 0 }); if (!size || q.method === 'HEAD') return r.end(); fs.createReadStream(f, { start: a, end: b }).on('error', () => r.destroy()).pipe(r);
+  }
+  const body = (q) => new Promise((ok, bad) => { const parts = []; let n = 0; q.on('data', (d) => { n += d.length; if (n > 60e6) { bad(new Refused('That file is too big. The limit is 60 MB.', 413)); q.pause(); } else parts.push(d); }); q.on('end', () => ok(Buffer.concat(parts))); q.on('error', bad); });
+  const same = (a) => { const x = Buffer.from(String(a ?? '')), y = Buffer.from(token); return x.length === y.length && timingSafeEqual(x, y); };
+  const server = http.createServer(async (q, r) => {
+    const reply = (code, value) => { r.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); r.end(JSON.stringify(value)); };
+    try {
+      const { port } = server.address(), url = new URL(q.url, `http://127.0.0.1:${port}`), p = decodeURIComponent(url.pathname), home = `http://127.0.0.1:${port}`;
+      // Another site can't reach this by pointing its own name here, or by posting to it from a page.
+      if (q.headers.host !== `127.0.0.1:${port}` || (q.headers.origin && q.headers.origin !== home)) return reply(403, { error: 'Not allowed.' });
+      if (p === '/' && same(url.searchParams.get('key'))) { r.writeHead(302, { location: '/', 'set-cookie': `studio${port}=${token}; HttpOnly; SameSite=Strict; Path=/`, 'referrer-policy': 'no-referrer' }); return r.end(); }
+      if (!same(new RegExp(`(?:^|; )studio${port}=([^;]*)`).exec(q.headers.cookie ?? '')?.[1])) { r.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }); return r.end('Open the Studio with the link shown in its window.'); }
+      if (p.startsWith('/api/')) {
+        const name = p.slice(5), table = q.method === 'GET' ? GET : q.method === 'POST' ? POST : {}; if (!Object.hasOwn(table, name)) return reply(404, { error: 'There is nothing here.' });
+        const type = (q.headers['content-type'] ?? '').split(';')[0].trim(), raw = q.method === 'POST' ? await body(q) : null, json = type === 'application/json'; let data = {}; if (json && raw.length) try { data = JSON.parse(raw); } catch { throw new Refused('That request was garbled.'); }
+        return reply(200, table === GET ? GET[name](url.searchParams) : await POST[name](url.searchParams, data, json || !raw.length ? null : raw, type));
+      }
+      if (q.method !== 'GET' && q.method !== 'HEAD') return reply(405, { error: 'Not allowed.' });
+      if (p === '/storyboard.json') return reply(200, prepare(board(need()), project).board);
+      if (p === '/trailer.mp4') { const f = inside(need(), 'trailer.mp4'); if (!f) return reply(404, { error: 'No video yet.' }); return send(q, r, f, { download: url.searchParams.has('save') }); }
+      const f = p === '/' ? path.join(ENGINE, 'studio/index.html') : p.startsWith('/engine/') ? inside(ENGINE, p.slice(8)) : p.startsWith('/project/') && /^\/project\/(images|voice)\//.test(p) ? inside(need(), p.slice(9)) : null;
+      if (!f) return reply(404, { error: 'There is nothing here.' }); send(q, r, f);
+    } catch (e) { if (r.headersSent) return r.destroy(); if (!(e instanceof Refused) && !e.message) log(e); reply(e.status ?? 400, { error: e.message }); }
+  });
+  return { server, token, stop: () => { POST.stop(); server.close(); server.closeAllConnections?.(); }, listen: (port = 0) => new Promise((ok, bad) => server.once('error', bad).listen(port, '127.0.0.1', () => ok(`http://127.0.0.1:${server.address().port}/?key=${token}`))) };
+}
+/** Open a link in the usual browser. If that fails, the link is on screen to copy. */
+export function openBrowser(url) {
+  const [cmd, ...args] = process.platform === 'win32' ? ['rundll32', 'url.dll,FileProtocolHandler', url] : process.platform === 'darwin' ? ['open', url] : ['xdg-open', url];
+  const p = spawn(cmd, args, { stdio: 'ignore', detached: true, windowsHide: true }); p.on('error', () => {}); p.unref();
+}

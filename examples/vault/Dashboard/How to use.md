@@ -13,10 +13,10 @@
 
 `secret: true` hides a whole note, including its name. New NPCs, places and factions start that way, so untick it when players may see one. Look over the red **Trailer check** panel before you make a trailer.
 
-**5. Make a trailer.** From the tool's folder:
+**5. Make a trailer.** In the tool's folder, run this, then choose this vault in the page that opens:
 
 ```
-node engine/cli.mjs new "path/to/your session.md"
+npm run studio
 ```
 
 **6. Rearrange the board.** Drag and resize panels as you like. Updating the vault never overwrites this board.

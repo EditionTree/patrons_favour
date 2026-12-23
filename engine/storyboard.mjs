@@ -2,13 +2,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { FONTS, STYLES } from './styles.js';
 import { guard } from './withheld.mjs';
 
 export const ENGINE = path.dirname(fileURLToPath(import.meta.url));
 export const SFX = path.join(ENGINE, '../skills/trailer/assets/sfx');
 export const MADE_SOUNDS = ['puff', 'thunder'];
 export const NEEDS = { float: [], page: [], room: ['image'], flow: ['image'], shards: ['images'], figure: ['image'], shaft: [], corridor: [], mist: [], eyes: [], ink: [], title: ['title'] };
-const VOICE_TYPES = ['.wav', '.mp3', '.m4a', '.ogg', '.flac'];
+const VOICE_TYPES = ['.wav', '.mp3', '.m4a', '.ogg', '.flac', '.webm'];
 const PICTURES = ['image', 'backdrop', 'mask', 'emblem'];
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
 
@@ -40,6 +41,8 @@ export function check({ board, root }) {
   const errors = [], warnings = [], ids = new Set(), known = Object.keys(NEEDS).join(', '), secret = guard(root);
   if (!board.scenes.length) errors.push('There are no scenes.');
   if (!Number.isInteger(board.fps) || board.fps < 1 || board.fps > 60) errors.push('"fps" must be a whole number from 1 to 60.');
+  if (board.style != null && !Object.hasOwn(STYLES, board.style)) errors.push(`There is no style called "${board.style}". Choose from: ${Object.keys(STYLES).join(', ')}.`);
+  if (board.font != null && !Object.hasOwn(FONTS, board.font)) errors.push(`There is no lettering called "${board.font}". Choose from: ${Object.keys(FONTS).join(', ')}.`);
   for (const s of board.scenes) {
     const at = `Scene "${s.id}"`;
     if (ids.has(s.id)) errors.push(`${at}: another scene has the same id.`); ids.add(s.id);
@@ -61,7 +64,7 @@ export function check({ board, root }) {
       if (!num(c.at)) return errors.push(`${which}: "at" must be a number of seconds.`);
       const words = c.text.trim().split(/\s+/).length, shown = s.effect === 'ink' ? c.text.length * (c.perLetter ?? .1) : (words - 1) * (c.pace ?? .34) + .8, end = Math.min(c.until ?? s.seconds, s.seconds - (s.fadeOut ?? .8) / 2);
       if (c.at + shown > end) errors.push(`${which}: the words haven't all appeared before it goes. Make the scene at least ${(s.seconds + c.at + shown - end + .5).toFixed(1)} s, or start it sooner.`);
-      else if (end - c.at < .5 + .3 * words) warnings.push(`${which}: gone before most people can read it. Allow about ${(.5 + .3 * words).toFixed(1)} s.`);
+      else if (end - c.at < .45 + .3 * words) warnings.push(`${which}: gone before most people can read it. Allow about ${(.5 + .3 * words).toFixed(1)} s.`);
       if (c.voice && !inside(root, c.voice)) errors.push(`${which}: can't find the recording "${c.voice}".`);
     });
     for (const x of s.sounds ?? []) if (!x?.name || !soundFile(root, x.name)) errors.push(`${at}: there is no sound called "${x?.name}".`);

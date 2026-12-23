@@ -65,6 +65,8 @@ function bind(img, unit) {
   }
   gl.bindTexture(gl.TEXTURE_2D, textures.get(img));
 }
+/** Drop every texture, so a changed storyboard can be shown afresh. */
+export function forget() { for (const x of textures.values()) gl.deleteTexture(x); textures.clear(); }
 export function shade(name, t, w, h, uniforms, images = {}) {
   if (!gl) throw new Error('This browser has no WebGL, which the room, flow, mist and corridor effects need.');
   const p = program(name); if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }

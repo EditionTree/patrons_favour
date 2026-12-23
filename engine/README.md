@@ -4,6 +4,8 @@ Turns a storyboard file into a video on your own computer. No AI, no account, no
 
 **You need** [Node.js 22+](https://nodejs.org), [FFmpeg](https://ffmpeg.org/download.html), and Chrome or Edge. Then run `npm install` once in this repository.
 
+The easiest way in is the Studio, a page in your browser: `node engine/cli.mjs studio`. Everything it does is saved in `trailer.json`, so you can also work by hand:
+
 ```bash
 node engine/cli.mjs new    "My Vault/Sessions/Session 12.md" --out my-trailer   # first storyboard from your notes
 node engine/cli.mjs check  my-trailer/trailer.json   # finds mistakes
@@ -35,6 +37,24 @@ The project folder holds:
 - `withheld.json`, the names of secret notes in scrambled form. `check` uses it to refuse a line that names one. It can't catch a nickname that isn't in the note's `aliases`, or a hint.
 
 A long text is cut to fit. Whole paragraphs stop at a redacted name, because what follows is probably about the secret.
+
+## Mood, pace and length
+
+```bash
+node engine/cli.mjs new "My Vault/Campaign.md" --mood epic --pace fast --length 60 --out my-trailer
+```
+
+| Mood | Feels like |
+|---|---|
+| `mysterious` | slow bells, moonlit mist, old print |
+| `dread` | cold, wrong and closing in |
+| `epic` | brass, drums, embers and carved letters |
+| `whimsical` | light, playful and a little magical |
+| `sombre` | grief, memory and quiet strings |
+
+`--pace` is `slow` (7 to 10 seconds a scene), `steady` (5 to 7) or `fast` (3 to 5). `--length` is in seconds. It uses as much of your note as fits, so a short note makes a shorter trailer. Without these, the mood comes from the note's `tone` property, the pace follows the mood, and the length depends on the template.
+
+In `trailer.json` they are `style` and `pace`. `font` (`fell`, `cinzel`, `almendra`, `cormorant`) and `soundtrack` (the name of a mood) change the lettering or music alone. `turn` names the scene where the music changes. The timings and music are worked out when the draft is written or when the Studio saves it, so if you edit by hand, change those yourself.
 
 ## The storyboard
 
@@ -81,24 +101,24 @@ Times are seconds from the start of the scene. Positions are in pixels of your p
 
 ### Voice
 
-Record each line and save it under the name `script` gives you, such as `voice/hall-1.wav` (mp3, m4a, ogg and flac also work). Set `"delivery": "whisper"` on a caption for a breathier treatment. For a free computer voice, see the top of [voice.py](voice.py).
+Record each line and save it under the name `script` gives you, such as `voice/hall-1.wav` (mp3, m4a, ogg, flac and webm also work). Set `"delivery": "whisper"` on a caption for a breathier treatment. For a free computer voice, use the Studio, or see the top of [voice.py](voice.py). `"voice": "none"` at the top of the storyboard leaves all recordings out of the video.
 
 ### Sound
 
 - **Sounds:** `boom`, `bell-toll`, `heartbeat`, `drone`, `braam`, `riser`, `hit-drum`, `whoosh-in`, `whoosh-by`, `thunder`, `puff`, or your own file. `gain` is in decibels.
-- **Music:** `file`, `scene` and `at` (when it starts), `until` (the scene it runs to the end of), `from` (where in the track to start), `fadeIn`, `fadeOut`, `gain`, `speed`, `tone` (cuts brightness above this frequency). It dips under speech on its own. Two tracks are [bundled](music/README.md) and need a credit.
+- **Music:** `file`, `scene` and `at` (when it starts), `until` (the scene it runs to the end of), `from` (where in the track to start), `fadeIn`, `fadeOut`, `gain`, `speed`, `tone` (cuts brightness above this frequency). It dips under speech on its own. Ten tracks are [bundled](music/README.md) and need a credit.
 
 ## What worked
 
-- Slow, low and flat sounds mysterious. A lively voice or a drum beat breaks the mood.
+- For mystery, slow, low and flat works best. A lively voice or a drum beat breaks the mood.
 - Keep the music going. Total silence sounds like a fault.
 - Build around one strong thing: a rhyme, a quote, a promise.
 - Check what pictures give away, not just words.
 
 ## Settings
 
-`TRAILER_BROWSER` and `TRAILER_FFMPEG` point to those programs if they aren't found. `TRAILER_WORKERS` sets how many scenes are drawn at once.
+`TRAILER_BROWSER` and `TRAILER_FFMPEG` point to those programs if they aren't found. `TRAILER_WORKERS` sets how many scenes are drawn at once. `TRAILER_NARRATOR` moves the computer voice, which is normally in `.dm-companion/narrator` in your home folder.
 
 ## Licences
 
-Code is MIT. The IM Fell fonts are under the [SIL Open Font License](fonts/OFL.txt). Music and sounds have [their own](music/README.md) [terms](../skills/trailer/assets/README.md).
+Code is MIT. The fonts are under the [SIL Open Font License](fonts/OFL.txt). Music and sounds have [their own](music/README.md) [terms](../skills/trailer/assets/README.md).

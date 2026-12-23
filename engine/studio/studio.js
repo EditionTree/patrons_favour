@@ -1,0 +1,187 @@
+// The Studio page. Nothing here is typed into the page as HTML, so a note's text can't become code.
+import { STYLES, TRACKS } from '/engine/styles.js';
+import { count, inkRows, isLabel, readAt } from '/engine/timing.js';
+
+const $ = (s) => document.querySelector(s), main = $('#main');
+/** Make an element: h('button', { onclick }, 'Text', child). */
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props ?? {})) { if (v == null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && !k.startsWith('aria') && k !== 'list') e[k] = v; else e.setAttribute(k, v === true ? '' : v); }
+  e.append(...kids.flat().filter((x) => x != null && x !== false)); return e;
+}
+/** Replace what is inside an element, leaving out anything false or missing. */
+const fill = (e, ...kids) => e.replaceChildren(...kids.flat().filter((x) => x != null && x !== false));
+let hush; function say(text, bad) { const p = $('#say'); p.textContent = text; p.className = bad ? 'bad' : ''; p.hidden = !text; clearTimeout(hush); if (text) hush = setTimeout(() => { p.hidden = true; }, bad ? 9000 : 4000); }
+async function api(name, body, type) {
+  const r = await fetch(`/api/${name}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': type ?? 'application/json' }, body: type ? body : JSON.stringify(body) }).catch(() => { throw new Error('The Studio has been closed. Start it again from its window.'); });
+  const d = await r.json(); if (!r.ok) throw new Error(d.error); return d;
+}
+/** Run something from a button: block double clicks and show what went wrong. */
+const act = (f) => async (e) => { const b = e?.currentTarget; if (b) b.disabled = true; try { await f(e); } catch (x) { say(x.message, true); } finally { if (b?.isConnected) b.disabled = false; } };
+
+const S = { start: null, vault: null, notes: null, note: null, choice: null, view: null, scene: 0, step: 'note', undo: [], approved: false, job: null, told: [] };
+const B = () => S.view.board, sceneNow = () => B().scenes[S.scene], minutes = (s) => s < 60 ? `${Math.round(s)} seconds` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
+const STEPS = [['note', 'Choose a note'], ['style', 'Set the style'], ['scenes', 'Shape the scenes'], ['make', 'Make the trailer']];
+function go(step) { silence(); S.step = step; $('#steps').replaceChildren(...STEPS.map(([id, label], i) => h('li', {}, h('button', { disabled: id === 'style' ? !S.note : id !== 'note' && !S.view, 'aria-current': id === step ? 'step' : null, onclick: act(async () => { await settle(); go(id); }) }, `${i + 1}. ${label}`)))); main.replaceChildren(...({ note: notePage, style: stylePage, scenes: scenesPage, make: makePage })[step]()); window.scrollTo(0, 0); }
+
+// ------------------------------------------------------------------ 1. note
+function notePage() {
+  const box = h('div'), pathBox = h('input', { type: 'text', value: S.vault ?? '', placeholder: 'Paste the folder path, or browse for it', spellcheck: false }), browse = h('div', { hidden: true });
+  const openVault = act(async () => { const r = await api(`notes?vault=${encodeURIComponent(pathBox.value)}`); S.vault = r.vault; S.notes = r.notes; pathBox.value = r.vault; browse.hidden = true; list(); });
+  const look = async (p) => { const r = await api(`folder?path=${encodeURIComponent(p ?? '')}`); browse.hidden = false; browse.replaceChildren(h('p', { className: 'small quiet' }, r.path), h('div', { className: 'row' }, r.up && h('button', { onclick: act(() => look(r.up)) }, 'Up one folder'), h('button', { disabled: !r.vault, className: r.vault ? 'main' : '', onclick: (e) => { pathBox.value = r.path; openVault(e); } }, r.vault ? 'Use this vault' : 'Not a vault')), h('ul', { className: 'list folders' }, r.folders.map((f) => h('li', {}, h('button', { className: 'pick', onclick: act(() => look(f.path)) }, h('b', {}, f.name), f.vault && h('span', { className: 'good' }, 'Obsidian vault')))))); };
+  function list() {
+    if (!S.notes) return box.replaceChildren();
+    box.replaceChildren(h('h2', {}, 'What is the trailer about?'), S.notes.length ? h('ul', { className: 'list' }, S.notes.map((n) => h('li', {}, h('button', { className: 'pick', disabled: Boolean(n.blocked), onclick: () => { S.note = n; S.choice = { ...n.suggest }; go('style'); } }, h('b', {}, n.title ? `${n.title} (${n.name})` : n.name), h('span', {}, n.blocked ?? [n.type === 'campaign' ? 'Whole campaign' : 'Session', n.date].filter(Boolean).join(' · ')))))) : h('p', {}, 'No session or campaign notes yet. Give a note the property "type: session" or "type: campaign", then open the vault again.'));
+  }
+  list();
+  return [!S.start.ffmpeg && h('div', { className: 'panel' }, h('h3', { className: 'bad' }, 'FFmpeg is missing'), h('p', {}, 'You can write and preview a trailer, but not make the video or use a voice. Install FFmpeg from ffmpeg.org/download.html, then start the Studio again.')), h('div', { className: 'start' },
+    h('section', { className: 'panel' }, h('h2', {}, 'Your Obsidian vault'), h('p', { className: 'quiet' }, 'The Studio only reads your vault. It never changes a note, and nothing leaves this computer.'),
+      h('div', { className: 'row' }, h('label', { className: 'grow' }, h('span', {}, 'Vault folder'), pathBox), h('button', { className: 'main', onclick: openVault }, 'Open vault'), h('button', { onclick: act(() => look(pathBox.value)) }, 'Browse…')),
+      browse, S.start.vaults.length > 0 && !S.notes && h('p', { className: 'small', style: 'margin-top:12px' }, 'Recent: ', S.start.vaults.map((v) => [h('button', { className: 'link', onclick: (e) => { pathBox.value = v; openVault(e); } }, v), h('br')])), h('div', { style: 'margin-top:24px' }, box)),
+    h('section', { className: 'panel' }, h('h2', {}, 'Carry on with one'), S.start.projects.length ? h('ul', { className: 'list' }, S.start.projects.map((p) => h('li', {}, h('button', { className: 'pick', onclick: act(async () => { adopt(await api('open', { id: p.id })); S.told = []; S.undo = []; S.scene = 0; go('scenes'); }) }, h('b', {}, p.title), h('span', {}, `${new Date(p.changed).toLocaleDateString()} · ${p.id}`))))) : h('p', { className: 'quiet' }, 'Trailers you make will be listed here.')))].filter(Boolean);
+}
+
+// ----------------------------------------------------------------- 2. style
+let tune; function silence() { tune?.pause(); tune = null; player.stop(); }
+/** A labelled dropdown with a line of explanation under it. */
+function choose(label, list, value, onchange, note) {
+  const small = h('small', {}), tell = () => { small.textContent = note === false ? '' : (list.find((o) => String(o.id) === sel.value)?.about ?? '').replace(/^./, (x) => x.toUpperCase()); };
+  const sel = h('select', { onchange: (e) => { tell(); onchange(e.target.value, e); } }, list.map((o) => h('option', { value: o.id, selected: String(o.id) === String(value), disabled: o.off }, o.label))); tell(); return h('div', {}, h('label', {}, h('span', {}, label), sel), note !== false && small);
+}
+function listen(mood) { const was = tune?.dataset.mood; silence(); if (was === mood) return; tune = new Audio(`/engine/music/${STYLES[mood].tracks[1]}.mp3`); tune.dataset.mood = mood; tune.volume = .7; tune.play().catch(() => say('The browser blocked the sound. Press the button again.', true)); }
+function stylePage() {
+  const o = S.start, c = S.choice, n = S.note, set = (k) => (v) => { c[k] = k === 'length' ? Number(v) || null : v; if (k === 'mood') silence(); };
+  return [h('section', { className: 'panel' }, h('h2', {}, n.title || n.name), h('p', { className: 'quiet' }, 'These are suggestions based on your note. Change any of them, or go straight to the draft.'),
+    h('div', { className: 'choices' },
+      choose('Type', o.templates.filter((t) => t.id !== 'recap' || n.recap).map((t) => (t)), c.template, set('template')), choose('Mood', o.moods, c.mood, set('mood')), choose('Pace', o.paces, c.pace, set('pace')),
+      choose('Length', [...o.lengths.map((l) => ({ id: l, label: `About ${l} seconds`, about: 'Uses as much of your note as fits' })), { id: 0, label: 'Whatever it needs', about: 'Uses the usual amount for this type' }], c.length ?? 0, set('length')), choose('Voice', o.voices, c.voice, set('voice'))),
+    !n.recap && n.type === 'session' && h('p', { className: 'small quiet' }, 'To make a "Previously on…" recap, link the last session in this note\'s "previously" property.'),
+    h('div', { className: 'row' }, h('button', { className: 'main', onclick: act(async () => { const r = await api('new', { vault: S.vault, note: n.path, ...c }); S.told = [...r.notes.map((t) => t.replace(/Do not use.*$/, 'Lines with a hidden name were left out.')), ...(r.short ? ['Your note doesn\'t have enough player-safe text to fill the length you asked for. Add to its Premise, or feature more people and places.'] : [])]; S.withheld = r.withheld; adopt(r); S.undo = []; S.scene = 0; S.approved = false; S.start = await api('start'); go('scenes'); }) }, 'Write the first draft'), h('button', { onclick: () => listen(c.mood) }, 'Hear the music')))];
+}
+
+// ---------------------------------------------------------------- 3. scenes
+const LOOKS = { room: ['Picture, slow camera move', 1], float: ['Picture floating in the dark', 1], page: ['Old page', 0], flow: ['Picture that swirls (sea, sky, magic)', 1], figure: ['Figure of light (needs a drawing on black)', 1], shards: ['Broken pieces of pictures', 1], mist: ['Mist over dark water', 0], corridor: ['Winding stone corridor', 0], shaft: ['Falling down a shaft', 0], eyes: ['Eyes in the dark', 0], ink: ['Written by hand as you watch', 0] };
+const EXTRA = ['image', 'images', 'backdrop', 'lights', 'camera', 'mask', 'opening', 'centre', 'speed', 'swirl', 'flashes', 'flashAt', 'clockwise', 'side', 'scale', 'coldAt', 'dustAt', 'vein', 'stone', 'tint', 'seed', 'where', 'openAt', 'closeAt', 'colour', 'pupil'];
+let stage, desk = {}, version = 0, saving = null;
+function adopt(v) { S.view = v; }
+const keep = () => { S.undo.push(JSON.stringify(B())); if (S.undo.length > 60) S.undo.shift(); if (desk.undo) desk.undo.disabled = false; };
+/** Send edits to be saved. Typing during a save starts another one, so an old answer never replaces newer words. */
+let waiting = new Set(), flush = null;
+/** Finish saving, including words typed a moment ago. */
+async function settle() { flush?.(); while (saving) await saving; }
+function save(changed, redraw) {
+  version++; S.approved = false; if (changed === 'all') waiting = 'all'; else if (waiting !== 'all') changed.forEach((x) => waiting.add(x));
+  if (redraw) paint(); saving ??= (async () => { try { while (true) { const at = version, what = waiting; waiting = new Set(); const r = await api('save', { board: B(), changed: what === 'all' ? 'all' : [...what] }); if (at === version) { adopt(r); break; } if (what === 'all') waiting = 'all'; else if (waiting !== 'all') what.forEach((x) => waiting.add(x)); } } finally { saving = null; } await fresh(redraw); })().catch((e) => say(e.message, true)); return saving;
+}
+const edit = (f, changed, redraw = true) => { flush?.(); keep(); f(B()); return save(changed, redraw); };
+async function look(change) { flush?.(); keep(); await settle(); adopt(await api('look', change)); S.approved = false; paint(); await fresh(); }
+async function fresh(redraw) { if (S.step !== 'scenes') return; facts(); if (redraw) paint(); await stage?.contentWindow?.reload?.(); thumbs(); still(); }
+
+const player = { on: false, sounds: [], stop() { this.on = false; this.sounds.forEach((a) => a.pause()); this.sounds = []; if (desk.play) { desk.play.textContent = 'Play scene'; desk.all.textContent = 'Play all'; } }, start(from, to) {
+  this.stop(); const w = stage.contentWindow, { scenes, music } = B(), starts = S.view.starts, t0 = starts[from], end = starts[to] + scenes[to].seconds, begun = performance.now(), run = Symbol(); this.on = run; (from === to ? desk.play : desk.all).textContent = 'Stop';
+  const hear = (src, at, volume, len) => { const now = at - t0; if (now + (len ?? 99) <= 0 || at >= end) return; const a = new Audio(src); a.volume = volume; this.sounds.push(a); const go = () => { if (this.on === run) a.play().catch(() => {}); }; if (now < 0) { a.currentTime = -now; go(); } else setTimeout(go, now * 1000); if (len) setTimeout(() => a.pause(), Math.max(0, now + len) * 1000); };
+  for (const m of music ?? []) if (/^bundled:/.test(m.file)) { const i = scenes.findIndex((s) => s.id === m.scene); hear(`/engine/music/${m.file.slice(8)}.mp3`, starts[Math.max(0, i)] + (m.at ?? 0), .35, m.seconds); }
+  if (B().voice !== 'none') scenes.forEach((s, i) => { if (i >= from && i <= to) for (const c of s.captions ?? []) if (c.voice) hear(`/project/${c.voice}`, starts[i] + c.at, 1); });
+  const tick = () => { if (this.on !== run) return; const t = t0 + (performance.now() - begun) / 1000; if (t >= end || S.step !== 'scenes') { halt(); return; } const n = Math.max(from, starts.findLastIndex((x) => x <= t)); if (n !== S.scene && from !== to) { S.scene = n; marks(); } try { w.draw(n, Math.min(t - starts[n], scenes[n].seconds - .01)); } catch (e) { this.stop(); return; } requestAnimationFrame(tick); }; tick();
+} };
+const halt = () => { player.stop(); if (S.step === 'scenes') { editor(); still(); } };
+function still() { if (player.on || S.step !== 'scenes') return; const w = stage?.contentWindow, s = sceneNow(); if (s && w?.draw) try { w.draw(S.scene, readAt(s)); } catch { /* the pictures are still loading */ } }
+const drawn = new WeakMap(); let round = 0;
+/** Small pictures for the list, drawn one at a time so the page stays quick. */
+async function thumbs() {
+  const mine = ++round, w = stage?.contentWindow, b = B(); if (!w?.draw) return;
+  for (const [i, s] of b.scenes.entries()) { await new Promise((r) => setTimeout(r, 15)); if (mine !== round || S.step !== 'scenes') return; if (player.on) { await new Promise((r) => { const t = setInterval(() => { if (!player.on) { clearInterval(t); r(); } }, 300); }); if (mine !== round) return; } const c = desk.cards?.[i]?.querySelector('canvas'), key = JSON.stringify([s, b.style, b.font]); if (!c || drawn.get(c) === key) continue; try { w.draw(i, readAt(s)); c.getContext('2d').drawImage(w.document.getElementById('c'), 0, 0, c.width, c.height); drawn.set(c, key); } catch { return; } } still();
+}
+function marks() { desk.cards?.forEach((c, i) => { c.classList.toggle('on', i === S.scene); c.firstChild.setAttribute('aria-pressed', i === S.scene); }); desk.cards?.[S.scene]?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+const words = (s) => s.effect === 'title' ? s.title : (s.captions ?? []).filter((c) => !isLabel(c)).map((c) => c.text.replace(/\n/g, ' ')).join(' ') || (s.captions ?? [])[0]?.text || '(no words)';
+function facts() { const v = S.view; desk.facts?.replaceChildren(h('b', {}, minutes(v.seconds)), ` · ${v.board.scenes.length} scenes`, ...v.errors.map((e) => h('p', { className: 'bad small' }, `Fix: ${e}`)), ...v.warnings.map((e) => h('p', { className: 'small quiet' }, `Check: ${e}`))); v.board.scenes.forEach((s, i) => { const c = desk.cards?.[i]; if (c) { c.querySelector('.time').textContent = `${s.seconds.toFixed(1)} s`; c.querySelector('.words').textContent = words(s); } }); if (desk.length) desk.length.textContent = `${sceneNow()?.seconds.toFixed(1)} seconds, set by the words and the pace`; voiceBar(); }
+
+function scenesPage() {
+  const o = S.start, b = B(); desk = {}; stage = h('iframe', { title: 'Preview', src: '/engine/page.html', tabIndex: -1 });
+  stage.addEventListener('load', async () => { const d = stage.contentDocument, st = d.createElement('style'); st.textContent = 'html,body{height:100%;overflow:hidden}canvas{width:100%!important;height:100%!important;display:block}'; d.head.append(st); for (let i = 0; i < 200 && !stage.contentWindow?.draw; i++) await new Promise((r) => setTimeout(r, 50)); try { await stage.contentWindow.ready; still(); thumbs(); } catch (e) { say(e.message, true); } });
+  desk.play = h('button', { className: 'main', onclick: () => player.on ? halt() : player.start(S.scene, S.scene) }, 'Play scene'); desk.all = h('button', { onclick: () => player.on ? halt() : player.start(0, B().scenes.length - 1) }, 'Play all');
+  desk.undo = h('button', { disabled: !S.undo.length, onclick: act(async () => { await settle(); const x = S.undo.pop(); if (!x) return; S.view.board = JSON.parse(x); S.scene = Math.min(S.scene, B().scenes.length - 1); await save([], true); go('scenes'); }) }, 'Undo');
+  desk.list = h('ol', { className: 'scenes', 'aria-label': 'Scenes' }); desk.editor = h('div'); desk.facts = h('div'); desk.voice = h('div'); desk.more = h('div'); const same = (label, id) => ({ id: '', label: `Same as mood (${label})` });
+  const bar = () => h('div', { className: 'bar' }, choose('Mood', o.moods, b.style, act2((v) => look({ style: v }).then(() => go('scenes'))), false), choose('Pace', o.paces, b.pace, act2((v) => look({ pace: v })), false), choose('Voice', o.voices, b.voice ?? 'none', act2((v) => look({ voice: v })), false));
+  const adjust = h('details', { open: Boolean(b.font || b.soundtrack) }, h('summary', {}, 'Adjust lettering and music'), h('div', { className: 'bar' }, choose('Lettering', [same(o.fonts.find((f) => f.id === STYLES[b.style ?? 'mysterious'].font).label), ...o.fonts], b.font ?? '', act2((v) => look({ font: v || null })), false), choose('Music', [same(STYLES[b.style ?? 'mysterious'].label), ...o.moods.map((m) => ({ id: m.id, label: `${m.label}: ${STYLES[m.id].tracks.map((t) => TRACKS[t]).join(', ')}` }))], b.soundtrack ?? '', act2((v) => look({ soundtrack: v || null })), false)));
+  const page = [h('section', { className: 'panel' }, bar(), adjust, desk.voice), S.told.length > 0 && h('details', { className: 'panel', open: true }, h('summary', {}, 'About this draft'), S.told.map((t) => h('p', { className: 'small' }, t)), h('button', { className: 'link', onclick: () => { S.told = []; go('scenes'); } }, 'Dismiss')),
+    h('div', { className: 'desk' }, h('div', {}, desk.list), h('div', {}, h('div', { className: 'stage' }, stage), h('div', { className: 'row', style: 'margin:12px 0 20px' }, desk.play, desk.all, desk.undo, h('div', { className: 'grow' }, desk.facts), h('button', { className: 'main', onclick: act(async () => { await settle(); go('make'); }) }, 'Next: make the trailer')), desk.editor, desk.more))].filter(Boolean);
+  paint(); facts(); return page;
+}
+const act2 = (f) => async (v) => { try { await f(v); } catch (e) { say(e.message, true); go('scenes'); } };
+function paint() {
+  if (S.step !== 'scenes' || !desk.list) return; const { scenes } = B(); S.scene = Math.min(S.scene, scenes.length - 1); const old = new Map((desk.cards ?? []).map((c) => [c.dataset.id, c.querySelector('canvas')]));
+  desk.cards = scenes.map((s, i) => { const last = s.effect === 'title', at = i, move = (d) => edit((b) => { const [x] = b.scenes.splice(at, 1); b.scenes.splice(at + d, 0, x); S.scene = at + d; }, []); const c = h('li', { className: 'card' }, h('button', { 'aria-label': `Scene ${i + 1}: ${words(s)}`, onclick: () => { player.stop(); S.scene = i; marks(); editor(); still(); } }, old.get(s.id) ?? h('canvas', { width: 480, height: 270 }), h('span', { className: 'time' }, `${s.seconds.toFixed(1)} s`), h('span', { className: 'words' }, words(s))), !last && h('div', { className: 'moves' }, h('button', { disabled: i === 0, 'aria-label': `Move scene ${i + 1} up`, onclick: () => move(-1) }, '↑ Up'), h('button', { disabled: i >= scenes.length - 2, 'aria-label': `Move scene ${i + 1} down`, onclick: () => move(1) }, '↓ Down'), h('button', { disabled: scenes.length < 3, 'aria-label': `Remove scene ${i + 1}`, onclick: () => edit((b) => { b.scenes.splice(at, 1); S.scene = Math.max(0, at - 1); }, []) }, 'Remove'))); c.dataset.id = s.id; return c; });
+  desk.list.replaceChildren(...desk.cards); marks(); editor(); extras();
+}
+const newId = () => { const have = new Set(B().scenes.map((s) => s.id)); let i = 1; while (have.has(`extra-${i}`)) i++; return `extra-${i}`; };
+function addScene(text) { const id = newId(), L = STYLES[B().style] ?? STYLES.mysterious, n = B().scenes.filter((s) => s.effect === 'mist').length, at = Math.min(S.scene + 1, B().scenes.length - 1); return edit((b) => { b.scenes.splice(at, 0, { id, effect: 'mist', tint: L.tints[n % L.tints.length], seed: n, seconds: 4, captions: [{ text, at: 1 }] }); if (b.unused) { const u = b.unused.indexOf(text); if (u >= 0) b.unused.splice(u, 1); if (!b.unused.length) delete b.unused; } S.scene = at; }, [id]); }
+function extras() { const { unused = [], notes = [] } = B(); desk.more.replaceChildren(h('section', { className: 'panel' }, h('h3', {}, 'Add a scene after this one'), h('div', { className: 'row' }, h('button', { onclick: () => addScene('New words') }, 'New scene')), unused.length > 0 && h('details', { open: true }, h('summary', {}, `From your note, not used yet (${unused.length})`), h('ul', { className: 'list' }, unused.map((t) => h('li', { className: 'row' }, h('button', { 'aria-label': `Add: ${t}`, onclick: () => addScene(t) }, 'Add'), h('span', { className: 'grow' }, t))))), notes.length > 0 && h('details', { open: true }, h('summary', {}, 'Trailer beats you wrote'), h('ul', {}, notes.map((t) => h('li', {}, t)))))); }
+
+function editor() {
+  const s = sceneNow(), i = S.scene; if (!s) return; const me = s.id, mine = (b) => b.scenes.find((x) => x.id === me); let timer, typed = false;
+  /** One undo step for each burst of typing. */
+  const typing = (f) => (e) => { if (!typed) { keep(); typed = true; } f(mine(B()), e.target.value); clearTimeout(timer); flush = () => { clearTimeout(timer); flush = null; typed = false; save([me], false); }; timer = setTimeout(() => flush?.(), 600); version++; };
+  const text = (label, value, f) => h('label', { style: 'margin-bottom:12px' }, h('span', {}, label), h('input', { type: 'text', value: value ?? '', oninput: typing(f) }));
+  desk.length = h('p', { className: 'small quiet' });
+  if (s.effect === 'title') { const put = (k) => (x, v) => { if (v.trim() || k === 'title') x[k] = v; else delete x[k]; }; desk.editor.replaceChildren(h('section', { className: 'panel' }, h('h2', {}, 'Title card'), text('Title', s.title, put('title')), text('Line underneath', s.subtitle, put('subtitle')), text('Date', s.date, put('date')), pictures('Picture behind the title', s.backdrop, (x, p) => { if (p) x.backdrop = p; else delete x.backdrop; }, true), h('p', { className: 'small quiet' }, s.credit))); return; }
+  const isInk = s.effect === 'ink', lines = (s.captions ?? []).map((c, k) => [c, k]), label = lines.find(([c]) => isLabel(c)), clean = (v) => isInk ? inkRows(v.replace(/\n/g, ' ')) ?? v.replace(/\n/g, ' ') : v;
+  const line = ([c, k], n) => h('div', { className: 'line' }, h('label', {}, h('span', {}, `Words ${n + 1}`), h('textarea', { rows: 2, value: isInk ? c.text.replace(/\n/g, ' ') : c.text, oninput: typing((x, v) => { x.captions[k].text = clean(v); }) })), h('div', { className: 'row', style: 'margin-top:8px' }, B().voice && B().voice !== 'none' && recorder(me, k), lines.filter(([x]) => !isLabel(x)).length > 1 && h('button', { onclick: () => edit((b) => { mine(b).captions.splice(k, 1); }, [me]) }, 'Remove these words')));
+  const lookList = Object.entries(LOOKS).map(([id, [name, pic]]) => ({ id, label: name, off: (pic && !S.view.pictures.length) || (id === 'ink' && (lines.filter(([c]) => !isLabel(c)).length > 1 || !inkRows(words(s)))) }));
+  const change = (id) => edit((b) => { const x = mine(b), was = x.effect, pic = x.image ?? x.backdrop ?? x.images?.[0] ?? S.view.pictures[0]; for (const k of EXTRA) delete x[k]; x.effect = id; if (id === 'shards') x.images = S.view.pictures.slice(0, 6); else if (LOOKS[id][1] || (id === 'page' && x.image)) x.image = pic; if (id === 'mist') { const L = STYLES[b.style] ?? STYLES.mysterious; x.tint = L.tints[S.scene % L.tints.length]; x.seed = S.scene; } if (id === 'ink') x.captions = x.captions.filter((c) => !isLabel(c)).map((c) => ({ text: inkRows(c.text.replace(/\n/g, ' ')) ?? c.text, at: 1, ...(c.voice ? { voice: c.voice, recorded: c.recorded } : {}) })); else if (was === 'ink') for (const c of x.captions) { c.text = c.text.replace(/\n/g, ' '); delete c.perLetter; } }, [me]);
+  const showsPicture = LOOKS[s.effect]?.[1] || s.effect === 'page';
+  desk.editor.replaceChildren(h('section', { className: 'panel' }, h('div', { className: 'row' }, h('h2', { className: 'grow' }, `Scene ${i + 1}`), h('div', { style: 'min-width:280px' }, choose('What we see', lookList, s.effect, change, false))),
+    label && text('Name shown above', label[0].text, (x, v) => { x.captions[label[1]].text = v || ' '; }), lines.filter(([c]) => !isLabel(c)).map(line), !isInk && h('button', { onclick: () => edit((b) => { const x = mine(b); (x.captions ??= []).push({ text: 'More words', at: 1 }); }, [me]) }, 'Add more words'), desk.length,
+    s.effect === 'shards' ? pictures('Pictures', s.images, (x, p) => { const a = x.images ?? []; x.images = a.includes(p) ? a.filter((y) => y !== p) : [...a, p]; if (!x.images.length) x.images = [p]; }) : showsPicture ? pictures('Picture', s.image, (x, p) => { for (const k of ['lights', 'camera', 'opening', 'mask', 'centre', 'flashAt']) delete x[k]; if (p) x.image = p; else delete x.image; }, s.effect === 'page') : null, s.effect === 'room' && lamps(s, mine)));
+  desk.length.textContent = `${s.seconds.toFixed(1)} seconds, set by the words and the pace`;
+}
+function pictures(label, value, pick, none) {
+  const me = sceneNow().id, put = (p) => edit((b) => pick(b.scenes.find((x) => x.id === me), p), [me]), on = (p) => Array.isArray(value) ? value.includes(p) : value === p, file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true, onchange: act(async () => { const f = file.files[0]; if (!f) return; const r = await api('picture', f, f.type || 'application/octet-stream'); S.view.pictures = r.pictures; await put(r.picture); }) });
+  return h('div', { style: 'margin-top:16px' }, h('h3', {}, label), h('div', { className: 'pics' }, none && h('button', { 'aria-pressed': String(!value), onclick: () => put(null) }, 'None'), S.view.pictures.map((p, n) => h('button', { 'aria-pressed': String(on(p)), 'aria-label': `Picture ${n + 1}`, onclick: () => put(p) }, h('img', { src: `/project/${p}`, alt: '', loading: 'lazy' })))), h('button', { onclick: () => file.click() }, 'Add a picture from this computer'), file, h('p', { className: 'small quiet', style: 'margin-top:8px' }, 'Check what a picture gives away, not just the words. A picture you add yourself hasn\'t been through the spoiler filter.'));
+}
+/** Click the picture to place lamps that flicker, and can go out. */
+function lamps(s, mine) {
+  const me = s.id, list = s.lights ?? [], img = h('img', { src: `/project/${s.image}`, alt: 'Click where a lamp should be', draggable: false }), box = h('div', { className: 'lamps', onclick: (e) => { if (e.target !== img || list.length >= 16) return; const r = img.getBoundingClientRect(), k = img.naturalWidth / r.width; edit((b) => { (mine(b).lights ??= []).push({ x: Math.round((e.clientX - r.left) * k), y: Math.round((e.clientY - r.top) * k), radius: Math.round(img.naturalWidth * .07) }); outs(mine(b)); }, [me]); } }, img), out = list.some((l) => l.outAt != null);
+  const outs = (x, on = out) => (x.lights ?? []).forEach((l, i, a) => { if (on) l.outAt = +(1 + (x.seconds - 2.2) * (i + 1) / (a.length + .5)).toFixed(1); else delete l.outAt; });
+  const place = () => box.append(...list.map((l, i) => h('button', { 'aria-label': `Remove lamp ${i + 1}`, title: 'Remove this lamp', style: `left:${l.x / img.naturalWidth * 100}%;top:${l.y / img.naturalHeight * 100}%`, onclick: () => edit((b) => { const x = mine(b); x.lights.splice(i, 1); if (!x.lights.length) delete x.lights; else outs(x); }, [me]) }, '×'))); img.addEventListener('load', place, { once: true });
+  return h('details', { open: list.length > 0 }, h('summary', {}, 'Lamps and candles'), h('p', { className: 'small quiet' }, 'Click each flame in the picture and it will flicker. The light then comes only from the lamps you place. Click a marker to remove it.'), box, list.length > 0 && h('label', { className: 'check', style: 'margin-top:12px' }, h('input', { type: 'checkbox', checked: out, onchange: (e) => { const on = e.target.checked; edit((b) => outs(mine(b), on), [me]); } }), 'They go out one by one'));
+}
+
+// ------------------------------------------------------------------- voices
+let mic; function recorder(scene, line) {
+  const c = B().scenes.find((s) => s.id === scene).captions[line], q = `voice?scene=${encodeURIComponent(scene)}&line=${line}`, own = c.voice && !/^voice\/auto-/.test(c.voice), after = (r) => { adopt(r); S.approved = false; paint(); return fresh(); };
+  const file = h('input', { type: 'file', accept: 'audio/*', hidden: true, onchange: act(async () => { const f = file.files[0]; if (f) { await settle(); await after(await api(q, f, f.type || 'application/octet-stream')); } }) });
+  const rec = h('button', { onclick: act(async () => {
+    if (mic) return mic.stop(); await settle(); let stream; try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { throw new Error('The browser can\'t use a microphone. Allow it when asked, or add a recording from your phone.'); }
+    const parts = [], m = mic = new MediaRecorder(stream), kind = m.mimeType.split(';')[0] || 'audio/webm'; m.ondataavailable = (e) => parts.push(e.data); m.onstop = async () => { mic = null; stream.getTracks().forEach((t) => t.stop()); try { await after(await api(q, new Blob(parts, { type: kind }), kind)); say('Recorded.'); } catch (e) { rec.textContent = 'Record'; say(e.message, true); } }; m.start(); rec.textContent = '■ Stop'; rec.className = 'main';
+  }) }, own ? 'Record again' : 'Record');
+  return h('span', { className: 'row' }, rec, h('button', { onclick: () => file.click() }, 'Use a file'), file, c.voice && h('button', { onclick: () => { silence(); tune = new Audio(`/project/${c.voice}`); tune.play().catch(() => {}); } }, 'Listen'), own && h('button', { onclick: act(async () => { await settle(); await after(await api(q, {})); }) }, 'Delete recording'), own && c.recorded && c.recorded !== c.text && h('span', { className: 'small bad' }, 'The words have changed since you recorded this.'));
+}
+function voiceBar() {
+  if (!desk.voice) return; const v = B().voice, V = S.start.voices.find((x) => x.id === v), left = S.view.speak; if (!V || !['deep', 'soft', 'whisper'].includes(v)) return desk.voice.replaceChildren(v === 'record' ? h('p', { className: 'small quiet', style: 'margin:12px 0 0' }, 'Each line has a Record button in its scene below. Slow and flat sounds more mysterious than lively.') : '');
+  const busy = S.job?.state === 'running'; fill(desk.voice, h('div', { className: 'row', style: 'margin-top:12px' }, !S.start.narrator ? [h('span', { className: 'grow small' }, 'The computer voice needs a one-time download of about 350 MB, and Python. It then runs on this computer.'), h('button', { className: 'main', disabled: busy, onclick: act(async () => { await job(await api('install', {})); S.start = await api('start'); voiceBar(); }) }, 'Set up the voice')] : left ? [h('span', { className: 'grow small' }, `${left} line${left > 1 ? 's have' : ' has'} not been read out yet.`), h('button', { className: 'main', disabled: busy, onclick: act(async () => { await settle(); await job(await api('speak', {})); adopt(await api('project')); go('scenes'); }) }, 'Read the lines')] : h('span', { className: 'small good' }, 'Every line has a voice. Your own recordings are never replaced.')), busy && progress());
+}
+const progress = () => h('div', { className: 'job', style: 'margin-top:12px' }, h('p', { className: 'small', 'aria-live': 'polite' }, S.job?.text ?? ''), h('progress', { max: 100, value: S.job?.percent ?? 0 }), h('button', { style: 'margin-top:8px', onclick: act(() => api('stop', {})) }, 'Stop'));
+/** Follow a long job until it ends. */
+async function job(j) {
+  S.job = j; const show = () => { const box = document.querySelector('.job'); if (box) { box.querySelector('p').textContent = `${S.job.text} · ${S.job.percent}%`; box.querySelector('progress').value = S.job.percent; } }; if (S.step === 'scenes') voiceBar(); if (S.step === 'make') making();
+  while (S.job.state === 'running') { await new Promise((r) => setTimeout(r, 700)); S.job = await api('job'); show(); } if (S.job.state === 'failed') throw new Error(S.job.text); if (S.job.state === 'stopped') throw new Error('Stopped. Nothing was lost.');
+}
+
+// ------------------------------------------------------------------ 4. make
+let makeBox;
+function makePage() {
+  const v = S.view, all = v.board.scenes.flatMap((s) => s.effect === 'title' ? [[s.title, s.subtitle, s.date].filter(Boolean).join(' / ')] : [...(s.captions ?? [])].sort((a, b) => isLabel(b) - isLabel(a)).map((c) => c.text.replace(/\n/g, ' '))), show = (name, title) => { const box = h('details', { ontoggle: act(async () => { if (box.open && !box.querySelector('pre')) box.append(h('pre', {}, (await api(name)).text)); }) }, h('summary', {}, title)); return box; };
+  makeBox = h('section', { className: 'panel' }); making();
+  return [h('section', { className: 'panel' }, h('h2', {}, 'Check it for spoilers'), h('p', { className: 'quiet' }, 'These are all the words your players will see.'), h('ol', { className: 'script' }, all.map((t) => h('li', {}, t))), show('source', 'Everything the draft was allowed to know'), show('held', 'What was held back from your note (contains spoilers)')), makeBox];
+}
+function making() {
+  if (S.step !== 'make') return; const v = S.view, busy = S.job?.state === 'running', kind = S.job?.kind, needVoice = v.speak > 0;
+  const go1 = h('button', { className: 'main', disabled: !S.approved || busy || v.errors.length > 0 || !S.start.ffmpeg, onclick: act(async () => { try { await job(await api('render', {})); say('Your trailer is ready.'); } finally { S.view = await api('project'); making(); } }) }, v.video ? 'Make it again' : 'Make the trailer');
+  fill(makeBox, h('h2', {}, 'Make the trailer'), ...v.errors.map((e) => h('p', { className: 'bad' }, `Fix: ${e}`)), !S.start.ffmpeg && h('p', { className: 'bad' }, 'Install FFmpeg first, from ffmpeg.org/download.html.'), needVoice && h('p', {}, `${v.speak} lines have no voice yet. Go back to the scenes and press "Read the lines", or carry on without them.`),
+    h('label', { className: 'check' }, h('input', { type: 'checkbox', checked: S.approved, disabled: busy, onchange: (e) => { S.approved = e.target.checked; making(); } }), h('span', {}, 'I\'ve read the words and looked at the pictures, and nothing here spoils the story.')),
+    busy && kind === 'render' ? progress() : h('div', { className: 'row' }, go1, h('span', { className: 'quiet small' }, `${minutes(v.seconds)} long. The first time takes a few minutes; later changes are quicker.`)), ...(S.job?.kind === 'render' && !busy ? S.job.notes ?? [] : []).map((t) => h('p', { className: 'small' }, `Check: ${t}`)),
+    v.video && !busy && h('div', { style: 'margin-top:20px' }, v.video.stale && h('p', { className: 'bad' }, 'You have changed the scenes since this video was made.'), h('video', { controls: true, src: `/trailer.mp4?at=${v.video.made}` }), h('div', { className: 'row' }, h('a', { href: '/trailer.mp4?save', download: 'trailer.mp4' }, h('button', { className: 'main', tabIndex: -1 }, 'Save the video')), h('span', { className: 'small quiet' }, `Also in ${v.folder}`))), h('p', { className: 'small quiet', style: 'margin:16px 0 0' }, 'Share only the video. The other files in that folder contain spoilers.'));
+}
+window.addEventListener('beforeunload', (e) => { if (saving || S.job?.state === 'running') e.preventDefault(); });
+try { S.start = await api('start'); S.job = await api('job'); go('note'); } catch (e) { main.replaceChildren(h('p', { className: 'bad' }, e.message)); }

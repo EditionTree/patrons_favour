@@ -1,4 +1,5 @@
 // Shared drawing helpers. Everything is a pure function of time, so any frame can be drawn on its own.
+import { FONTS, STYLES } from './styles.js';
 export const W = 1920, H = 1080;
 export const cv = document.getElementById('c');
 export const g = cv.getContext('2d');
@@ -6,7 +7,13 @@ export const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const lin = (t, a, b) => cl((t - a) / (b - a));
 export const ss = (t, a, b) => { const x = lin(t, a, b); return x * x * (3 - 2 * x); };
 export const mix = (a, b, k) => a + (b - a) * k;
-export const COLOURS = { ink: '#2a1608', bone: '#eadcb8', gold: '#f6e3b4', brass: '#d9b878', cold: '#dfe7f5', dim: '#a99a7d' };
+const BASE = { ink: '#2a1608', bone: '#eadcb8', gold: '#f6e3b4', brass: '#d9b878', cold: '#dfe7f5', dim: '#a99a7d' };
+export const COLOURS = { ...BASE }, LOOK = {};
+/** Use a storyboard's colours, lettering and paper. */
+export function setLook(board) { const s = STYLES[board.style] ?? STYLES.mysterious; Object.assign(COLOURS, BASE, s.colours); LOOK.paper = s.paper; LOOK.motes = s.motes; LOOK.font = FONTS[board.font ?? s.font] ?? FONTS.fell; }
+setLook({});
+/** A canvas font: kind is body or caps. */
+export const type = (size, kind = 'body', italic = false) => `${italic && LOOK.font.italic ? 'italic ' : ''}${size * LOOK.font.scale}px ${LOOK.font[kind]}`;
 
 export const rng = (s) => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f?.(c.getContext('2d'), w, h); return c; };
@@ -39,7 +46,7 @@ export function parchmentBg(t, warm = 1) {
     const q = x.createRadialGradient(w / 2, h / 2, h * .35, w / 2, h / 2, w * .62); q.addColorStop(0, 'rgba(120,70,20,0)'); q.addColorStop(.7, 'rgba(80,42,12,.5)'); q.addColorStop(1, 'rgba(30,14,4,.95)'); x.fillStyle = q; x.fillRect(0, 0, w, h);
   });
   const f = (.74 + .035 * Math.sin(t * 6.1) + .025 * Math.sin(t * 10.7) + .02 * Math.sin(t * 2.3)) * warm;
-  g.drawImage(parchment, -100 + Math.sin(t * .1) * 10, -60); g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${255 * f},${232 * f},${200 * f})`; g.fillRect(0, 0, W, H); g.restore();
+  g.drawImage(parchment, -100 + Math.sin(t * .1) * 10, -60); g.save(); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${255 * f},${232 * f},${200 * f})`; g.fillRect(0, 0, W, H); if (LOOK.paper) { const m = Math.max(1, ...LOOK.paper); if (m > 1) { g.globalCompositeOperation = 'color-dodge'; g.fillStyle = `rgb(${LOOK.paper.map((v) => Math.max(0, v - 1) * 255 | 0)})`; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'multiply'; } g.fillStyle = `rgb(${LOOK.paper.map((v) => Math.min(1, v) * 255 | 0)})`; g.fillRect(0, 0, W, H); } g.restore();
 }
 /** Candlelight pooled on a page, dark at the edges. */
 export function lightPool(t, x = 850, y = 530, sx = 1.5) {
@@ -61,7 +68,7 @@ export function caption(c, u, end, base = {}) {
   const [px, py, align] = PLACES[o.place] ?? PLACES.low, x0 = o.x ?? px, y0 = o.y ?? py, room = align === 'center' ? W - 200 : Math.min(W - x0 - 90, o.width ?? W);
   const gone = 1 - ss(u, (o.until ?? end + 9) - .6, o.until ?? end + 9);
   g.save(); g.letterSpacing = o.spacing + 'px'; g.textBaseline = 'alphabetic'; g.fillStyle = COLOURS[o.colour] ?? o.colour;
-  const font = (s) => `${o.italic ? 'italic' : ''} ${s}px ${o.caps ? 'FellSC' : 'Fell'}`; g.font = font(o.size);
+  const font = (s) => type(s, o.caps ? 'caps' : 'body', o.italic); g.font = font(o.size);
   const rows = o.text.split('\n').flatMap((r) => r.split(' ').reduce((a, w) => { const j = a.at(-1) + ' ' + w; if (a.at(-1) && g.measureText(j).width > room) a.push(w); else a[a.length - 1] = a.at(-1) ? j : w; return a; }, ['']));
   const size = o.size * Math.min(1, room / Math.max(...rows.map((r) => g.measureText(r).width))); g.font = font(size);
   let n = 0;

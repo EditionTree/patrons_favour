@@ -27,11 +27,11 @@ def trim(a):
     return a[max(0, i[0] - 400): i[-1] + 2500] if len(i) else a
 
 
-def narrate(k, voice, text, lang):
+def narrate(k, voice, text, lang, rate=1.0):
     best = None
     plain = re.sub(r"[“”\"]", "", text).replace("\n", " ")
     for t in dict.fromkeys((plain, re.sub(r"[“”\"]", "", text).replace("\n", ", ").replace(",,", ","))):
-        for speed in (0.68, 0.74):
+        for speed in (0.68 * rate, 0.74 * rate):
             a, sr = k.create(t, voice=voice, speed=speed, lang=lang)
             a = np.asarray(a, float)
             f, _ = pw.dio(a, sr, f0_floor=50, f0_ceil=350)
@@ -62,7 +62,9 @@ def whisper(k, voice, text, lang):
 
 def main():
     p = argparse.ArgumentParser(description="Speak a storyboard's lines.")
-    p.add_argument("storyboard", type=Path)
+    p.add_argument("storyboard", type=Path, nargs="?")
+    p.add_argument("--lines", type=Path, help="used by the Studio: a list of {file, text, whisper} to speak instead")
+    p.add_argument("--rate", type=float, default=1.0, help="1 is slow and grave, 1.35 is brisk")
     p.add_argument("--model", required=True)
     p.add_argument("--voices", required=True)
     p.add_argument("--narrator", default=NARRATOR)
@@ -71,6 +73,15 @@ def main():
     p.add_argument("--redo", nargs="*", default=[], help="lines to speak again, such as quay-1")
     a = p.parse_args()
     k = Kokoro(a.model, a.voices)
+    if a.lines:
+        for line in json.loads(a.lines.read_text(encoding="utf-8")):
+            y, sr = whisper(k, blend(k, a.whisper), line["text"], a.lang) if line.get("whisper") else narrate(k, blend(k, a.narrator), line["text"], a.lang, a.rate)
+            Path(line["file"]).parent.mkdir(exist_ok=True)
+            sf.write(line["file"], y, sr)
+            print("spoken", flush=True)
+        return
+    if not a.storyboard:
+        p.error("name a storyboard")
     out = a.storyboard.parent / "voice"
     for n, scene in enumerate(json.loads(a.storyboard.read_text(encoding="utf-8-sig"))["scenes"], 1):
         sid = scene.get("id", f"scene-{n}")
@@ -81,7 +92,7 @@ def main():
             if c.get("voice") or c.get("silent") or (name not in a.redo and any((out / (name + x)).exists() for x in TYPES)):
                 continue
             hushed = c.get("delivery") == "whisper"
-            y, sr = (whisper if hushed else narrate)(k, blend(k, a.whisper if hushed else a.narrator), c.get("say", c["text"]), a.lang)
+            y, sr = (whisper if hushed else narrate)(k, blend(k, a.whisper if hushed else a.narrator), c.get("say", c["text"]), a.lang, *(() if hushed else (a.rate,)))
             out.mkdir(exist_ok=True)
             sf.write(out / f"{name}.wav", y, sr)
             print(f"{name}.wav  {len(y) / sr:.1f} s", flush=True)

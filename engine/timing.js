@@ -1,0 +1,43 @@
+// When each caption comes and goes, and where it sits. Shared by the draft, the renderer and the Studio.
+import { PACES } from './styles.js';
+export const count = (t) => t.trim().split(/\s+/).length;
+const tenth = (n) => Math.ceil(n * 10 - 1e-6) / 10, ROW = 102;
+/** A name shown above a line is a label, not something to read out. */
+export const isLabel = (c) => Boolean(c.silent && c.caps);
+
+/** Break a short line across a written page, or null if it is too long to write. */
+export function inkRows(text) {
+  const rows = text.trim().split(/\s+/).reduce((a, w) => { const j = `${a.at(-1)} ${w}`.trim(); if (j.length > 22 && a.at(-1)) a.push(w); else a[a.length - 1] = j; return a; }, ['']);
+  return rows.length <= 4 ? rows.join('\n') : null;
+}
+/**
+ * Set every time in a scene from its words, the pace and any recordings, and make the scene long enough for them.
+ * voiceSeconds(caption) gives the length of its recording, or 0.
+ */
+export function timed(scene, pace = 'slow', voiceSeconds = () => 0) {
+  const P = PACES[pace] ?? PACES.slow, s = { ...scene }, slow = P === PACES.slow;
+  if (slow) { if (s.effect !== 'title') delete s.fadeOut; delete s.fadeIn; delete s.tempo; } else { s.fadeIn = P.fadeIn; if (s.effect !== 'title') s.fadeOut = P.fadeOut; }
+  if (s.effect === 'title') { s.seconds = P.title; if (!slow) s.tempo = P.title / PACES.slow.title; s.fadeOut = slow ? 2 : 1; return s; }
+  const all = (s.captions ?? []).map((c) => ({ ...c })), lines = all.filter((c) => !isLabel(c)); s.captions = all;
+  if (!all.length) { s.seconds = Math.max(2.5, P.settle + P.lead); return s; }
+  if (s.effect === 'ink') {
+    let at = tenth(Math.max(.3, P.lead - .2)); for (const c of lines) { c.at = at; if (slow) delete c.perLetter; else c.perLetter = P.letter; delete c.pace; delete c.until; at = tenth(at + Math.max(c.text.length * P.letter + Math.max(P.settle - .4, .3 * count(c.text)), voiceSeconds(c) + .4)); } s.seconds = tenth(at + P.tail); return s;
+  }
+  const page = s.effect === 'page', width = page ? s.image ? 24 : 44 : 50, low = !page && s.effect !== 'shards'; let at = P.lead;
+  lines.forEach((c, i) => {
+    const w = count(c.text), voice = voiceSeconds(c), hold = Math.max(.5 + .3 * w, (w - 1) * P.word + P.settle, voice ? voice + .5 : 0), rows = c.text.split('\n').reduce((n, r) => n + Math.ceil(r.length / width), 0);
+    c.at = tenth(at); if (slow) delete c.pace; else c.pace = P.word;
+    if (low) { if (rows > 2) c.y = 850 - (rows - 2) * ROW; else delete c.y; delete c.x; delete c.place; delete c.size; } else delete c.y;
+    if (page) { c.size = 72; c.y = Math.max(200, 570 - (rows - 1) * 46); if (s.image) { c.x = 200; delete c.place; } else { c.place = 'centre'; delete c.x; } } if (s.effect === 'shards') { c.size = 84; delete c.x; delete c.place; }
+    const end = c.at + hold; if (i < lines.length - 1) c.until = tenth(end); else delete c.until; at = end + P.gap;
+  });
+  const top = Math.min(...lines.map((c) => c.y ?? (low ? 850 : 510)), lines.length ? Infinity : 850);
+  for (const c of all) if (isLabel(c)) { c.at = tenth(P.lead * .4); c.y = lines.length ? top - 115 : 850; if (page) { c.size = 58; delete c.colour; delete c.spacing; if (s.image) { c.x = 200; delete c.place; } else { c.place = 'centre'; delete c.x; } } else { c.size = 54; c.colour = 'brass'; c.spacing = 4; delete c.x; delete c.place; } if (slow) delete c.pace; else c.pace = P.word; }
+  if (!lines.length) at = P.lead + 2.5; s.seconds = tenth(at - P.gap + P.tail); return s;
+}
+/** The moment a scene's last words have all appeared: the best one for a still picture. */
+export function readAt(s) {
+  if (s.effect === 'title') return s.seconds * .72;
+  const done = Math.max(0, ...(s.captions ?? []).map((c) => c.at + (s.effect === 'ink' ? c.text.length * (c.perLetter ?? .1) + .4 : (count(c.text) - 1) * (c.pace ?? .34) + 1.6)));
+  return done ? Math.max(0, Math.min(done, s.seconds - (s.fadeOut ?? .8) - .05)) : s.seconds * .6;
+}

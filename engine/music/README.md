@@ -1,12 +1,13 @@
 # Bundled music
 
-Edited excerpts by Kevin MacLeod ([incompetech.com](https://incompetech.com)), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), not under this repository's MIT licence.
+All by [Kevin MacLeod](https://incompetech.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), not under this repository's MIT licence. Each file is a 75-second excerpt with its volume changed. "Darkest Child" also has its high end softened, and the tracks for the other four moods have faded ends. **Any trailer that uses one must credit it**: the title card does so by default, and `check` stops you if the credit has gone.
 
-| Storyboard name | Track | Changes | Feel |
-|---|---|---|---|
-| `bundled:darkest-child` | "Darkest Child" | first 75 s, high end softened, level lowered | slow, childlike bells over deep bass |
-| `bundled:long-note-two` | "Long Note Two" | 75 s from 1:48, level raised | very low, slow notes; opens on a deep hit |
+| Mood | Opening | From the turn onwards |
+|---|---|---|
+| Mysterious | "Darkest Child" (`darkest-child`) | "Long Note Two" (`long-note-two`) |
+| Dread | "Lost Frontier" (`lost-frontier`) | "Unseen Horrors" (`unseen-horrors`) |
+| Epic | "Crusade" (`crusade`) | "Five Armies" (`five-armies`) |
+| Whimsical | "Enchanted Valley" (`enchanted-valley`) | "The Path of the Goblin King" (`goblin-king`) |
+| Sombre | "Heavy Heart" (`heavy-heart`) | "Lost Time" (`lost-time`) |
 
-Anything you share must credit what you used. `check` refuses to render bundled music without a credit on the title scene:
-
-> Music: "Darkest Child" and "Long Note Two" by Kevin MacLeod (incompetech.com), CC BY 4.0, edited
+Use one in a storyboard as `"file": "bundled:crusade"`.

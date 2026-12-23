@@ -91,3 +91,12 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+------------------------------------------------------------
+Also in this folder, under the same SIL Open Font License, Version 1.1 above:
+
+Cinzel: Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+Almendra: Copyright (c) 2011-2012, Ana Sanfelippo (anasanfe@gmail.com), with Reserved Font Name 'Almendra' Almendra-Italic.ttf: Copyright (c) 2011-2012, Ana Sanfelippo (anasanfe@gmail.com), with Reserved Font Name 'Almendra' Almendra-Bold.ttf: Copyright (c) 2011-2012, Ana Sanfelippo (anasanfe@gmail.com), with Reserved Font Name 'Almendra' Almendra-BoldItalic.ttf: Copyright (c) 2011-2012, Ana Sanfelippo (anasanfe@gmail.com), with Reserved Font Name 'Almendra'
+Almendra SC: Copyright (c) 2011 by Ana Sanfelippo (anasanfe@gmail.com). Reserved Font Names "Almendra" "Almendra SC"
+Cormorant Garamond: Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant) CormorantGaramond-Italic[wght].ttf: Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)
+Cormorant SC: Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant) CormorantSC-Regular.ttf: Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant) CormorantSC-Medium.ttf: Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant) CormorantSC-SemiBold.ttf: Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant) CormorantSC-Bold.ttf: Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)

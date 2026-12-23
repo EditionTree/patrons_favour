@@ -13,17 +13,27 @@ See [an example](examples/the-drowned-bell/) made from the [example vault](examp
 - **The engine** ([engine/](engine/)) turns your notes into a longer, moodier trailer on your own computer, with no AI needed. See [its example](examples/drowned-bell-cinematic/). This is where the project is heading: [the plan](docs/SPEC.md).
 - **The `/trailer` skill**, described below, is the original version for Claude Code.
 
-## Make a trailer without AI
+## Make a trailer in your browser
 
-You need [Node.js 22+](https://nodejs.org), [FFmpeg](https://ffmpeg.org/download.html), and Chrome or Edge. Run `npm install` once in this folder. Then, to try it on the example vault:
+You need [Node.js 22+](https://nodejs.org), [FFmpeg](https://ffmpeg.org/download.html), and Chrome or Edge. In this folder, run:
 
 ```bash
-node engine/cli.mjs new "examples/vault/Campaign.md" --out my-trailer
-node engine/cli.mjs stills my-trailer/trailer.json
-node engine/cli.mjs render my-trailer/trailer.json
+npm install
+npm run studio
 ```
 
-The first command writes a storyboard from your own words, the second shows every scene as a picture, and the third makes `my-trailer/trailer.mp4`. Read `my-trailer/player-safe-source.md` before you share it. To change a line, edit `trailer.json` and render again. [More on templates and effects](engine/README.md).
+The first line is only needed once. The second opens the **Studio**, where you:
+
+1. Choose your vault and a note. There is an [example vault](examples/vault/) to try.
+2. Pick the type, mood, pace, length and voice. Suggestions from your note are filled in.
+3. Change the words, pictures and order of the scenes, and play them back.
+4. Check the words for spoilers, then make the video.
+
+It uses your own words and pictures and doesn't need AI. It runs on your computer, uploads nothing and never changes your vault. Trailers are kept in `trailer-output/`; share only `trailer.mp4`, because the other files there contain spoilers.
+
+The computer voice is optional. The Studio offers to download it (about 350 MB, needs [Python](https://www.python.org/downloads/) 3.10 to 3.13). There is no ready-made Mac version of one part, so Macs may also need Apple's command line tools.
+
+Prefer the command line? [Everything works from there too](engine/README.md).
 
 ## Install the skill
 
@@ -72,7 +82,7 @@ Use Obsidian's official [Importer](https://obsidian.md/help/import/onenote) plug
 
 | Path | What it is |
 |---|---|
-| `engine/` | notes to storyboard to video, without AI |
+| `engine/` | notes to storyboard to video, without AI; `engine/studio/` is the browser page |
 | `docs/SPEC.md` | what this is becoming, and what is left |
 | `skills/trailer/` | full skill: story, Hyperframes, narration |
 | `skills/trailer-slim/` | single-file version for newer models, which `/trailer` switches to on its own |

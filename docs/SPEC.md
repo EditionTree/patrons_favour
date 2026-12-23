@@ -52,7 +52,7 @@ All three share the same steps:
 **1. Works without AI, from the command line.** Built; waiting for a GM to try it. `new` picks a template (session intro, recap, campaign promo or one-shot) and fills it from the player-safe notes. The checker refuses any withheld name used on screen. The vault comes with a dashboard: one board that links to everything, with the details kept in their own notes.
 *Done when a GM with no AI turns the example vault into a video using only the README.*
 
-**2. Studio.** A page served from the user's own computer: edit lines, choose effects, click a picture to place its lamps, see stills, record a voice, render.
+**2. Studio.** *Built.* A page served from the user's own computer: pick a type, mood, pace, length and voice, edit and reorder scenes with a live preview, click a picture to place its lamps, record or generate a voice, check for spoilers, render. Not tested on Windows or Mac yet.
 *Done when the same GM never has to open the JSON file.*
 
 **3. Any AI.** A prompt file for chat windows, `AGENTS.md` for agents, and `/trailer` rewritten to interview, storyboard and revise with the same commands.

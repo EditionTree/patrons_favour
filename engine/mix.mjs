@@ -53,7 +53,7 @@ export function mix({ board, root, seconds }, out) {
   board.scenes.forEach((s, i) => {
     for (const x of s.sounds ?? []) { const f = soundFile(root, x.name); add(bed, f === x.name ? made(f, i + 1) : read(f), s.start + (x.at ?? 0), .3 * db(x.gain ?? 0)); }
     if (s.effect === 'room') (s.lights ?? []).forEach((l, k) => { if (l.outAt != null) add(bed, made('puff', k + 1), s.start + l.outAt - .03, .12); });
-    for (const c of s.captions ?? []) if (c.voice) {
+    for (const c of s.captions ?? []) if (c.voice && board.voice !== 'none') {
       const v = voice(inside(root, c.voice), c.delivery), at = s.start + c.at; add(speech, v.sound, at, 1);
       if (last && last.end > at + .05) warnings.push(`"${last.name}" is still talking when "${c.voice}" starts. Leave ${(last.end - at + .3).toFixed(1)} s more.`); last = { name: c.voice, end: at + v.seconds };
     }

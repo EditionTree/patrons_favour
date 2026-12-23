@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { create, restyle, suggest } from '../engine/new.mjs';
+import { isSpoken, spokenFile, toSpeak } from '../engine/narrator.mjs';
+import { score } from '../engine/score.mjs';
+import { check, ENGINE, prepare } from '../engine/storyboard.mjs';
+import { studio } from '../engine/studio.mjs';
+import { FONTS, moodFor, PACES, STYLES, TRACKS, VOICES } from '../engine/styles.js';
+import { isLabel, timed } from '../engine/timing.js';
+
+const VAULT = fileURLToPath(new URL('../examples/vault', import.meta.url)), tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
+const SECRET = fs.readdirSync(VAULT, { recursive: true }).filter((f) => f.endsWith('.md')).flatMap((f) => { const t = fs.readFileSync(path.join(VAULT, f), 'utf8'); return [...t.matchAll(/%%([\s\S]*?)%%/g)].map((m) => m[1]).concat([...t.matchAll(/^## GM Only\n([\s\S]*?)(?=^## |(?![\s\S]))/gm)].map((m) => m[1])); }).flatMap((t) => t.split(/[\n.!?]+/)).map((t) => t.replace(/[*_[\]!>#-]/g, '').trim()).filter((t) => t.length > 18);
+
+test('every style has its music, fonts and sounds, and every track is credited', () => {
+  const music = fs.readFileSync(path.join(ENGINE, 'music/README.md'), 'utf8'), css = fs.readFileSync(path.join(ENGINE, 'page.html'), 'utf8');
+  for (const [id, s] of Object.entries(STYLES)) { for (const t of s.tracks) { assert.ok(fs.existsSync(path.join(ENGINE, `music/${t}.mp3`)), t); assert.ok(music.includes(TRACKS[t]), `${t} is not credited`); } const f = FONTS[s.font]; assert.ok(css.includes(`font-family:${f.body};`) && css.includes(`font-family:${f.caps};`), id); }
+  for (const m of css.matchAll(/url\(\/engine\/([^)]+)\)/g)) assert.ok(fs.existsSync(path.join(ENGINE, m[1])), m[1]);
+});
+test('no mood, pace or length lets a secret through, and every draft passes its own check', (t) => {
+  assert.ok(SECRET.length > 5); const out = tmp(t);
+  for (const mood of Object.keys(STYLES)) for (const pace of Object.keys(PACES)) for (const note of ['Campaign.md', 'Sessions/Session 12.md']) {
+    const r = create(path.join(VAULT, note), { vault: VAULT, out: path.join(out, `${mood}-${pace}-${path.basename(note)}`), mood, pace, length: 60, voice: 'none' }), text = fs.readFileSync(r.file, 'utf8');
+    for (const s of SECRET) assert.ok(!text.includes(s), `${mood} ${pace} leaked: ${s}`); assert.ok(!text.includes('[REDACTED]')); assert.deepEqual(r.errors, []); assert.deepEqual(r.warnings.filter((w) => /read it/.test(w)), []);
+    assert.ok(r.board.scenes.at(-1).credit.includes(TRACKS[STYLES[mood].tracks[0]]));
+  }
+});
+test('faster paces are quicker, and lengths are kept to', (t) => {
+  const out = tmp(t); let n = 0; const time = (pace, length) => create(path.join(VAULT, 'Campaign.md'), { vault: VAULT, out: path.join(out, String(n++)), mood: 'epic', pace, length }).project.seconds;
+  assert.ok(time('fast') < time('steady') && time('steady') < time('slow')); for (const [pace, length] of [['fast', 30], ['steady', 30], ['steady', 60], ['slow', 60], ['slow', 90]]) { const s = time(pace, length); assert.ok(s <= length * 1.08 + .1 && s > length * .85, `${pace} ${length}: ${s}`); }
+  assert.throws(() => time('fast', 5), /15 to 300/);
+});
+test('a note suggests its own mood and pace', () => {
+  assert.equal(moodFor('gothic horror'), 'dread'); assert.equal(moodFor('high adventure'), 'epic'); assert.equal(moodFor('light and silly'), 'whimsical'); assert.equal(moodFor('mournful'), 'sombre'); assert.equal(moodFor(''), 'mysterious');
+  assert.deepEqual(suggest({ type: 'campaign', tone: 'epic' }), { template: 'promo', mood: 'epic', pace: 'fast', length: 60, voice: 'none' });
+});
+test('a scene grows to fit a recording, and words stay up long enough to read', () => {
+  const s = { id: 'a', effect: 'mist', captions: [{ text: 'One two three four five.', voice: 'voice/x.wav' }, { text: 'Six.' }] };
+  for (const pace of Object.keys(PACES)) { const a = timed(s, pace), b = timed(s, pace, (c) => c.voice ? 9 : 0); assert.ok(b.seconds > a.seconds + 3); assert.ok(b.captions[1].at >= b.captions[0].at + 9); assert.ok(a.captions[0].until - a.captions[0].at >= 1.9); assert.deepEqual(timed(a, pace), a, 'timing twice changes nothing'); }
+});
+test('music covers the whole trailer, and your own music is left alone', () => {
+  const b = { style: 'epic', turn: 'c', scenes: ['a', 'b', 'c', 'd'].map((id) => ({ id, effect: 'mist', seconds: 50 })) }; score(b); let end = 0; const at = { a: 0, b: 50, c: 100, d: 150 };
+  for (const m of b.music) { const from = at[m.scene] + m.at; assert.ok(from <= end + .01, 'a gap in the music'); assert.ok(m.seconds <= 72); end = Math.max(end, from + m.seconds); } assert.equal(end, 200); assert.ok(b.music.some((m) => m.file === 'bundled:five-armies' && m.scene === 'c' && m.at === 0));
+  const own = { scenes: b.scenes, music: [{ file: 'mine.mp3' }] }; assert.deepEqual(score(own).music, [{ file: 'mine.mp3' }]);
+});
+test('changing mood swaps its sounds but keeps the GM\'s own', () => {
+  const b = { style: 'mysterious', scenes: [{ id: 'a', effect: 'mist', tint: [1, 1, 1], seconds: 5, sounds: [{ name: 'drone', at: 0 }, { name: 'page-turn', at: 1 }] }, { id: 't', effect: 'title', title: 'T', seconds: 8, sounds: [{ name: 'boom', at: 0 }] }] }; restyle(b, 'whimsical');
+  assert.deepEqual(b.scenes[0].sounds.map((s) => s.name), ['page-turn']); assert.deepEqual(b.scenes[1].sounds.map((s) => s.name), ['whoosh-by']); assert.deepEqual(b.scenes[0].tint, STYLES.whimsical.tints[0]);
+});
+test('the computer never reads over the GM\'s own recording, or reads out a name label', () => {
+  const b = { voice: 'deep', pace: 'slow', scenes: [{ captions: [{ text: 'A' }, { text: 'B', voice: 'voice/mine-1.webm' }, { text: 'Name', silent: true, caps: true }] }] }; assert.deepEqual(toSpeak(b).map((c) => c.text), ['A']); assert.ok(isLabel(b.scenes[0].captions[2]));
+  const f = spokenFile({ text: 'A' }, b); assert.ok(isSpoken(f)); assert.notEqual(f, spokenFile({ text: 'A.' }, b)); assert.notEqual(f, spokenFile({ text: 'A' }, { ...b, voice: 'soft' })); assert.deepEqual(toSpeak({ ...b, voice: 'none' }), []);
+});
+
+// Raw requests, because fetch won't send a false Host or Origin.
+const ask = (base, p, { method = 'GET', headers = {}, body } = {}) => new Promise((ok, bad) => { const u = new URL(base), q = http.request({ host: '127.0.0.1', port: u.port, path: p, method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...headers } }, (r) => { const d = []; r.on('data', (x) => d.push(x)); r.on('end', () => { const text = Buffer.concat(d).toString(); let json; try { json = JSON.parse(text); } catch { /* not JSON */ } ok({ status: r.statusCode, headers: r.headers, text, json }); }); }); q.on('error', bad); q.end(body ? JSON.stringify(body) : undefined); });
+async function open(t) { const out = tmp(t), s = studio({ out }), url = await s.listen(); t.after(() => s.stop()); const u = new URL(url), first = await ask(url, u.pathname + u.search), cookie = first.headers['set-cookie'][0].split(';')[0]; return { out, url, first, get: (p, h) => ask(url, p, { headers: { cookie, ...h } }), post: (p, body, h) => ask(url, p, { method: 'POST', body, headers: { cookie, ...h } }) }; }
+
+test('only the browser that was given the link gets in', async (t) => {
+  const { url, first, get, post } = await open(t); assert.equal(first.status, 302); assert.match(first.headers['set-cookie'][0], /HttpOnly; SameSite=Strict/);
+  for (const p of ['/', '/api/start', '/engine/studio/studio.js', '/?key=wrong']) assert.equal((await ask(url, p)).status, 403, p); assert.equal((await get('/api/start')).status, 200);
+  assert.equal((await get('/api/start', { host: 'evil.example' })).status, 403); assert.equal((await get('/api/start', { origin: 'https://evil.example' })).status, 403); assert.equal((await post('/api/stop', {}, { origin: 'null' })).status, 403);
+});
+test('the Studio makes, edits and saves a trailer, and serves nothing else', async (t) => {
+  const { out, get, post } = await open(t), before = fs.readdirSync(VAULT, { recursive: true }).join(); assert.equal((await get('/storyboard.json')).status, 409);
+  const { notes } = (await get(`/api/notes?vault=${encodeURIComponent(VAULT)}`)).json; assert.equal(notes[0].type, 'campaign'); assert.equal((await get(`/api/notes?vault=${encodeURIComponent(out)}`)).status, 400);
+  assert.equal((await post('/api/new', { vault: VAULT, note: path.join(VAULT, '../../README.md') })).status, 400);
+  const made = (await post('/api/new', { vault: VAULT, note: notes[0].path, mood: 'epic', pace: 'fast', length: 30, voice: 'none' })).json; assert.deepEqual(made.errors, []); assert.ok(made.folder.startsWith(out)); const file = path.join(made.folder, 'trailer.json'), disk = () => JSON.parse(fs.readFileSync(file));
+  const b = made.board; b.scenes[0].captions[0].text = 'New words that are quite a lot longer than the ones that were here before them.'; const had = b.scenes[0].seconds, saved = (await post('/api/save', { board: b, changed: [b.scenes[0].id] })).json; assert.ok(saved.board.scenes[0].seconds > had); assert.deepEqual(disk(), saved.board);
+  assert.equal((await post('/api/save', { board: { scenes: [{ id: 'x', effect: 'constructor' }] } })).status, 400); assert.deepEqual(disk(), saved.board);
+  const looked = (await post('/api/look', { style: 'dread', pace: 'slow' })).json; assert.equal(disk().style, 'dread'); assert.ok(looked.seconds > saved.seconds); assert.equal((await post('/api/look', { style: 'toString' })).status, 400);
+  for (const p of ['/project/gm-report.md', '/project/withheld.json', '/project/images/../gm-report.md', '/project/images/..%2fgm-report.md', '/project/images/..%5cgm-report.md', '/engine/../CLAUDE.md', '/engine/..%2f..%2fREADME.md']) assert.equal((await get(p)).status, 404, p);
+  assert.equal((await post('/api/voice?scene=nope&line=0', {})).status, 400); assert.equal((await post('/api/open', { id: '../..' })).status, 404); assert.equal((await get('/api/constructor')).status, 404);
+  const again = (await post('/api/new', { vault: VAULT, note: notes[0].path })).json; assert.notEqual(again.folder, made.folder, 'an earlier trailer is never overwritten'); assert.equal(fs.readdirSync(VAULT, { recursive: true }).join(), before, 'the vault is untouched');
+});
+test('a typed secret name stops the trailer being made', async (t) => {
+  const { get, post } = await open(t), { notes } = (await get(`/api/notes?vault=${encodeURIComponent(VAULT)}`)).json, made = (await post('/api/new', { vault: VAULT, note: notes.find((n) => n.name === 'Session 12').path })).json, held = JSON.parse(fs.readFileSync(path.join(made.folder, 'withheld.json')));
+  assert.ok(Object.keys(held).length); const name = fs.readdirSync(VAULT, { recursive: true }).filter((f) => f.endsWith('.md') && /^secret: true/m.test(fs.readFileSync(path.join(VAULT, f), 'utf8'))).map((f) => path.basename(f, '.md'))[0]; assert.ok(name);
+  made.board.scenes[0].captions[0].text = `Beware of ${name}.`; const r = (await post('/api/save', { board: made.board, changed: [] })).json; assert.ok(r.errors.length, name); assert.equal((await post('/api/render', {})).status, 400);
+});

@@ -1,8 +1,8 @@
 // One function per effect: draw(scene, u, seconds, images). u is seconds since the scene began.
 // Options are described in engine/README.md. Defaults must always give a usable picture.
-import { W, H, g, cl, lin, ss, mix, rng, canvas, noiseTile, flicker, wander, cover, wash, floorShade, motes, parchmentBg, lightPool, caption, COLOURS } from './draw.js';
-import { shade } from './shaders.js';
-const memo = new Map(), once = (key, f) => { if (!memo.has(key)) memo.set(key, f()); return memo.get(key); };
+import { W, H, g, cl, lin, ss, mix, rng, canvas, noiseTile, flicker, wander, cover, wash, floorShade, motes, parchmentBg, lightPool, caption, COLOURS, LOOK, type } from './draw.js';
+import { shade, forget as forgetTextures } from './shaders.js';
+export const memo = new Map(), forget = () => { memo.clear(); forgetTextures(); }, once = (key, f) => { if (!memo.has(key)) memo.set(key, f()); return memo.get(key); };
 const say = (s, u, D, base) => (s.captions ?? []).forEach((c) => caption(c, u, D, base));
 const IT = { italic: true };
 /** Camera move as [x, y, zoom] in picture pixels, where zoom 1 just fills the frame. */
@@ -103,7 +103,7 @@ function shaft(s, u, D) {
 }
 /** Mist over dark water, for when there is no picture. */
 function mist(s, u, D) {
-  shade('mist', u, 1280, 720, { tint: s.tint ?? [.50, .62, .74], seen: ss(u, 0, 1.6), seed: s.seed ?? 0 }); motes(u, 30, '#cfd6e6', .4, 7, .25);
+  shade('mist', u, 1280, 720, { tint: s.tint ?? [.50, .62, .74], seen: ss(u, 0, 1.6), seed: s.seed ?? 0 }); motes(u, LOOK.motes[1], LOOK.motes[0], LOOK.motes[2], 7, .35);
   if (s.captions?.length) floorShade(.8, 700); say(s, u, D, IT);
 }
 /** Walking through winding stone corridors, with nothing at the end to give the way. */
@@ -146,7 +146,7 @@ function ink(s, u, D) {
   for (const c of s.captions ?? []) {
     const rows = c.text.split('\n'), size = c.size ?? 118; let at = c.at;
     rows.forEach((row, i) => {
-      g.save(); g.font = `italic ${size}px Fell`; const fit = Math.min(1, (1500 - i * 200) / g.measureText(row).width); g.font = `italic ${size * fit}px Fell`; const w = g.measureText(row).width, need = row.length * (c.perLetter ?? .1), k = lin(u, at, at + need), x = 300 + i * 240, y = (rows.length > 1 ? 500 : 570) + i * size * 1.36;
+      g.save(); g.font = type(size, 'body', true); const fit = Math.min(1, (1500 - i * 200) / g.measureText(row).width); g.font = type(size * fit, 'body', true); const w = g.measureText(row).width, need = row.length * (c.perLetter ?? .1), k = lin(u, at, at + need), x = 300 + i * 240, y = (rows.length > 1 ? 500 : 570) + i * size * 1.36;
       if (u >= at) { g.save(); g.beginPath(); g.rect(x - 30, y - size * 1.2, w * k + 30 + (k === 1 ? 60 : 0), size * 1.9); g.clip(); g.fillStyle = '#1c0d05'; g.fillText(row, x, y); g.restore(); if (k < 1) { g.fillStyle = '#120803'; g.beginPath(); g.arc(x + w * k, y - 24 + Math.sin(k * 70) * 26, 6, 0, 7); g.fill(); } }
       g.restore(); at += need + .15;
     });
@@ -154,15 +154,15 @@ function ink(s, u, D) {
 }
 /** The last card: emblem, title, subtitle, date and credit. */
 function title(s, u, D, I) {
-  if (I.backdrop) { g.save(); g.globalAlpha = .3; cover(I.backdrop, 1.15 + u * .012); g.restore(); } motes(u, 120, '#ffb45a', 1.2, 31, .9);
-  let y = 560;
+  if (I.backdrop) { g.save(); g.globalAlpha = .3; cover(I.backdrop, 1.15 + u * .012); g.restore(); } motes(u, 120, LOOK.motes[1] === 30 ? '#ffb45a' : LOOK.motes[0], 1.2, 31, .9);
+  const tempo = s.tempo ?? 1; let y = 560;
   if (I.emblem) {
     const e = once(I.emblem, () => canvas(I.emblem.width, I.emblem.height, (x, w, h) => { x.drawImage(I.emblem, 0, 0); const d = x.getImageData(0, 0, w, h); for (let i = 0; i < d.data.length; i += 4) { d.data[i + 3] = Math.max(d.data[i], d.data[i + 1], d.data[i + 2]) * d.data[i + 3] / 255; d.data[i] = 236; d.data[i + 1] = 200; d.data[i + 2] = 128; } x.putImageData(d, 0, 0); }));
     const k = 470 / Math.max(e.width, e.height) * (1.1 - .1 * ss(u, 0, 2.4) + u * .004); g.save(); g.translate(W / 2, 320); g.rotate(s.spin ? -.4 * (1 - ss(u, 0, 3.4)) : 0); g.shadowColor = '#ff9d33'; g.shadowBlur = 46 + 14 * Math.sin(u * 2); g.drawImage(e, -e.width * k / 2, -e.height * k / 2, e.width * k, e.height * k); g.restore(); y = 735;
   }
-  g.save(); g.globalAlpha = ss(u, .1, 1.6); g.textAlign = 'center'; g.letterSpacing = '10px'; g.font = '150px FellSC'; g.font = `${150 * Math.min(1, 1660 / g.measureText(s.title).width)}px FellSC`; g.shadowColor = 'rgba(0,0,0,.95)'; g.shadowBlur = 30; g.fillStyle = COLOURS.gold; g.fillText(s.title, W / 2 + 5, y); g.restore();
-  if (s.subtitle) caption({ text: s.subtitle, at: 2.6, x: W / 2, y: y + 100, size: 54, colour: 'brass', spacing: 3, pace: .12 }, u, D);
-  if (s.date) caption({ text: s.date, at: 4.6, x: W / 2, y: y + 208, size: 62, colour: 'gold', caps: true, spacing: 8, fade: 1.1 }, u, D);
-  if (s.credit) caption({ text: s.credit, at: 3.6, x: W / 2, y: 1026, size: 24, colour: 'dim', pace: .01, shadow: 10 }, u, D);
+  g.save(); g.globalAlpha = ss(u, .1, 1.6 * tempo); g.textAlign = 'center'; g.letterSpacing = '10px'; g.font = type(150, 'caps'); g.font = type(150 * Math.min(1, 1660 / g.measureText(s.title).width), 'caps'); g.shadowColor = 'rgba(0,0,0,.95)'; g.shadowBlur = 30; g.fillStyle = COLOURS.gold; g.fillText(s.title, W / 2 + 5, y); g.restore();
+  if (s.subtitle) caption({ text: s.subtitle, at: 2.6 * tempo, x: W / 2, y: y + 100, size: 54, colour: 'brass', spacing: 3, pace: .12 }, u, D);
+  if (s.date) caption({ text: s.date, at: 4.6 * tempo, x: W / 2, y: y + 208, size: 62, colour: 'gold', caps: true, spacing: 8, fade: 1.1 }, u, D);
+  if (s.credit) caption({ text: s.credit, at: 3.6 * tempo, x: W / 2, y: 1026, size: 24, colour: 'dim', pace: .01, shadow: 10 }, u, D);
 }
 export const EFFECTS = { float, page, room, flow, shards, figure, shaft, corridor, mist, eyes, ink, title };

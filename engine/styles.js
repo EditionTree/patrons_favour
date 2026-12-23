@@ -1,0 +1,38 @@
+// The choices people pick from. Used by the engine, the browser and the Studio, so it must stay plain data.
+/** body and caps are font families from fonts.css. scale evens out how large they look. */
+export const FONTS = {
+  fell: { label: 'Old printed book', body: 'Fell', caps: 'FellSC', scale: 1, italic: true },
+  cinzel: { label: 'Carved stone', body: 'Cinzel', caps: 'CinzelBold', scale: .86, italic: false },
+  almendra: { label: 'Storybook', body: 'Almendra', caps: 'AlmendraSC', scale: 1, italic: true },
+  cormorant: { label: 'Elegant and light', body: 'Cormorant', caps: 'CormorantSC', scale: 1.06, italic: true },
+};
+/** tints colour the mist. paper tints parchment. tracks are the opening and the turn. sounds are [name, seconds, gain]. */
+export const STYLES = {
+  mysterious: { label: 'Mysterious', about: 'slow bells, moonlit mist, old print', font: 'fell', colours: {}, paper: null, motes: ['#cfd6e6', 30, .4], tints: [[.50, .62, .74], [.74, .56, .36], [.44, .66, .58], [.62, .52, .72]], tracks: ['darkest-child', 'long-note-two'], sounds: { open: ['drone', 0, -3], threat: ['heartbeat', 2.5, 0], title: ['boom', 0, 0] } },
+  dread: { label: 'Dread', about: 'cold, wrong and closing in', font: 'fell', colours: { bone: '#d5d8d2', gold: '#e6ddd0', brass: '#b9574a' }, paper: [.70, .74, .72], motes: ['#9aa79c', 22, .3], tints: [[.36, .44, .50], [.60, .20, .16], [.38, .46, .34]], tracks: ['lost-frontier', 'unseen-horrors'], sounds: { open: ['drone', 0, 0], threat: ['heartbeat', 1.2, 3], title: ['thunder', 0, 2] } },
+  epic: { label: 'Epic', about: 'brass, drums, embers and carved letters', font: 'cinzel', colours: { bone: '#f4ead2', gold: '#ffd98a', brass: '#e8a24c' }, paper: [1.08, 1, .88], motes: ['#ffab4a', 90, 1.8], tints: [[.92, .60, .26], [.86, .36, .16], [.52, .64, .84]], tracks: ['crusade', 'five-armies'], sounds: { open: ['boom', 0, -2], threat: ['braam', 0, 0], title: ['hit-drum', 0, 2] } },
+  whimsical: { label: 'Whimsical', about: 'light, playful and a little magical', font: 'almendra', colours: { bone: '#fbf0d6', gold: '#ffe6a6', brass: '#a9dcc0' }, paper: [1.14, 1.12, 1.06], motes: ['#ffe9a8', 110, .9], tints: [[1.0, .78, .46], [.52, .92, .76], [.86, .68, 1.0], [.56, .78, 1.0]], tracks: ['enchanted-valley', 'goblin-king'], sounds: { open: null, threat: null, title: ['whoosh-by', 0, -4] } },
+  sombre: { label: 'Sombre', about: 'grief, memory and quiet strings', font: 'cormorant', colours: { bone: '#dfe0e2', gold: '#ece6da', brass: '#a8b4c4' }, paper: [.84, .86, .90], motes: ['#c4ccd8', 26, .25], tints: [[.46, .52, .60], [.58, .52, .46], [.42, .48, .56]], tracks: ['heavy-heart', 'lost-time'], sounds: { open: null, threat: null, title: ['bell-toll', 0, -4] } },
+};
+/** word: seconds between words. settle: least time after the words start to finish. perCut: most words in one caption. */
+export const PACES = {
+  slow: { label: 'Slow burn', about: 'words appear one by one; 7 to 10 seconds a scene', word: .34, lead: 1.2, gap: .3, tail: .8, settle: 2.4, fadeIn: .9, fadeOut: .8, title: 10, perCut: 16, letter: .1 },
+  steady: { label: 'Steady', about: '5 to 7 seconds a scene', word: .2, lead: .7, gap: .2, tail: .4, settle: 1.7, fadeIn: .5, fadeOut: .5, title: 8, perCut: 13, letter: .07 },
+  fast: { label: 'Fast', about: 'quick cuts and short lines; 3 to 5 seconds a scene', word: .07, lead: .25, gap: .12, tail: .15, settle: 1.2, fadeIn: .15, fadeOut: .15, title: 6.5, perCut: 12, letter: .045 },
+};
+export const VOICES = {
+  none: { label: 'No voice', about: 'words and music only' },
+  record: { label: 'Record my own', about: 'read each line into your microphone' },
+  deep: { label: 'Computer: deep', about: 'a low, flat storyteller', spec: 'bm_lewis*.45+am_onyx*.55' },
+  soft: { label: 'Computer: soft', about: 'a quiet, close voice', spec: 'bf_emma*.6+af_nicole*.4' },
+  whisper: { label: 'Computer: whisper', about: 'breath, with no voice behind it', spec: 'bf_emma', delivery: 'whisper' },
+};
+export const LENGTHS = [30, 60, 90];
+export const TRACKS = { 'darkest-child': 'Darkest Child', 'long-note-two': 'Long Note Two', 'lost-frontier': 'Lost Frontier', 'unseen-horrors': 'Unseen Horrors', crusade: 'Crusade', 'five-armies': 'Five Armies', 'enchanted-valley': 'Enchanted Valley', 'goblin-king': 'The Path of the Goblin King', 'heavy-heart': 'Heavy Heart', 'lost-time': 'Lost Time' };
+
+/** The mood that a note's "tone" property describes. */
+export function moodFor(tone = '') {
+  for (const [mood, words] of [['dread', /dread|horror|terr(or|ify)|scar[ey]|gothic|creep|grim|nightmare/i], ['epic', /epic|hero|war\b|battle|action|adventur|glor|triumph/i], ['whimsical', /whims|light|fun|com(ic|edy)|play|silly|fey|fairy|cosy|cozy|charm/i], ['sombre', /som(br|b)|sad|grie|melanchol|mourn|tragic|bitter|elegi/i]]) if (words.test(tone)) return mood;
+  return 'mysterious';
+}
+export const paceFor = (mood, template) => mood === 'epic' ? 'fast' : ['promo', 'oneshot'].includes(template) || mood === 'whimsical' ? 'steady' : 'slow';
