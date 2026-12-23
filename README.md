@@ -7,7 +7,7 @@ Two tools for tabletop GMs who keep their notes in Obsidian. Each works without 
 
 ## Install it on Windows
 
-Download `DM-Companion-Setup.exe` and open it. It works on 64-bit Windows 10 and 11, installs for you alone, and brings everything it needs. Then open **DM Companion** from the Start menu.
+Download `DM-Companion-Setup.exe` from the [latest release](https://github.com/EditionTree/DM_companion/releases/latest) and open it. It works on 64-bit Windows 10 and 11, installs for you alone, and brings everything it needs. Then open **DM Companion** from the Start menu.
 
 Windows may say "Windows protected your PC", because the installer isn't signed. If you got the file from this repository, choose **More info**, then **Run anyway**.
 
@@ -48,7 +48,7 @@ To see one filled in, open [examples/vault](examples/vault/) in Obsidian.
 
 It uses your own words and pictures and doesn't need AI. It runs on your computer, uploads nothing and never changes your vault. Trailers are kept in `Videos\DM Companion`, or in `trailer-output/` if you run it from this folder. Share only `trailer.mp4`, because the other files there contain spoilers.
 
-The computer voice is optional. The Studio offers to download it (about 350 MB, needs [Python](https://www.python.org/downloads/) 3.10 to 3.13). There is no ready-made Mac version of one part, so Macs may also need Apple's command line tools.
+The computer voice is optional. The Studio offers to download it (about 420 MB), and it then runs on your computer. It brings its own private copy of Python and doesn't touch any other. On a Mac, which is untested, it may also need Apple's command line tools.
 
 Prefer the command line? [Everything works from there too](engine/README.md).
 

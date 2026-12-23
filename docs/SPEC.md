@@ -41,7 +41,7 @@ All three share the same steps:
 | Vault templates and OneNote route | works, tested |
 | Campaign dashboard | works, checked in Obsidian 1.16.2 on Linux |
 | Storyboard file, checker, 12 effects, sound mix, render | works, tested on Linux only |
-| Local narrator and whisper | works; optional and needs Python |
+| Local narrator and whisper | works; an optional download with its own Python |
 | Notes to storyboard, with four templates | works, tested on the example vault only |
 | Start page, vault setup and trailer Studio in the browser | works, tested on Linux only |
 | Chat prompt | **missing** |
@@ -60,7 +60,7 @@ All three share the same steps:
 **3. Any AI.** A prompt file for chat windows, `AGENTS.md` for agents, and `/trailer` rewritten to interview, storyboard and revise with the same commands.
 *Done when two AIs from different companies, and one local model, each write a storyboard that passes the checker.*
 
-**4. Easy to install.** A Windows installer with everything inside, built and tried out on a Windows machine by GitHub. Still to do: Mac, a computer voice that doesn't need Python, and a signing certificate to avoid the Windows warning.
+**4. Easy to install.** A Windows installer with everything inside, built and tried out on a Windows machine by GitHub. Each version is a GitHub release. Still to do: Mac, and a signing certificate to avoid the Windows warning.
 *Done when someone who doesn't write code installs it without help.*
 
 **5. Public release.** Tested on two real campaigns with different moods, credits and licences checked, example trailers, then the repository goes public.

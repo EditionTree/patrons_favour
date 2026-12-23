@@ -5,6 +5,8 @@ FFmpeg 7.1.1, which makes the videos, is a separate program under the GNU Genera
   This build, with the source of its parts: https://www.gyan.dev/ffmpeg/builds/
 Node.js, which runs the program: see Node.js.txt.
 Playwright (playwright-core), which draws the scenes: Apache License 2.0, in app\node_modules\playwright-core.
+The computer voice is not included here. If you choose to download it, it brings Python (PSF licence), the Kokoro voice (Apache 2.0),
+  espeak-ng and phonemizer (GPL 3), and other parts, each with its licence in the narrator folder.
 Fonts: SIL Open Font License 1.1, in app\engine\fonts\OFL.txt.
 Music: Kevin MacLeod (incompetech.com), CC BY 4.0. Any trailer that uses it must keep the credit.
   See app\engine\music\README.md and app\skills\trailer\assets\README.md.

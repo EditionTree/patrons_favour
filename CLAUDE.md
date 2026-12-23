@@ -20,6 +20,7 @@ These outrank everything else.
 
 - Test with `node --test tests/*.test.mjs`. Node 22+. The filter has no dependencies. The engine needs `npm install`, FFmpeg and Chrome or Edge.
 - The engine must work on Windows and Mac: no shell commands, no Unix-only paths. GitHub tests every push on Windows (`.github/workflows/windows.yml`). Mac is untested.
+- To publish a version: set it in `package.json`, write `docs/releases/v<version>.md`, push `main`, and once its Windows run passes, push the tag `v<version>`. Only do this when the GM asks for a release.
 - `installer/build.ps1` makes the Windows program: `launcher.cs` starts `engine/cli.mjs app`, which opens the window. A new folder the program needs must be copied there. `installer/trial.mjs` installs, uses and removes it, and finds buttons by their words, so update it when they change.
 - `trailer.json` drafts come from `engine/new.mjs`. A template uses the GM's words exactly and never adds a story line. Every template must pass the leak tests in `tests/new.test.mjs`, and every mood and pace those in `tests/studio.test.mjs`.
 - The dashboard is made by `skills/trailer/scripts/dashboard.mjs`, using only Obsidian's own Canvas and Bases. After changing it, delete the generated files in `examples/vault` and run `node engine/cli.mjs vault dashboard examples/vault`. Then open that vault in Obsidian, because tests can't see how it looks.
