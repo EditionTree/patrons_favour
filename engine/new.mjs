@@ -163,8 +163,9 @@ export function create(note, { template, out, vault, mood, pace, length, voice }
   const result = filter(note, { vault }), { session } = result.source, best = suggest(session), name = template ?? best.template, opts = { mood: mood ?? best.mood, length }; opts.pace = pace ?? paceFor(opts.mood, name);
   const dir = path.resolve(out ?? path.join('trailer-output', `${slug(usable(session.title) || 'trailer')}-${name}`));
   if (fs.existsSync(dir) && (!fs.statSync(dir).isDirectory() || fs.readdirSync(dir).length)) throw new Error(`${dir} already has something in it, and your edits may be there. Use --out to name a new folder.`);
-  let real = dir; const tail = []; while (!fs.existsSync(real)) { tail.unshift(path.basename(real)); real = path.dirname(real); } const inVault = path.relative(result.root, path.join(fs.realpathSync(real), ...tail)).split(path.sep);
-  if (inVault[0] !== '..' && !path.isAbsolute(inVault[0]) && !inVault.some((p) => p.startsWith('trailer-output'))) throw new Error('That folder is inside your vault, so its copies would be mistaken for notes. Choose one outside the vault, or call it trailer-output.');
+  let real = dir; const tail = []; while (!fs.existsSync(real)) { tail.unshift(path.basename(real)); real = path.dirname(real); } const rel = path.relative(result.root, path.join(fs.realpathSync(real), ...tail)), inVault = rel.split(path.sep);
+  // On Windows, the way to another drive is a full path such as C:\Videos.
+  if (inVault[0] !== '..' && !path.isAbsolute(rel) && !inVault.some((p) => p.startsWith('trailer-output'))) throw new Error('That folder is inside your vault, so its copies would be mistaken for notes. Choose one outside the vault, or call it trailer-output.');
   draft(result.source, name, {}, opts); // fails here, before anything is written, if the template can't be filled
   write(result, dir); fs.writeFileSync(path.join(dir, 'withheld.json'), JSON.stringify(withheldList(result.secretNames, result.safeNames)) + '\n');
   const problems = [], pictures = {};

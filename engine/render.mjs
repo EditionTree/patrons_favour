@@ -24,13 +24,18 @@ async function launch() {
   const need = createRequire(import.meta.url); let pw; for (const m of ['playwright-core', 'playwright']) { try { pw = need(m); break; } catch { /* try the next */ } }
   if (!pw) throw new Error('Run "npm install" in this folder first.');
   const own = process.env.TRAILER_BROWSER, tries = own ? [{ executablePath: own }] : [{ channel: 'chrome' }, { channel: 'msedge' }, {}]; let last;
-  for (const t of tries) { try { return await pw.chromium.launch(t); } catch (e) { last = e; } }
+  for (const t of tries) { try { return await pw.chromium.launch({ ...t, args: ['--disable-gpu-watchdog'] }); } catch (e) { last = e; } }
   throw new Error(`Couldn't start Chrome or Edge. Install one, or set TRAILER_BROWSER to its program file.\n${last?.message.split('\n')[0]}`);
 }
-async function open(server) {
+async function page1(server) {
   const browser = await launch(), page = await browser.newPage({ viewport: { width: 1920, height: 1080 } }), faults = []; page.on('pageerror', (e) => faults.push(e.message));
   try { await page.goto(`http://127.0.0.1:${server.address().port}/engine/page.html`); await page.waitForFunction(() => 'shot' in window, null, { timeout: 20000 }); await page.evaluate(() => window.ready); } catch (e) { await browser.close(); throw new Error(faults[0] ?? e.message); }
   return { browser, shot: async (n, u) => Buffer.from(await page.evaluate(([n, u]) => window.shot(n, u), [n, u]), 'base64') };
+}
+/** A page to draw in. If the graphics card or the browser stops, a new one is opened and the frame is drawn again. */
+async function open(server) {
+  let view = await page1(server); const close = () => view.browser.close().catch(() => {});
+  return { close, shot: async (n, u) => { for (let i = 0; ; i++) try { return await view.shot(n, u); } catch (e) { if (i >= 4 || !/graphics card stopped|crashed|has been closed/i.test(e.message)) throw e; await close(); await new Promise((r) => setTimeout(r, 500 * (i + 1))); view = await page1(server); } } };
 }
 const hash = (...parts) => { const h = createHash('sha256'); for (const p of parts) h.update(p).update('\0'); return h.digest('hex').slice(0, 20); };
 function sceneKey(s, { fps, style, font }, root, engine) {
@@ -44,7 +49,7 @@ export async function stills(project, out, times) {
   fs.mkdirSync(out, { recursive: true }); const { board } = project, server = await serve(project); let view;
   const want = times?.length ? times.map((t) => { const s = board.scenes.findLast((x) => x.start <= t) ?? board.scenes[0]; return [board.scenes.indexOf(s), Math.min(t - s.start, s.seconds - .01)]; }) : board.scenes.map((s, i) => [i, readAt(s)]);
   const files = [];
-  try { view = await open(server); for (const [k, [n, u]] of want.entries()) { const f = path.join(out, `${String(k + 1).padStart(2, '0')}-${board.scenes[n].id}.jpg`); fs.writeFileSync(f, await view.shot(n, u)); files.push(f); } } finally { await view?.browser.close(); server.close(); }
+  try { view = await open(server); for (const [k, [n, u]] of want.entries()) { const f = path.join(out, `${String(k + 1).padStart(2, '0')}-${board.scenes[n].id}.jpg`); fs.writeFileSync(f, await view.shot(n, u)); files.push(f); } } finally { await view?.close(); server.close(); }
   const cols = Math.min(3, files.length);
   ffmpeg(['-f', 'image2pipe', '-c:v', 'mjpeg', '-r', '1', '-i', '-', '-vf', `scale=640:-1,tile=${cols}x${Math.ceil(files.length / cols)}:padding=6`, '-frames:v', '1', '-update', '1', path.join(out, 'contact-sheet.jpg')], Buffer.concat(files.map((f) => fs.readFileSync(f))));
   return files;
@@ -67,7 +72,7 @@ export async function render(project, out, { log = () => {}, cache = path.join(p
         p.stdin.end(); await ended; fs.renameSync(tmp, j.file); log(`  ${Math.round(++done / total * 100)}%`);
       }
     };
-    try { await Promise.all(Array.from({ length: Math.min(workers(), total) }, work)); } finally { await Promise.all(views.map((v) => v.browser.close())); server.close(); }
+    try { await Promise.all(Array.from({ length: Math.min(workers(), total) }, work)); } finally { await Promise.all(views.map((v) => v.close())); server.close(); }
   }
   log('Mixing sound'); const wav = path.join(cache, 'sound.wav'), list = path.join(cache, 'clips.txt'); for (const w of mix(project, wav)) log(`Check: ${w}`);
   fs.writeFileSync(list, clips.map((f) => `file '${path.basename(f)}'`).join('\n'));

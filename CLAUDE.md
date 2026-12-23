@@ -19,7 +19,8 @@ These outrank everything else.
 ## Working on the code
 
 - Test with `node --test tests/*.test.mjs`. Node 22+. The filter has no dependencies. The engine needs `npm install`, FFmpeg and Chrome or Edge.
-- The engine must work on Windows and Mac: no shell commands, no Unix-only paths. Neither has been tested yet.
+- The engine must work on Windows and Mac: no shell commands, no Unix-only paths. GitHub tests every push on Windows (`.github/workflows/windows.yml`). Mac is untested.
+- `installer/build.ps1` makes the Windows program: `launcher.cs` starts `engine/cli.mjs app`, which opens the window. A new folder the program needs must be copied there. `installer/trial.mjs` installs, uses and removes it, and finds buttons by their words, so update it when they change.
 - `trailer.json` drafts come from `engine/new.mjs`. A template uses the GM's words exactly and never adds a story line. Every template must pass the leak tests in `tests/new.test.mjs`, and every mood and pace those in `tests/studio.test.mjs`.
 - The dashboard is made by `skills/trailer/scripts/dashboard.mjs`, using only Obsidian's own Canvas and Bases. After changing it, delete the generated files in `examples/vault` and run `node engine/cli.mjs vault dashboard examples/vault`. Then open that vault in Obsidian, because tests can't see how it looks.
 - The Studio (`engine/studio.mjs`, `engine/studio/`) listens only on 127.0.0.1 and needs the key in its link. Keep the Host, Origin and cookie checks. Never build page HTML from note text: use `h()`. The start page offers two separate tools: vault setup (`engine/studio/vault.js`, using `setup_vault.mjs`) and the trailer Studio. The trailer tool must never write to a vault. Vault setup only adds files, and never replaces one.

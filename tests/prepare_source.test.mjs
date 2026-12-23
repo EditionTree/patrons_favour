@@ -302,7 +302,7 @@ function checkBoard(dir) {
 }
 
 test('dashboard: every panel has something behind it, and nothing is overwritten', () => {
-  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vault-')), 'My "Vault"');
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vault-')), process.platform === 'win32' ? 'My Vault' : 'My "Vault"');
   assert.equal(setup('new', dir, '--title', 'The "Salt" Road: One').status, 0);
   const labels = checkBoard(dir).map((n) => n.label).filter(Boolean);
   for (const want of ['How to use', 'Campaign overview', 'Player characters', 'All sessions']) assert.ok(labels.includes(want), want);

@@ -50,12 +50,20 @@ function program(name) {
   const p = gl.createProgram();
   for (const [kind, src] of [[gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}'], [gl.FRAGMENT_SHADER, SOURCES[name]]]) {
     const s = gl.createShader(kind); gl.shaderSource(s, src); gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`${name} shader: ${gl.getShaderInfoLog(s)}`);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { working(); throw new Error(`${name} shader: ${gl.getShaderInfoLog(s)}`); };
     gl.attachShader(p, s);
   }
   gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p); return programs[name] = p;
 }
-if (gl) { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); }
+function setup() { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); }
+if (gl) setup();
+let restored = () => {};
+/** Call f when the graphics card comes back after stopping. */
+export const onrestore = (f) => { restored = f; };
+// Windows resets the graphics card when it is overloaded or its driver updates. Everything on it is then gone.
+glc.addEventListener('webglcontextlost', (e) => e.preventDefault());
+glc.addEventListener('webglcontextrestored', () => { for (const k of Object.keys(programs)) delete programs[k]; textures.clear(); setup(); restored(); });
+const working = () => { if (gl.isContextLost()) throw new Error('The graphics card stopped for a moment.'); };
 function bind(img, unit) {
   gl.activeTexture(gl.TEXTURE0 + unit);
   if (!textures.has(img)) {
@@ -69,10 +77,10 @@ function bind(img, unit) {
 export function forget() { for (const x of textures.values()) gl.deleteTexture(x); textures.clear(); }
 export function shade(name, t, w, h, uniforms, images = {}) {
   if (!gl) throw new Error('This browser has no WebGL, which the room, flow, mist and corridor effects need.');
-  const p = program(name); if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
+  working(); const p = program(name); if (glc.width !== w || glc.height !== h) { glc.width = w; glc.height = h; }
   gl.viewport(0, 0, w, h); gl.useProgram(p); const at = (k) => gl.getUniformLocation(p, k);
   gl.uniform2f(at('R'), w, h); gl.uniform1f(at('t'), t);
   Object.entries(images).forEach(([k, img], i) => { bind(img, i); gl.uniform1i(at(k), i); });
   for (const [k, v] of Object.entries(uniforms)) { if (typeof v === 'number') gl.uniform1f(at(k), v); else if (v instanceof Float32Array) gl.uniform4fv(at(k), v); else gl[`uniform${v.length}f`](at(k), ...v); }
-  gl.drawArrays(gl.TRIANGLES, 0, 3); g.imageSmoothingQuality = 'high'; g.drawImage(glc, 0, 0, W, H);
+  gl.drawArrays(gl.TRIANGLES, 0, 3); g.imageSmoothingQuality = 'high'; g.drawImage(glc, 0, 0, W, H); working(); // or the frame could be black
 }

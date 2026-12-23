@@ -5,9 +5,17 @@ Two tools for tabletop GMs who keep their notes in Obsidian. Each works without 
 - **Set up a vault:** folders, note templates and a campaign dashboard, for a new campaign or a vault you already have.
 - **Make a trailer:** turn a session or campaign note into a video for your players, without spoiling the story.
 
-## Start
+## Install it on Windows
 
-You need [Node.js 22+](https://nodejs.org). To make trailers you also need [FFmpeg](https://ffmpeg.org/download.html), and Chrome or Edge. In this folder, run:
+Download `DM-Companion-Setup.exe` and open it. It works on 64-bit Windows 10 and 11, installs for you alone, and brings everything it needs. Then open **DM Companion** from the Start menu.
+
+Windows may say "Windows protected your PC", because the installer isn't signed. If you got the file from this repository, choose **More info**, then **Run anyway**.
+
+Your trailers are kept in `Videos\DM Companion`. Removing the program from Windows Settings leaves them, and your vaults, alone.
+
+## Run it from this folder
+
+This works for anyone, and is the only way on a Mac or Linux for now. You need [Node.js 22+](https://nodejs.org). To make trailers you also need [FFmpeg](https://ffmpeg.org/download.html), and Chrome or Edge. In this folder, run:
 
 ```bash
 npm install
@@ -38,7 +46,7 @@ To see one filled in, open [examples/vault](examples/vault/) in Obsidian.
 3. Change the words, pictures and order of the scenes, and play them back.
 4. Check the words for spoilers, then make the video.
 
-It uses your own words and pictures and doesn't need AI. It runs on your computer, uploads nothing and never changes your vault. Trailers are kept in `trailer-output/`; share only `trailer.mp4`, because the other files there contain spoilers.
+It uses your own words and pictures and doesn't need AI. It runs on your computer, uploads nothing and never changes your vault. Trailers are kept in `Videos\DM Companion`, or in `trailer-output/` if you run it from this folder. Share only `trailer.mp4`, because the other files there contain spoilers.
 
 The computer voice is optional. The Studio offers to download it (about 350 MB, needs [Python](https://www.python.org/downloads/) 3.10 to 3.13). There is no ready-made Mac version of one part, so Macs may also need Apple's command line tools.
 
@@ -84,6 +92,7 @@ Use Obsidian's official [Importer](https://obsidian.md/help/import/onenote) plug
 | Path | What it is |
 |---|---|
 | `engine/` | notes to storyboard to video, without AI; `engine/studio/` is the browser page |
+| `installer/` | makes the Windows installer; GitHub runs it after each change |
 | `docs/SPEC.md` | what this is becoming, and what is left |
 | `skills/trailer/` | full skill: story, Hyperframes, narration |
 | `skills/trailer-slim/` | single-file version for newer models, which `/trailer` switches to on its own |

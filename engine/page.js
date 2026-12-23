@@ -1,9 +1,10 @@
 // Runs in the browser. Exposes ready (a promise) and shot(sceneIndex, seconds) for render.mjs.
 import { W, H, g, cv, ss, wash, finish, LOOK, setLook } from './draw.js';
+import { onrestore } from './shaders.js';
 import { EFFECTS, forget } from './effects.js';
 const pictures = new Map();
 const load = (src) => { if (!pictures.has(src)) pictures.set(src, new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error(`Can't open picture: ${src}`)); i.src = '/project/' + src.split('/').map(encodeURIComponent).join('/'); })); return pictures.get(src); };
-let scenes;
+let scenes; onrestore(() => window.redraw?.());
 /** Read the storyboard again, after a change. */
 window.reload = () => window.ready = (async () => {
   const board = await (await fetch('/storyboard.json', { cache: 'no-store' })).json(); setLook(board); const f = LOOK.font;

@@ -45,7 +45,8 @@ All three share the same steps:
 | Notes to storyboard, with four templates | works, tested on the example vault only |
 | Start page, vault setup and trailer Studio in the browser | works, tested on Linux only |
 | Chat prompt | **missing** |
-| Installer; Windows and Mac tests | **missing** |
+| Windows installer | works, tested on GitHub's Windows machine |
+| Mac | **not tested**, no installer |
 | `/trailer` skill | still uses the old seven-beat, one-shot workflow |
 
 ## Milestones
@@ -59,7 +60,7 @@ All three share the same steps:
 **3. Any AI.** A prompt file for chat windows, `AGENTS.md` for agents, and `/trailer` rewritten to interview, storyboard and revise with the same commands.
 *Done when two AIs from different companies, and one local model, each write a storyboard that passes the checker.*
 
-**4. Easy to install.** One command, or a download, for Windows and Mac. It says what is missing and how to get it.
+**4. Easy to install.** A Windows installer with everything inside, built and tried out on a Windows machine by GitHub. Still to do: Mac, a computer voice that doesn't need Python, and a signing certificate to avoid the Windows warning.
 *Done when someone who doesn't write code installs it without help.*
 
 **5. Public release.** Tested on two real campaigns with different moods, credits and licences checked, example trailers, then the repository goes public.
