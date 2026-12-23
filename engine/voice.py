@@ -1,6 +1,6 @@
 """Optional: speak a storyboard's lines with Kokoro, a free voice model that runs on this computer.
 
-    pip install kokoro-onnx soundfile pyworld numpy "setuptools<80"
+    pip install kokoro-onnx phonemizer==3.6.0 soundfile pyworld numpy "setuptools<80"
     python engine/voice.py trailer.json --model kokoro-v1.0.onnx --voices voices-v1.0.bin
 
 Both files come from https://github.com/thewh1teagle/kokoro-onnx/releases (about 350 MB).
@@ -9,13 +9,22 @@ Skips any line that already has a recording, so your own voice always wins.
 Computer voices sound upbeat because their pitch swings about. For each line this tries several
 readings and keeps the lowest, flattest one that falls at the end.
 """
-import argparse, json, re, sys
+import argparse, json, os, re, sys
 from pathlib import Path
 import numpy as np, soundfile as sf, pyworld as pw
+import espeakng_loader
 from kokoro_onnx import Kokoro
+from phonemizer.backend.espeak.api import EspeakAPI
 
 NARRATOR, WHISPER = "bm_lewis*.45+am_onyx*.55", "af_nicole*.7+bf_emma*.3"
 TYPES = (".wav", ".mp3", ".m4a", ".ogg", ".flac")
+
+
+def plain_paths():
+    """On Windows, espeak-ng can't open its files if their path has an accent in it, as many user
+    names do. So work from its own folder, and give it a path with nothing in it but a dot."""
+    os.chdir(Path(espeakng_loader.get_data_path()).parent)
+    EspeakAPI._data_path_argument = staticmethod(lambda data_path, version, tempdir=None: b".")
 
 
 def blend(k, spec):
@@ -72,7 +81,11 @@ def main():
     p.add_argument("--lang", default="en-gb")
     p.add_argument("--redo", nargs="*", default=[], help="lines to speak again, such as quay-1")
     a = p.parse_args()
-    k = Kokoro(a.model, a.voices)
+    for name in ("model", "voices", "lines", "storyboard"):
+        if getattr(a, name):
+            setattr(a, name, Path(getattr(a, name)).resolve())
+    plain_paths()
+    k = Kokoro(str(a.model), str(a.voices))
     if a.lines:
         for line in json.loads(a.lines.read_text(encoding="utf-8")):
             y, sr = whisper(k, blend(k, a.whisper), line["text"], a.lang) if line.get("whisper") else narrate(k, blend(k, a.narrator), line["text"], a.lang, a.rate)
