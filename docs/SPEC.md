@@ -43,7 +43,8 @@ All three share the same steps:
 | Storyboard file, checker, 12 effects, sound mix, render | works, tested on Linux only |
 | Local narrator and whisper | works; optional and needs Python |
 | Notes to storyboard, with four templates | works, tested on the example vault only |
-| Browser form, chat prompt | **missing** |
+| Start page, vault setup and trailer Studio in the browser | works, tested on Linux only |
+| Chat prompt | **missing** |
 | Installer; Windows and Mac tests | **missing** |
 | `/trailer` skill | still uses the old seven-beat, one-shot workflow |
 
@@ -77,6 +78,7 @@ An Obsidian plugin, AI-generated pictures or video, hosting, accounts and paymen
 
 ## Decided
 
+- One download, two tools on one start page: set up a vault, and make a trailer. Each works without the other. They share the note properties and the spoiler rules, so they stay in one repository.
 - Version one is for tabletop GMs only.
 - The browser form (milestone 2) must be in the first public release.
 - Vault setup includes a campaign dashboard, built on Obsidian's own features so nobody has to install a plugin.

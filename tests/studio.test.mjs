@@ -82,3 +82,20 @@ test('a typed secret name stops the trailer being made', async (t) => {
   assert.ok(Object.keys(held).length); const name = fs.readdirSync(VAULT, { recursive: true }).filter((f) => f.endsWith('.md') && /^secret: true/m.test(fs.readFileSync(path.join(VAULT, f), 'utf8'))).map((f) => path.basename(f, '.md'))[0]; assert.ok(name);
   made.board.scenes[0].captions[0].text = `Beware of ${name}.`; const r = (await post('/api/save', { board: made.board, changed: [] })).json; assert.ok(r.errors.length, name); assert.equal((await post('/api/render', {})).status, 400);
 });
+test('vault setup makes a working vault, and its placeholder text can never reach a trailer', async (t) => {
+  const { get, post } = await open(t), home = tmp(t), made = await post('/api/vault', { title: 'The "Ash": Road', parent: home, name: 'Ash Road' }); assert.equal(made.status, 200, made.text);
+  const dir = path.join(home, 'Ash Road'); assert.equal(made.json.vault, dir); for (const f of ['Campaign Dashboard.canvas', 'Templates/NPC.md', 'Sessions', 'Campaign.md']) assert.ok(fs.existsSync(path.join(dir, f)), f);
+  const { notes } = (await get(`/api/notes?vault=${encodeURIComponent(dir)}`)).json; assert.equal(notes[0].title, 'The "Ash": Road'); assert.ok((await get('/api/start')).json.vaults.includes(dir));
+  const r = (await post('/api/new', { vault: dir, note: notes[0].path })).json; assert.deepEqual(r.board.scenes.map((s) => s.effect), ['title']); assert.ok(!/already know|Write it below/.test(JSON.stringify(r.board)));
+});
+test('vault setup never overwrites, nests a vault, or accepts a name that Windows can\'t use', async (t) => {
+  const { post } = await open(t), home = tmp(t), make = (name, parent = home, title = 'T') => post('/api/vault', { title, parent, name }); fs.mkdirSync(path.join(home, 'Taken')); fs.writeFileSync(path.join(home, 'Taken/mine.md'), 'mine'); fs.writeFileSync(path.join(home, 'file'), '');
+  for (const n of ['', 'Taken', 'file', '..', '../up', 'a/b', 'a\\b', 'C:x', 'con', 'NUL.txt', 'end.', '.hidden', 'x'.repeat(81)]) assert.equal((await make(n)).status, 400, n); assert.deepEqual(fs.readdirSync(home).sort(), ['Taken', 'file']); assert.deepEqual(fs.readdirSync(path.join(home, 'Taken')), ['mine.md']);
+  assert.equal((await make('A', home, ' ')).status, 400); assert.equal((await make('A', '')).status, 400); assert.equal((await make('A', path.join(home, 'nowhere'))).status, 400); assert.equal((await make('Good')).status, 200); assert.equal((await make('Good')).status, 400); assert.equal((await make('Inner', path.join(home, 'Good/NPCs'))).status, 400);
+});
+test('adding a dashboard shows the plan first, then adds exactly that and changes nothing else', async (t) => {
+  const { get, post } = await open(t), dir = tmp(t), q = `/api/plan?vault=${encodeURIComponent(dir)}`; assert.equal((await get(q)).status, 400); assert.equal((await post('/api/dashboard', { vault: dir })).status, 400); assert.deepEqual(fs.readdirSync(dir), []);
+  fs.mkdirSync(path.join(dir, '.obsidian')); fs.writeFileSync(path.join(dir, 'Campaign.md'), 'my own note'); const list = () => fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();
+  const plan = (await get(q)).json; assert.deepEqual(list(), ['Campaign.md'], 'the plan writes nothing'); assert.ok(plan.files.includes('Campaign Dashboard.canvas'));
+  const did = (await post('/api/dashboard', { vault: dir })).json; assert.deepEqual(did.files, plan.files); assert.deepEqual(list(), ['Campaign.md', ...plan.files].sort()); assert.equal(fs.readFileSync(path.join(dir, 'Campaign.md'), 'utf8'), 'my own note'); assert.deepEqual((await get(q)).json.files, []);
+});

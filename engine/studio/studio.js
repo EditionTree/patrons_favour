@@ -1,43 +1,46 @@
-// The Studio page. Nothing here is typed into the page as HTML, so a note's text can't become code.
+// The start page, and the trailer Studio. Vault setup is in vault.js.
 import { STYLES, TRACKS } from '/engine/styles.js';
 import { count, inkRows, isLabel, readAt } from '/engine/timing.js';
 
-const $ = (s) => document.querySelector(s), main = $('#main');
-/** Make an element: h('button', { onclick }, 'Text', child). */
-function h(tag, props = {}, ...kids) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(props ?? {})) { if (v == null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k in e && !k.startsWith('aria') && k !== 'list') e[k] = v; else e.setAttribute(k, v === true ? '' : v); }
-  e.append(...kids.flat().filter((x) => x != null && x !== false)); return e;
-}
-/** Replace what is inside an element, leaving out anything false or missing. */
-const fill = (e, ...kids) => e.replaceChildren(...kids.flat().filter((x) => x != null && x !== false));
-let hush; function say(text, bad) { const p = $('#say'); p.textContent = text; p.className = bad ? 'bad' : ''; p.hidden = !text; clearTimeout(hush); if (text) hush = setTimeout(() => { p.hidden = true; }, bad ? 9000 : 4000); }
-async function api(name, body, type) {
-  const r = await fetch(`/api/${name}`, body === undefined ? {} : { method: 'POST', headers: { 'content-type': type ?? 'application/json' }, body: type ? body : JSON.stringify(body) }).catch(() => { throw new Error('The Studio has been closed. Start it again from its window.'); });
-  const d = await r.json(); if (!r.ok) throw new Error(d.error); return d;
-}
-/** Run something from a button: block double clicks and show what went wrong. */
-const act = (f) => async (e) => { const b = e?.currentTarget; if (b) b.disabled = true; try { await f(e); } catch (x) { say(x.message, true); } finally { if (b?.isConnected) b.disabled = false; } };
+import { $, act, api, fill, folderPicker, h, say } from './ui.js';
+import { vaultPage } from './vault.js';
 
-const S = { start: null, vault: null, notes: null, note: null, choice: null, view: null, scene: 0, step: 'note', undo: [], approved: false, job: null, told: [] };
+const main = $('#main');
+const S = { start: null, vault: null, notes: null, note: null, choice: null, view: null, scene: 0, step: 'home', undo: [], approved: false, job: null, told: [] };
 const B = () => S.view.board, sceneNow = () => B().scenes[S.scene], minutes = (s) => s < 60 ? `${Math.round(s)} seconds` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
 const STEPS = [['note', 'Choose a note'], ['style', 'Set the style'], ['scenes', 'Shape the scenes'], ['make', 'Make the trailer']];
-function go(step) { silence(); S.step = step; $('#steps').replaceChildren(...STEPS.map(([id, label], i) => h('li', {}, h('button', { disabled: id === 'style' ? !S.note : id !== 'note' && !S.view, 'aria-current': id === step ? 'step' : null, onclick: act(async () => { await settle(); go(id); }) }, `${i + 1}. ${label}`)))); main.replaceChildren(...({ note: notePage, style: stylePage, scenes: scenesPage, make: makePage })[step]()); window.scrollTo(0, 0); }
+const PAGES = { home: homePage, vault: () => vaultPage({ start: S.start, refresh, trailer: async (v) => { await openVault(v); go('note'); } }), note: notePage, style: stylePage, scenes: scenesPage, make: makePage };
+function go(step) {
+  silence(); say(''); S.step = step; const trailer = STEPS.some(([id]) => id === step); $('#where').textContent = trailer ? 'Make a trailer' : step === 'vault' ? 'Set up a vault' : ''; $('#home').hidden = step === 'home';
+  fill($('#steps'), trailer && STEPS.map(([id, label], i) => h('li', {}, h('button', { disabled: id === 'style' ? !S.note : id !== 'note' && !S.view, 'aria-current': id === step ? 'step' : null, onclick: act(async () => { await settle(); go(id); }) }, `${i + 1}. ${label}`))));
+  main.replaceChildren(...PAGES[step]()); window.scrollTo(0, 0);
+}
+const refresh = async () => { S.start = await api('start'); };
+async function openVault(path) { const r = await api(`notes?vault=${encodeURIComponent(path)}`); S.vault = r.vault; S.notes = r.notes; }
+$('#home').addEventListener('click', act(async () => { await settle(); await refresh(); go('home'); }));
+
+// -------------------------------------------------------------------- start
+function homePage() {
+  const tool = (title, text, points, button, step) => h('section', { className: 'panel tool' }, h('h2', {}, title), h('p', {}, text), h('ul', { className: 'quiet' }, points.map((x) => h('li', {}, x))), h('button', { className: 'main', onclick: () => go(step) }, button));
+  return [h('div', { className: 'tools' },
+    tool('Set up a vault', 'Get your campaign organised in Obsidian.', ['Folders and templates for sessions, characters, NPCs, places and factions', 'A dashboard that links it all together', 'Works for a new campaign or a vault you already have'], 'Set up a vault', 'vault'),
+    tool('Make a trailer', 'Turn a session or campaign note into a video for your players.', ['Session intros, recaps, promos and one-shot teasers', 'Uses your own words and pictures, with music and an optional voice', 'Keeps your GM secrets out'], 'Make a trailer', 'note')),
+  h('p', { className: 'quiet' }, 'Each tool works without the other. Everything stays on this computer.')];
+}
 
 // ------------------------------------------------------------------ 1. note
 function notePage() {
-  const box = h('div'), pathBox = h('input', { type: 'text', value: S.vault ?? '', placeholder: 'Paste the folder path, or browse for it', spellcheck: false }), browse = h('div', { hidden: true });
-  const openVault = act(async () => { const r = await api(`notes?vault=${encodeURIComponent(pathBox.value)}`); S.vault = r.vault; S.notes = r.notes; pathBox.value = r.vault; browse.hidden = true; list(); });
-  const look = async (p) => { const r = await api(`folder?path=${encodeURIComponent(p ?? '')}`); browse.hidden = false; browse.replaceChildren(h('p', { className: 'small quiet' }, r.path), h('div', { className: 'row' }, r.up && h('button', { onclick: act(() => look(r.up)) }, 'Up one folder'), h('button', { disabled: !r.vault, className: r.vault ? 'main' : '', onclick: (e) => { pathBox.value = r.path; openVault(e); } }, r.vault ? 'Use this vault' : 'Not a vault')), h('ul', { className: 'list folders' }, r.folders.map((f) => h('li', {}, h('button', { className: 'pick', onclick: act(() => look(f.path)) }, h('b', {}, f.name), f.vault && h('span', { className: 'good' }, 'Obsidian vault')))))); };
+  const recent = S.start.vaults.filter((v) => v !== S.vault);
+  const box = h('div'), open = async (p) => { await openVault(p); pick.box.value = S.vault; pick.close(); list(); };
+  const pick = folderPicker({ label: 'Vault folder', value: S.vault ?? '', want: 'vault', onpick: (p, typing) => typing ? null : open(p), extra: h('button', { className: 'main', onclick: act(() => open(pick.box.value)) }, 'Open vault') });
   function list() {
     if (!S.notes) return box.replaceChildren();
     box.replaceChildren(h('h2', {}, 'What is the trailer about?'), S.notes.length ? h('ul', { className: 'list' }, S.notes.map((n) => h('li', {}, h('button', { className: 'pick', disabled: Boolean(n.blocked), onclick: () => { S.note = n; S.choice = { ...n.suggest }; go('style'); } }, h('b', {}, n.title ? `${n.title} (${n.name})` : n.name), h('span', {}, n.blocked ?? [n.type === 'campaign' ? 'Whole campaign' : 'Session', n.date].filter(Boolean).join(' · ')))))) : h('p', {}, 'No session or campaign notes yet. Give a note the property "type: session" or "type: campaign", then open the vault again.'));
   }
   list();
-  return [!S.start.ffmpeg && h('div', { className: 'panel' }, h('h3', { className: 'bad' }, 'FFmpeg is missing'), h('p', {}, 'You can write and preview a trailer, but not make the video or use a voice. Install FFmpeg from ffmpeg.org/download.html, then start the Studio again.')), h('div', { className: 'start' },
-    h('section', { className: 'panel' }, h('h2', {}, 'Your Obsidian vault'), h('p', { className: 'quiet' }, 'The Studio only reads your vault. It never changes a note, and nothing leaves this computer.'),
-      h('div', { className: 'row' }, h('label', { className: 'grow' }, h('span', {}, 'Vault folder'), pathBox), h('button', { className: 'main', onclick: openVault }, 'Open vault'), h('button', { onclick: act(() => look(pathBox.value)) }, 'Browse…')),
-      browse, S.start.vaults.length > 0 && !S.notes && h('p', { className: 'small', style: 'margin-top:12px' }, 'Recent: ', S.start.vaults.map((v) => [h('button', { className: 'link', onclick: (e) => { pathBox.value = v; openVault(e); } }, v), h('br')])), h('div', { style: 'margin-top:24px' }, box)),
+  return [!S.start.ffmpeg && h('div', { className: 'panel' }, h('h3', { className: 'bad' }, 'FFmpeg is missing'), h('p', {}, 'You can write and preview a trailer, but not make the video or use a voice. Install FFmpeg from ffmpeg.org/download.html, then start DM Companion again.')), h('div', { className: 'start' },
+    h('section', { className: 'panel' }, h('h2', {}, 'Your Obsidian vault'), h('p', { className: 'quiet' }, 'Making a trailer only reads your vault. It never changes a note, and nothing leaves this computer.'),
+      pick.row, pick.browse, recent.length > 0 && h('p', { className: 'small', style: 'margin-top:12px' }, 'Recent: ', recent.map((v) => [h('button', { className: 'link', onclick: act(() => open(v)) }, v), h('br')])), h('div', { style: 'margin-top:24px' }, box)),
     h('section', { className: 'panel' }, h('h2', {}, 'Carry on with one'), S.start.projects.length ? h('ul', { className: 'list' }, S.start.projects.map((p) => h('li', {}, h('button', { className: 'pick', onclick: act(async () => { adopt(await api('open', { id: p.id })); S.told = []; S.undo = []; S.scene = 0; go('scenes'); }) }, h('b', {}, p.title), h('span', {}, `${new Date(p.changed).toLocaleDateString()} · ${p.id}`))))) : h('p', { className: 'quiet' }, 'Trailers you make will be listed here.')))].filter(Boolean);
 }
 
@@ -184,4 +187,4 @@ function making() {
     v.video && !busy && h('div', { style: 'margin-top:20px' }, v.video.stale && h('p', { className: 'bad' }, 'You have changed the scenes since this video was made.'), h('video', { controls: true, src: `/trailer.mp4?at=${v.video.made}` }), h('div', { className: 'row' }, h('a', { href: '/trailer.mp4?save', download: 'trailer.mp4' }, h('button', { className: 'main', tabIndex: -1 }, 'Save the video')), h('span', { className: 'small quiet' }, `Also in ${v.folder}`))), h('p', { className: 'small quiet', style: 'margin:16px 0 0' }, 'Share only the video. The other files in that folder contain spoilers.'));
 }
 window.addEventListener('beforeunload', (e) => { if (saving || S.job?.state === 'running') e.preventDefault(); });
-try { S.start = await api('start'); S.job = await api('job'); go('note'); } catch (e) { main.replaceChildren(h('p', { className: 'bad' }, e.message)); }
+try { S.start = await api('start'); S.job = await api('job'); go('home'); } catch (e) { main.replaceChildren(h('p', { className: 'bad' }, e.message)); }

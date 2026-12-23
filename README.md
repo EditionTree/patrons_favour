@@ -1,28 +1,37 @@
-# D&D session trailer skill
+# DM Companion
 
-Turns an Obsidian session note into a short cinematic trailer for your players, without spoiling the session. Adapted from [brag](https://github.com/latent-spaces/brag) (MIT).
+Two tools for tabletop GMs who keep their notes in Obsidian. Each works without the other, and both run on your own computer.
 
-```
-/trailer "path/to/Session 12.md"
-```
+- **Set up a vault:** folders, note templates and a campaign dashboard, for a new campaign or a vault you already have.
+- **Make a trailer:** turn a session or campaign note into a video for your players, without spoiling the story.
 
-See [an example](examples/the-drowned-bell/) made from the [example vault](examples/vault/).
+## Start
 
-## Two ways to make one
-
-- **The engine** ([engine/](engine/)) turns your notes into a longer, moodier trailer on your own computer, with no AI needed. See [its example](examples/drowned-bell-cinematic/). This is where the project is heading: [the plan](docs/SPEC.md).
-- **The `/trailer` skill**, described below, is the original version for Claude Code.
-
-## Make a trailer in your browser
-
-You need [Node.js 22+](https://nodejs.org), [FFmpeg](https://ffmpeg.org/download.html), and Chrome or Edge. In this folder, run:
+You need [Node.js 22+](https://nodejs.org). To make trailers you also need [FFmpeg](https://ffmpeg.org/download.html), and Chrome or Edge. In this folder, run:
 
 ```bash
 npm install
-npm run studio
+npm start
 ```
 
-The first line is only needed once. The second opens the **Studio**, where you:
+The first line is only needed once. The second opens a page in your browser with both tools. No AI is needed, and nothing is uploaded.
+
+## Set up a vault
+
+Choose **Set up a vault** on the start page. For a new campaign, give its name and where to keep it. For a vault you already have, you see what will be added first.
+
+A new vault has folders, a template for each kind of note, and a **campaign dashboard**: one board with a how-to guide, the campaign overview, player characters, sessions, NPCs, locations, factions, and a check of what players may be shown. The panels are live lists, so a new note appears by itself and clicking a name opens it. It uses Obsidian's own Canvas and Bases, so there are no plugins to install, but you need Obsidian 1.9.10 or newer. The board shows secrets: keep it off a shared screen.
+
+It never overwrites a file. To do the same from the command line:
+
+```bash
+node engine/cli.mjs vault new "My Vault" --title "The Drowned Coast"
+node engine/cli.mjs vault dashboard "My Existing Vault"
+```
+
+To see one filled in, open [examples/vault](examples/vault/) in Obsidian.
+
+## Make a trailer
 
 1. Choose your vault and a note. There is an [example vault](examples/vault/) to try.
 2. Pick the type, mood, pace, length and voice. Suggestions from your note are filled in.
@@ -35,7 +44,15 @@ The computer voice is optional. The Studio offers to download it (about 350 MB, 
 
 Prefer the command line? [Everything works from there too](engine/README.md).
 
-## Install the skill
+## The Claude Code skill
+
+The original version, for Claude Code, is adapted from [brag](https://github.com/latent-spaces/brag) (MIT). You don't need it for either tool. It makes a short trailer from one note:
+
+```
+/trailer "path/to/Session 12.md"
+```
+
+See [an example](examples/the-drowned-bell/) made from the [example vault](examples/vault/).
 
 Copy `skills/trailer` (and `skills/trailer-slim`, if you want it on its own) into `~/.claude/skills/`. You need Node.js 22+ and FFmpeg. The full workflow also uses Hyperframes, which `npx hyperframes doctor` checks.
 
@@ -44,22 +61,6 @@ Copy `skills/trailer` (and `skills/trailer-slim`, if you want it on its own) int
 A script reads the vault, and the model never does. It writes `player-safe-source.md`, and the trailer is made from that file alone. You check it before anything is rendered. What was held back is listed in `gm-report.md`, which the model is told not to open.
 
 Note text is hidden unless you put it under a `## Player Safe` heading or in a property meant for the screen, such as `hook`. A session's `## Premise` and `## Trailer beats` also count as player-facing. The full rules and all the properties are in [note-schema.md](skills/trailer/references/note-schema.md).
-
-## Set up a vault
-
-```bash
-node engine/cli.mjs vault new "My Vault" --title "The Drowned Coast"
-```
-
-This makes folders, a template for each kind of note, and a **campaign dashboard**: one board with a how-to guide, the campaign overview, player characters, sessions, NPCs, locations, factions, and a check of what players may be shown. The panels are live lists, so a new note appears by itself and clicking a name opens it. It uses Obsidian's own Canvas and Bases, so there are no plugins to install, but you need Obsidian 1.9.10 or newer. The board shows secrets: keep it off a shared screen.
-
-To add the dashboard to a vault you already have:
-
-```bash
-node engine/cli.mjs vault dashboard "My Vault" --title "The Drowned Coast"
-```
-
-Neither command overwrites a file. To see one filled in, open [examples/vault](examples/vault/) in Obsidian.
 
 ## Coming from OneNote
 

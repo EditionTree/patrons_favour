@@ -4,7 +4,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,"Segoe UI",sans-serif}
-header{display:flex;flex-wrap:wrap;gap:8px 32px;align-items:center;padding:14px 24px;border-bottom:1px solid var(--line)}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:14px 24px;border-bottom:1px solid var(--line)}
 h1{font:28px/1.2 FellSC,serif;margin:0;color:var(--gold)}
 h2{font:26px/1.25 Fell,serif;margin:0 0 6px}
 h3{font-size:16px;margin:0 0 8px}
@@ -17,7 +17,7 @@ button{background:var(--raise);border:1px solid var(--line);border-radius:8px;pa
 button:hover:not(:disabled){border-color:var(--gold)}
 button:disabled{opacity:.45;cursor:not-allowed}
 button.main{background:var(--gold);border-color:var(--gold);color:var(--on-gold);font-weight:600}
-button.link{background:none;border:0;padding:0;color:var(--gold);text-decoration:underline}
+button.link{text-align:left;overflow-wrap:anywhere;background:none;border:0;padding:0;color:var(--gold);text-decoration:underline}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 #steps button{background:none;border-color:transparent;color:var(--quiet)}
 #steps button[aria-current]{color:var(--text);background:var(--raise);border-color:var(--line)}
@@ -34,6 +34,10 @@ label{display:block}label>span{display:block;font-size:14px;color:var(--quiet);m
 .pick{display:flex;width:100%;gap:12px;justify-content:space-between;text-align:left;align-items:baseline}
 .pick b{font-weight:600}.pick span{color:var(--quiet);font-size:14px;text-align:right}
 .folders{max-height:300px;overflow:auto;margin:12px 0;padding:4px}
+.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:20px;margin:24px 0 4px}
+.tools>*{min-width:0}
+.tool{display:flex;flex-direction:column;padding:28px}.tool ul{flex:1;margin:0 0 20px;padding-left:20px}.tool li{margin-bottom:6px}.tool button{align-self:flex-start;padding:10px 20px}
+.field{margin-bottom:16px}.next{padding-left:22px}.next li{margin-bottom:14px}code{overflow-wrap:anywhere}
 .choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:20px;margin:18px 0}
 .choices small{display:block;color:var(--quiet);font-size:14px;margin-top:6px;min-height:2.6em}
 .desk{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}

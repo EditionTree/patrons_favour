@@ -1,4 +1,4 @@
-// The Studio: a page on this computer for making a trailer without touching a file.
+// The start page and its two tools, vault setup and the trailer Studio, on this computer.
 // It listens only to this machine, and only to a browser that opened the link it printed.
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
@@ -6,6 +6,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { dashboard, newVault } from '../skills/trailer/scripts/setup_vault.mjs';
 import { prepare as filter, parseNote, secretReason } from '../skills/trailer/scripts/prepare_source.mjs';
 import { ffmpeg, hasFfmpeg } from './ffmpeg.mjs';
 import * as narrator from './narrator.mjs';
@@ -35,6 +36,19 @@ export function notesIn(vault) {
   };
   walk(vault, 0); return out.sort((a, b) => (b.type === 'campaign') - (a.type === 'campaign') || b.date.localeCompare(a.date) || b.name.localeCompare(a.name, undefined, { numeric: true }));
 }
+
+/** Why a name can't be a folder on Windows or Mac, or null. */
+export function badName(name) {
+  if (!name) return 'Give the folder a name.';
+  if (name.length > 80) return 'That folder name is too long. Keep it under 80 characters.';
+  if (/[<>:"/\\|?*\x00-\x1f]/.test(name)) return 'A folder name can\'t contain any of these: < > : " / \\ | ? *';
+  if (/^\.|[. ]$/.test(name)) return 'A folder name can\'t begin or end with a full stop.';
+  return /^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(name) ? 'Windows keeps that name for itself. Choose another.' : null;
+}
+/** The vault a folder is inside, or null. */
+function vaultAround(dir) { for (let d = dir; ; d = path.dirname(d)) { if (fs.existsSync(path.join(d, '.obsidian'))) return d; if (path.dirname(d) === d) return null; } }
+/** Where people keep documents. On Windows, OneDrive often takes the folder over. */
+const documents = () => [process.env.OneDrive && path.join(process.env.OneDrive, 'Documents'), path.join(os.homedir(), 'Documents'), os.homedir()].find((d) => d && fs.existsSync(d));
 
 export function studio({ out = path.resolve('trailer-output'), log = () => {} } = {}) {
   const token = randomBytes(24).toString('hex'), prefs = path.join(out, 'studio.json'); let project = null, job = null;
@@ -69,18 +83,30 @@ export function studio({ out = path.resolve('trailer-output'), log = () => {} } 
   const projects = () => fs.existsSync(out) ? fs.readdirSync(out, { withFileTypes: true }).filter((e) => e.isDirectory() && fs.existsSync(path.join(out, e.name, 'trailer.json'))).map((e) => { const f = path.join(out, e.name, 'trailer.json'), b = readJson(f, {}); return { id: e.name, title: b.scenes?.findLast?.((s) => s.effect === 'title')?.title ?? e.name, changed: fs.statSync(f).mtimeMs }; }).sort((a, b) => b.changed - a.changed) : [];
   const remember = (vault) => { fs.mkdirSync(out, { recursive: true }); const old = readJson(prefs, {}).vaults ?? []; writeJson(prefs, { vaults: [vault, ...old.filter((v) => v !== vault)].slice(0, 6) }); };
   const folder = (p) => { const f = path.resolve(String(p ?? '').trim().replace(/^["']|["']$/g, '') || os.homedir()); let ok = false; try { ok = fs.statSync(f).isDirectory(); } catch { /* not there */ } if (!ok) throw new Refused(`There is no folder at ${f}.`); return f; };
+  const vaultAt = (p) => { const v = folder(p); if (!fs.existsSync(path.join(v, '.obsidian'))) throw new Refused('That folder isn\'t an Obsidian vault. Choose the folder you open in Obsidian.'); return v; };
+  const titled = (t) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  /** Turn the computer's own refusals into something a person can act on. */
+  const writing = (where, f) => { try { return f(); } catch (e) { if (['EACCES', 'EPERM', 'EROFS'].includes(e.code)) throw new Refused(`This computer won't let me write in ${where}. Choose another folder.`); if (e.code === 'ENOSPC') throw new Refused('The disk is full.'); throw e; } };
   const options = (o) => Object.entries(o).map(([id, { label, about }]) => ({ id, label, about }));
   const NAMES = { intro: 'Session intro', recap: 'Previously on…', promo: 'Campaign promo', oneshot: 'One-shot teaser' };
 
   const GET = {
-    start: () => ({ templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: NAMES[id], about: t.about })), moods: options(STYLES).map((m) => ({ ...m, font: STYLES[m.id].font })), paces: options(PACES), voices: options(VOICES), fonts: options(FONTS), lengths: LENGTHS, needs: NEEDS, vaults: (readJson(prefs, {}).vaults ?? []).filter((v) => fs.existsSync(v)), projects: projects(), out, ffmpeg: hasFfmpeg(), narrator: narrator.installed() }),
+    start: () => ({ templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: NAMES[id], about: t.about })), moods: options(STYLES).map((m) => ({ ...m, font: STYLES[m.id].font })), paces: options(PACES), voices: options(VOICES), fonts: options(FONTS), lengths: LENGTHS, needs: NEEDS, vaults: (readJson(prefs, {}).vaults ?? []).filter((v) => fs.existsSync(v)), projects: projects(), out, documents: documents(), slash: path.sep, ffmpeg: hasFfmpeg(), narrator: narrator.installed() }),
     folder: (q) => { const f = folder(q.get('path')); const drives = process.platform === 'win32' && path.dirname(f) === f ? 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((d) => `${d}:\\`).filter((d) => fs.existsSync(d) && d !== f) : []; let list; try { list = fs.readdirSync(f, { withFileTypes: true }); } catch { throw new Refused(`This computer won't let me look in ${f}.`); } return { path: f, up: path.dirname(f) === f ? null : path.dirname(f), vault: fs.existsSync(path.join(f, '.obsidian')), folders: [...drives.map((d) => ({ name: d, path: d, vault: false })), ...list.filter((e) => e.isDirectory() && !/^[.$]/.test(e.name)).map((e) => ({ name: e.name, path: path.join(f, e.name), vault: fs.existsSync(path.join(f, e.name, '.obsidian')) }))].sort((a, b) => b.vault - a.vault || a.name.localeCompare(b.name)) }; },
-    notes: (q) => { const v = folder(q.get('vault')); if (!fs.existsSync(path.join(v, '.obsidian'))) throw new Refused('That folder isn\'t an Obsidian vault. Choose the folder you open in Obsidian.'); remember(v); return { vault: v, notes: notesIn(v) }; },
+    notes: (q) => { const v = vaultAt(q.get('vault')); remember(v); return { vault: v, notes: notesIn(v) }; },
+    plan: (q) => { const v = vaultAt(q.get('vault')); return { vault: v, files: dashboard(v, { title: titled(q.get('title')), dry: true }) }; },
     project: () => (need(), view()), job: status,
     source: () => ({ text: fs.readFileSync(path.join(need(), 'player-safe-source.md'), 'utf8') }),
     held: () => ({ text: fs.readFileSync(path.join(need(), 'gm-report.md'), 'utf8') }),
   };
   const POST = {
+    vault: (_, body) => {
+      const title = titled(body.title), name = String(body.name ?? '').trim(), bad = badName(name); if (!title) throw new Refused('Give your campaign a name.'); if (bad) throw new Refused(bad); if (!String(body.parent ?? '').trim()) throw new Refused('Choose where to keep the vault.');
+      const parent = folder(body.parent), dir = path.join(parent, name), around = vaultAround(parent); if (around) throw new Refused(`That is inside another vault, ${around}. Choose a folder outside it.`);
+      if (fs.existsSync(dir) && (!fs.statSync(dir).isDirectory() || fs.readdirSync(dir).length)) throw new Refused(`There is already something called "${name}" there. Choose another name.`);
+      const files = writing(parent, () => newVault(dir, { title })); remember(dir); return { vault: dir, title, files };
+    },
+    dashboard: (_, body) => { const v = vaultAt(body.vault), files = writing(v, () => dashboard(v, { title: titled(body.title) })); remember(v); return { vault: v, files }; },
     new: (_, body) => {
       const v = folder(body.vault), note = notesIn(v).find((n) => n.path === body.note); if (!note) throw new Refused('Choose a note from the list.'); if (note.blocked) throw new Refused(note.blocked);
       const title = filter(note.path, { vault: v }).source.session.title, base = `${title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'trailer'}-${body.template ?? note.suggest.template}`;
@@ -122,7 +148,7 @@ export function studio({ out = path.resolve('trailer-output'), log = () => {} } 
       // Another site can't reach this by pointing its own name here, or by posting to it from a page.
       if (q.headers.host !== `127.0.0.1:${port}` || (q.headers.origin && q.headers.origin !== home)) return reply(403, { error: 'Not allowed.' });
       if (p === '/' && same(url.searchParams.get('key'))) { r.writeHead(302, { location: '/', 'set-cookie': `studio${port}=${token}; HttpOnly; SameSite=Strict; Path=/`, 'referrer-policy': 'no-referrer' }); return r.end(); }
-      if (!same(new RegExp(`(?:^|; )studio${port}=([^;]*)`).exec(q.headers.cookie ?? '')?.[1])) { r.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }); return r.end('Open the Studio with the link shown in its window.'); }
+      if (!same(new RegExp(`(?:^|; )studio${port}=([^;]*)`).exec(q.headers.cookie ?? '')?.[1])) { r.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }); return r.end('Open DM Companion with the link shown in its window.'); }
       if (p.startsWith('/api/')) {
         const name = p.slice(5), table = q.method === 'GET' ? GET : q.method === 'POST' ? POST : {}; if (!Object.hasOwn(table, name)) return reply(404, { error: 'There is nothing here.' });
         const type = (q.headers['content-type'] ?? '').split(';')[0].trim(), raw = q.method === 'POST' ? await body(q) : null, json = type === 'application/json'; let data = {}; if (json && raw.length) try { data = JSON.parse(raw); } catch { throw new Refused('That request was garbled.'); }

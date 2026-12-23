@@ -37,15 +37,19 @@ const SECTIONS = {
 const TEMPLATES = [['session', 'Session'], ['pc', 'Player Character'], ['npc', 'NPC'], ['location', 'Location'], ['faction', 'Faction']];
 export class UsageError extends Error {}
 
-function creator(dir) {
-  const made = [];
+/** With dry, nothing is written: made lists what would be. */
+function creator(dir, dry) {
+  const made = [], texts = new Map();
   return { made, file(name, text) {
     const full = path.join(dir, name);
     if (fs.existsSync(full)) return;
-    fs.mkdirSync(path.dirname(full), { recursive: true });
-    fs.writeFileSync(full, text);
+    if (dry) texts.set(name, text);
+    else {
+      fs.mkdirSync(path.dirname(full), { recursive: true });
+      fs.writeFileSync(full, text, { flag: 'wx' }); // refuses to replace a file, even one made a moment ago
+    }
     made.push(name);
-  } };
+  }, read: (name) => texts.get(name) ?? fs.readFileSync(path.join(dir, name), 'utf8') };
 }
 const report = (dir, made) => {
   console.log(`Vault ready: ${dir}`);
@@ -53,21 +57,22 @@ const report = (dir, made) => {
   if (made.includes(CANVAS)) console.log(`In Obsidian, open "${CANVAS}" to begin.`);
 };
 
-function addDashboard(dir, { file }, title) {
+function addDashboard(dir, { file, read }, title) {
   const found = notesIn(dir).find((f) => String(parseNote(fs.readFileSync(f, 'utf8')).data.type).toLowerCase() === 'campaign');
   let campaign = found ? path.relative(dir, found).split(path.sep).join('/') : 'Campaign.md';
   if (!found && fs.existsSync(path.join(dir, campaign))) campaign = 'Dashboard/Campaign overview.md'; // someone's own note has the name
   if (!found) {
     const name = title?.trim() || 'Your campaign title';
     const props = CAMPAIGN.map((p) => (p === 'title' && title ? `title: ${JSON.stringify(name)}` : `${p}:`)).join('\n');
-    file(campaign, `---\ntype: campaign\nsecret: false\n${props}\n---\n\n# ${name}\n\n## Overview\n\nThe campaign in a paragraph or two, for you: the setting, what the party wants and where things stand. Trailers never see this.\n\n## Premise\n\nWhat the players already know. This can appear in a trailer.\n\n## GM Only\n\nWhat is really going on, and where it is heading.\n`);
+    file(campaign, `---\ntype: campaign\nsecret: false\n${props}\n---\n\n# ${name}\n\n## Overview\n\nThe campaign in a paragraph or two, for you: the setting, what the party wants and where things stand. Trailers never see this.\n\n## Premise\n\n%% What the players already know. Write it below this line: it can appear in a trailer. %%\n\n## GM Only\n\nWhat is really going on, and where it is heading.\n`);
   }
   // Someone's own campaign note may have no Overview heading, so then the panel shows the whole note.
-  const text = fs.readFileSync(path.join(dir, campaign), 'utf8'), { data } = parseNote(text), overview = text.match(/^#{1,6}[ \t]+(overview)[ \t]*\r?$/im)?.[1];
+  const text = read(campaign), { data } = parseNote(text), overview = text.match(/^#{1,6}[ \t]+(overview)[ \t]*\r?$/im)?.[1];
   const heading = title?.trim() || (typeof data.title === 'string' && data.title.trim()) || text.match(/^#[ \t]+(.+?)[ \t]*\r?$/m)?.[1] || path.basename(campaign, '.md');
   for (const [name, body] of dashboardFiles({ campaign, title: heading, overview })) file(name, body);
 }
 
+/** Returns the files it made. */
 export function newVault(dir, { title } = {}) {
   const fresh = !fs.existsSync(path.join(dir, '.obsidian'));
   for (const d of ['Sessions', 'Player Characters', 'NPCs', 'Locations', 'Factions', 'Images', '.obsidian']) fs.mkdirSync(path.join(dir, d), { recursive: true });
@@ -80,14 +85,15 @@ export function newVault(dir, { title } = {}) {
     c.file(`Templates/${name}.md`, `---\ntype: ${type}\nsecret: ${['session', 'pc'].includes(type) ? 'false' : 'true'}\n${props}\n---\n\n${SECTIONS[type] ?? SECTIONS.other}`);
   }
   addDashboard(dir, c, title);
-  report(dir, c.made);
+  return c.made;
 }
 
-export function dashboard(dir, { title } = {}) {
+/** Returns the files it made, or with dry, the files it would make. */
+export function dashboard(dir, { title, dry } = {}) {
   if (!fs.existsSync(path.join(dir, '.obsidian'))) throw new UsageError(`${dir} isn't an Obsidian vault: it has no .obsidian folder. Use "new" to make one.`);
-  const c = creator(dir);
+  const c = creator(dir, dry);
   addDashboard(dir, c, title);
-  report(dir, c.made);
+  return c.made;
 }
 
 function notesIn(dir) {
@@ -147,7 +153,8 @@ export function run([command, target, ...rest]) {
   }
   const f = { new: newVault, dashboard, tag }[Object.hasOwn({ new: 1, dashboard: 1, tag: 1 }, command ?? '') ? command : ''];
   if (!f || !target) throw new UsageError('Usage: new "<vault folder>" [--title "..."]  |  dashboard "<vault folder>" [--title "..."]  |  tag "<folder>" --type session|pc|npc|location|faction [--retype] [--write]');
-  f(target, opts);
+  const made = f(target, opts);
+  if (made) report(target, made);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(fs.realpathSync(process.argv[1])).href) {
   try {

@@ -4,7 +4,7 @@ Turns a storyboard file into a video on your own computer. No AI, no account, no
 
 **You need** [Node.js 22+](https://nodejs.org), [FFmpeg](https://ffmpeg.org/download.html), and Chrome or Edge. Then run `npm install` once in this repository.
 
-The easiest way in is the Studio, a page in your browser: `node engine/cli.mjs studio`. Everything it does is saved in `trailer.json`, so you can also work by hand:
+The easiest way in is the Studio, a page in your browser: run `npm start` and choose **Make a trailer**. Everything it does is saved in `trailer.json`, so you can also work by hand:
 
 ```bash
 node engine/cli.mjs new    "My Vault/Sessions/Session 12.md" --out my-trailer   # first storyboard from your notes
