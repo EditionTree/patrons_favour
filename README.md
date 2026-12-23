@@ -7,7 +7,7 @@ Two tools for tabletop GMs who keep their notes in Obsidian. Each works without 
 
 ## Install it on Windows
 
-Download `Patrons-Favour-Setup.exe` from the [releases page](https://github.com/EditionTree/DM_companion/releases) and open it. It works on 64-bit Windows 10 and 11, installs for you alone, and brings everything it needs. Then open **Patron's Favour** from the Start menu.
+Download `Patrons-Favour-Setup.exe` from the [releases page](https://github.com/EditionTree/patrons_favour/releases) and open it. It works on 64-bit Windows 10 and 11, installs for you alone, and brings everything it needs. Then open **Patron's Favour** from the Start menu.
 
 Windows may say "Windows protected your PC", because the installer isn't signed. If you got the file from this repository, choose **More info**, then **Run anyway**.
 
