@@ -1,0 +1,41 @@
+# D&D session trailer skill
+
+`/trailer` turns a GM's Obsidian session note into a short cinematic trailer that the **players** will watch. The skill, its prompts and its assets are the product, not any one video. It is adapted from [brag](https://github.com/latent-spaces/brag) (MIT). `README.md` covers installing and using it.
+
+## Spoiler rules
+
+These outrank everything else.
+
+- Session notes are written for the GM. Treat anything not marked for players as secret.
+- When making a trailer, work only from `player-safe-source.md`. Don't read the vault or `gm-report.md`.
+- If the filter is unsure about something, it must hide it. Any change to the filter needs a test that tries to leak a secret.
+- Don't commit real session notes, or trailers made from them, unless the GM asks. `examples/` is invented.
+- Use images from the vault only. Never generate them.
+
+## Working on the code
+
+- Test with `node --test tests/*.test.mjs`. Node 22+, no dependencies to install.
+- After changing `skills/trailer/slim.md`, copy it to `skills/trailer-slim/SKILL.md`. After changing `skills/trailer/scripts/prepare_source.mjs`, copy it to `skills/trailer-slim/scripts/`. A test fails if they differ.
+- Property names are plain: `type`, not `trailer_type`. They are listed in `skills/trailer/references/note-schema.md`.
+- A missing optional property must never make a trailer fail.
+- The default music is CC BY and needs its credit. See `skills/trailer/assets/README.md`.
+
+## Sorting imported notes into the templates
+
+The GM's notes come from OneNote through Obsidian Importer. This job does read the whole vault, so do it in a different session from making a trailer.
+
+1. Work on a copy, or make a backup first. Never delete or reword the GM's text.
+2. Work out each note's type from what it says: `session`, `npc`, `location` or `faction`. Leave a note that is none of these where it is, and list it for the GM.
+3. Move notes into the matching folder without breaking links or images. Add missing properties with `skills/trailer/scripts/setup_vault.mjs tag`.
+4. Fill in a property only when the note clearly supports it. Never invent lore, dates or quotes.
+5. Keep the original text under `## GM Only`. Its own headings must sit at a deeper level than that heading, or they end the section.
+6. Keep `secret: true` on characters, places and factions. Suggest what could be shown, but only the GM sets `secret: false` or puts text under `## Player Safe`.
+7. Put anything unresolved in a `## To sort` section at the end of the note: missing properties, suggested hooks, unclear facts, broken links, missing images. Don't place it inside a player-facing section.
+8. Finish with a short list of what was sorted, what wasn't, and why.
+
+## Not done yet
+
+- Trailer from real notes, a rendered `--campaign` trailer, a full trailer with `--voice`, and a run of `/trailer-slim`.
+- The example's audio has been measured but nobody has confirmed how it sounds.
+
+Out of scope for now: an Obsidian plugin and AI image-to-video.
