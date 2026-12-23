@@ -11,6 +11,8 @@ async function until(what, f, ms = 60000) { for (const end = Date.now() + ms; Da
 const ps = (c) => spawnSync('powershell', ['-NoProfile', '-Command', c], { encoding: 'utf8' }).stdout.trim();
 // Everything it needs must be inside it, so it gets a PATH with only Windows on it.
 const bare = { ...env, DM_WINDOW_ARGS: '--remote-debugging-port=9333' }; for (const k of Object.keys(bare)) if (/^(path|node_.*|trailer_.*)$/i.test(k)) delete bare[k]; bare.Path = `${env.SystemRoot}\\System32;${env.SystemRoot}`;
+/** A picture of the whole screen, with the real icons, in the results and the log. */
+const screen = (name) => { const f = path.join(shots, `${name}.png`); ps(`Add-Type -AssemblyName System.Windows.Forms, System.Drawing; $s = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object Drawing.Bitmap $s.Width, $s.Height; [Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save('${f}')`); if (fs.existsSync(f)) console.log(`::group::PICTURE ${name}\n${fs.readFileSync(f).toString('base64')}\n::endgroup::`); };
 const start = () => { const p = spawn(exe, { env: bare, stdio: 'ignore' }); p.over = new Promise((r) => p.on('exit', r)); return p; };
 
 // Leave what a test version, called DM Companion, would have left.
@@ -24,6 +26,7 @@ try {
   const program = start(), { pid } = await until('it to start', () => { try { return JSON.parse(fs.readFileSync(note)); } catch { return null; } }); log('started');
   cdp = await until('its window', async () => { try { return await chromium.connectOverCDP('http://127.0.0.1:9333'); } catch { return null; } }); page = await until('its page', () => cdp.contexts().flatMap((c) => c.pages()).find((p) => p.url().startsWith('http://127.0.0.1'))); page.setDefaultTimeout(20000); const faults = []; page.on('pageerror', (e) => faults.push(e.message));
   await page.waitForSelector('.tool'); log('window open', JSON.stringify(await page.evaluate(() => [innerWidth, innerHeight, navigator.userAgent.match(/Edg|Chrome/g)?.at(-1)]))); await shot('1-start');
+  screen('0-screen');
   const again = start(); assert.equal(await Promise.race([again.over, wait(20000)]), 0, 'opening it twice should hand over to the first'); assert.equal(JSON.parse(fs.readFileSync(note)).pid, pid); log('opened twice, still one program');
 
   await page.click('button:text-is("Set up a vault")'); const parent = await page.locator('label:has-text("Where to keep it") input').inputValue(); log('documents:', parent); assert.equal(parent.toLowerCase(), ps('[Environment]::GetFolderPath("MyDocuments")').toLowerCase());

@@ -26,7 +26,7 @@ Copy-Item "$root\examples\vault" "$app\app\examples" -Recurse
 Copy-Item "$root\node_modules\playwright-core" "$app\app\node_modules" -Recurse
 
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-& $csc /nologo /target:winexe /platform:x64 /optimize "/win32icon:$root\installer\icon.ico" /reference:System.Windows.Forms.dll "/out:$app\Patrons Favour.exe" "$root\installer\launcher.cs"; if ($LASTEXITCODE) { throw 'The launcher did not build.' }
+& $csc /nologo /target:winexe /platform:x64 /optimize "/win32icon:$root\engine\studio\icon.ico" /reference:System.Windows.Forms.dll "/out:$app\Patrons Favour.exe" "$root\installer\launcher.cs"; if ($LASTEXITCODE) { throw 'The launcher did not build.' }
 $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'Install Inno Setup 6 from jrsoftware.org first.' }
 & $iscc /Q "/DAppVersion=$version" "$root\installer\setup.iss"; if ($LASTEXITCODE) { throw 'The installer did not build.' }

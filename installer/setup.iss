@@ -19,7 +19,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 ; The second name is from before the program was called Patron's Favour.
 AppMutex=PatronsFavourRunning,DMCompanionRunning
-SetupIconFile=icon.ico
+SetupIconFile=..\engine\studio\icon.ico
 WizardSmallImageFile=wizard.bmp
 UninstallDisplayIcon={app}\Patrons Favour.exe
 UninstallDisplayName=Patron's Favour
