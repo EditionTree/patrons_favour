@@ -5,9 +5,13 @@ Two tools for tabletop GMs who keep their notes in Obsidian. Each works without 
 - **Set up a vault:** folders, note templates and a campaign dashboard, for a new campaign or a vault you already have.
 - **Make a trailer:** turn a session or campaign note into a video for your players, without spoiling the story.
 
+It's free and open source, needs no account or AI, and uploads nothing. It's an early version that is still being tested, so expect changes.
+
+![The start page, with a button for each tool](docs/images/start.webp)
+
 ## Install it on Windows
 
-Download `Patrons-Favour-Setup.exe` from the [releases page](https://github.com/EditionTree/patrons_favour/releases) and open it. It works on 64-bit Windows 10 and 11, installs for you alone, and brings everything it needs. Then open **Patron's Favour** from the Start menu.
+Download `Patrons-Favour-Setup.exe` from the [releases page](https://github.com/EditionTree/patrons_favour/releases) and open it. It works on 64-bit Windows 10 and 11, installs for you alone, and brings everything it needs except the optional computer voice. To update, open the newer installer: your trailers and settings stay. Then open **Patron's Favour** from the Start menu.
 
 Windows may say "Windows protected your PC", because the installer isn't signed. If you got the file from this repository, choose **More info**, then **Run anyway**.
 
@@ -43,11 +47,22 @@ To see one filled in, open [examples/vault](examples/vault/) in Obsidian.
 
 1. Choose your vault and a note. There is an [example vault](examples/vault/) to try.
 2. Highlight the sentences and pictures your players may see. Add people, places or your last session from other notes. Everything else stays secret.
+
+   ![Choosing what players see: highlighted sentences in a note, with a list of everything players will see beside it](docs/images/players.webp)
 3. Pick the type, mood, pace, length and voice. Suggestions from your note are filled in.
-4. Change the words, pictures and order of the scenes. Add props, sounds and transitions, and play it all back.
+4. Edit the scenes and play them back. Each scene has a tab for its **Words**, **Picture**, **Props** and **Sounds**. Mood, voice, music, lettering and transitions are set below the preview.
+
+   ![The scene editor: scenes on the left, the preview in the middle, and the tabs for one scene on the right](docs/images/scenes.webp)
 5. Check the words for spoilers, then make the video.
 
-It uses your own words and pictures and doesn't need AI. It runs on your computer, uploads nothing and never changes your vault. Trailers are kept in `Videos\Patrons Favour`, or in `trailer-output/` if you run it from this folder. Share only `trailer.mp4`, because the other files there contain spoilers.
+You can add:
+
+- **Props:** 16 line drawings, such as a d20, a scroll or a lantern, or your own pictures.
+- **Sounds:** 23, such as rain, swords and wolves, or your own.
+- **A voice:** record yourself, use a recording, or have the computer read the lines.
+- **Music:** each mood has its own tracks. Those by Kevin MacLeod need a credit, which is added to the title card for you. Each mood also has one that needs no credit.
+
+Making a trailer never changes your vault. Trailers are kept in `Videos\Patrons Favour`, or in `trailer-output/` if you run it from this folder. Share only `trailer.mp4`, because the other files there contain spoilers.
 
 The computer voice is optional. The Studio offers to download it (about 420 MB), and it then runs on your computer. It brings its own private copy of Python and doesn't touch any other. On a Mac, which is untested, it may also need Apple's command line tools.
 
@@ -94,14 +109,26 @@ Use Obsidian's official [Importer](https://obsidian.md/help/import/onenote) plug
 
 | Path | What it is |
 |---|---|
-| `engine/` | notes to storyboard to video, without AI; `engine/studio/` is the browser page |
+| `engine/` | notes to storyboard to video, without AI; `engine/studio/` is the app's pages |
 | `installer/` | makes the Windows installer; GitHub runs it after each change |
 | `docs/SPEC.md` | what this is becoming, and what is left |
 | `skills/trailer/` | full skill: story, Hyperframes, narration |
 | `skills/trailer-slim/` | single-file version for newer models, which `/trailer` switches to on its own |
 | `skills/trailer/scripts/prepare_source.mjs` | the spoiler filter |
 | `skills/trailer/assets/` | music and sound effects; the default music there needs a [credit](skills/trailer/assets/README.md) |
-| `scripts/` | tools that made the bundled audio and the example art |
+| `scripts/` | tools that made the bundled music, sounds, textures and example art |
 | `tests/` | `node --test tests/*.test.mjs` |
 
 `trailer/slim.md` and the filter script are duplicated into `trailer-slim/`. After changing either, copy it across; a test fails if they differ.
+
+## Licence
+
+The code is under the [MIT licence](LICENSE). The rest has its own terms:
+
+| What | Terms |
+|---|---|
+| Sounds, props, and the music written for this project | [CC0](https://creativecommons.org/publicdomain/zero/1.0/): no credit needed |
+| Music by Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): keep the credit. See the [list of tracks](engine/music/README.md) |
+| Fonts | [SIL Open Font License](engine/fonts/OFL.txt) |
+
+The Windows installer also brings FFmpeg, Node.js and Playwright. Their licences are in [licences.txt](installer/licences.txt).
