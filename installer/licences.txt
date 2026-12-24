@@ -9,4 +9,5 @@ The computer voice is not included here. If you choose to download it, it brings
   espeak-ng and phonemizer (GPL 3), and other parts, each with its licence in the narrator folder.
 Fonts: SIL Open Font License 1.1, in app\engine\fonts\OFL.txt.
 Music: Kevin MacLeod (incompetech.com), CC BY 4.0. Any trailer that uses it must keep the credit.
+  Five tracks written for this program, the sound effects and the props need no credit (CC0 1.0).
   See app\engine\music\README.md and app\skills\trailer\assets\README.md.

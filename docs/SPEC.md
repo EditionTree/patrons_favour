@@ -42,6 +42,7 @@ All three share the same steps:
 | Choosing what players see, sentence by sentence | works, tested on invented notes |
 | Sorting imported notes, with undo | works, tested on invented notes |
 | Campaign dashboard | works, checked in Obsidian 1.16.2 on Linux |
+| Props, sounds, transitions and music that needs no credit | works; nobody has judged how the new music and sounds feel |
 | Storyboard file, checker, 12 effects, sound mix, render | works, tested on Linux and Windows |
 | Local narrator and whisper | works; an optional download with its own Python |
 | Notes to storyboard, with four templates | works, tested on the example vault only |
@@ -58,10 +59,10 @@ Built so far: trailers without AI from the command line, the start page and Stud
 | Phase | What it adds | Done when |
 |---|---|---|
 | **1. Player view** (0.3), built | choose what players may see in your notes, inside the app | an imported note makes a full trailer without editing it in Obsidian |
-| **2. Scene toolkit** (0.4) | about 16 props, about 12 new sounds and your own, four transitions, CC0 music beside the credited tracks | all can be added to a scene and previewed |
-| **3. Real campaign** (0.5) | the GM's own notes, then two or three other GMs, then fixes; timed on an ordinary PC | they finish a trailer without help |
-| **4. Optional AI help** (0.6) | a prompt to paste into any chatbot, `AGENTS.md`, and `/trailer` rewritten to use the same commands | two AIs from different companies each write a storyboard that passes the checker, and the app still works without one |
-| **5. Restyle** (0.7) | the look and layout of the app | the GM is happy to show it off |
+| **2. Scene toolkit** (0.3), built | 16 props, 14 new sounds and your own, four transitions, music that needs no credit beside the credited tracks | all can be added to a scene and previewed |
+| **3. Real campaign** (0.4) | the GM's own notes, then two or three other GMs, then fixes; timed on an ordinary PC | they finish a trailer without help |
+| **4. Optional AI help** (0.5) | a prompt to paste into any chatbot, `AGENTS.md`, and `/trailer` rewritten to use the same commands | two AIs from different companies each write a storyboard that passes the checker, and the app still works without one |
+| **5. Restyle** (0.6) | the look and layout of the app | the GM is happy to show it off |
 | **6. Launch** (1.0) | signing, a showcase trailer, licences checked, the repository made public | a stranger installs it and makes a trailer |
 
 Rules for every phase:

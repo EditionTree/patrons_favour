@@ -2,6 +2,7 @@
 import path from 'node:path';
 import { ffmpeg } from './ffmpeg.mjs';
 import { inside, musicFile, soundFile } from './storyboard.mjs';
+import { cues } from './sounds.js';
 import { loudness } from './styles.js';
 const SR = 48000, db = (d) => 10 ** (d / 20);
 const samples = (b) => new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length - b.length % 8));
@@ -10,12 +11,6 @@ function random(seed) { let s = seed; return () => { s |= 0; s = s + 0x6D2B79F5 
 function add(bus, x, at, gain) { const o = Math.max(0, Math.round(at * SR)) * 2, n = Math.min(x.length, bus.length - o); for (let i = 0; i < n; i++) bus[o + i] += x[i] * gain; }
 function fades(x, m) { const n = x.length / 2; for (let i = 0; i < n; i++) { const k = loudness(m, i / SR, n / SR); x[i * 2] *= k; x[i * 2 + 1] *= k; } return x; }
 
-/** Filtered noise: a flame going out, or distant thunder. */
-function made(name, seed) {
-  const [sec, lo, hi, attack] = name === 'thunder' ? [4, 30, 140, .05] : [.7, 140, 900, .03], n = sec * SR | 0, out = new Float32Array(n * 2), a = 1 - Math.exp(-2 * Math.PI * hi / SR), b = 1 - Math.exp(-2 * Math.PI * lo / SR); let peak = 0;
-  for (let c = 0; c < 2; c++) { const r = random(seed * 7 + c + 1); let l1 = 0, l2 = 0, h = 0; for (let i = 0; i < n; i++) { l1 += (r() - l1) * a; l2 += (l1 - l2) * a; h += (l2 - h) * b; const t = i / SR, v = (l2 - h) * Math.min(1, t / attack) * Math.exp(-Math.max(0, t - attack) / (sec * .2)); out[i * 2 + c] = v; peak = Math.max(peak, Math.abs(v)); } }
-  return out.map((v) => v / peak);
-}
 function fft(re, im, inverse) {
   const n = re.length; for (let i = 1, j = 0; i < n; i++) { let bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { [re[i], re[j]] = [re[j], re[i]];[im[i], im[j]] = [im[j], im[i]]; } }
   for (let len = 2; len <= n; len <<= 1) { const h = len / 2, w = (inverse ? 2 : -2) * Math.PI / len, c = new Float64Array(h), s = new Float64Array(h); for (let k = 0; k < h; k++) { c[k] = Math.cos(w * k); s[k] = Math.sin(w * k); } for (let i = 0; i < n; i += len) for (let k = 0; k < h; k++) { const p = i + k, q = p + h, x = re[q] * c[k] - im[q] * s[k], y = re[q] * s[k] + im[q] * c[k]; re[q] = re[p] - x; im[q] = im[p] - y; re[p] += x; im[p] += y; } }
@@ -50,10 +45,11 @@ export function mix({ board, root, seconds }, out) {
     if (len <= 0) continue; const x = read(musicFile(root, m.file), `aresample=${SR},asetrate=${Math.round(SR * sp)},aresample=${SR}${m.tone ? `,lowpass=f=${m.tone}` : ''}`, m.from);
     add(bed, fades(x.slice(0, Math.round(len * SR) * 2), m), at, .55 * db(m.gain ?? 0));
   }
+  const loaded = new Map(), heard = (name) => { if (!loaded.has(name)) loaded.set(name, read(soundFile(root, name))); return loaded.get(name); };
+  for (const c of cues(board.scenes, board.scenes.map((s) => s.start), seconds, (name) => heard(name).length / 2 / SR)) { const x = heard(c.name); add(bed, c.seconds ? fades(x.slice(0, Math.round(c.seconds * SR) * 2), c) : x, c.at, .3 * db(c.gain)); }
   const warnings = []; let last;
-  board.scenes.forEach((s, i) => {
-    for (const x of s.sounds ?? []) { const f = soundFile(root, x.name); add(bed, f === x.name ? made(f, i + 1) : read(f), s.start + (x.at ?? 0), .3 * db(x.gain ?? 0)); }
-    if (s.effect === 'room') (s.lights ?? []).forEach((l, k) => { if (l.outAt != null) add(bed, made('puff', k + 1), s.start + l.outAt - .03, .12); });
+  board.scenes.forEach((s) => {
+    if (s.effect === 'room') for (const l of s.lights ?? []) if (l.outAt != null) add(bed, heard('puff'), s.start + l.outAt - .03, .12);
     for (const c of s.captions ?? []) if (c.voice && board.voice !== 'none') {
       const v = voice(inside(root, c.voice), c.delivery), at = s.start + c.at; add(speech, v.sound, at, 1);
       if (last && last.end > at + .05) warnings.push(`"${last.name}" is still talking when "${c.voice}" starts. Leave ${(last.end - at + .3).toFixed(1)} s more.`); last = { name: c.voice, end: at + v.seconds };

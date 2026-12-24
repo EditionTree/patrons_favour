@@ -1,4 +1,5 @@
 // When each caption comes and goes, and where it sits. Shared by the draft, the renderer and the Studio.
+import { placed } from './sounds.js';
 import { PACES } from './styles.js';
 export const count = (t) => t.trim().split(/\s+/).length;
 const tenth = (n) => Math.ceil(n * 10 - 1e-6) / 10, ROW = 102;
@@ -14,7 +15,8 @@ export function inkRows(text) {
  * Set every time in a scene from its words, the pace and any recordings, and make the scene long enough for them.
  * voiceSeconds(caption) gives the length of its recording, or 0.
  */
-export function timed(scene, pace = 'slow', voiceSeconds = () => 0) {
+export const timed = (scene, pace, voiceSeconds) => placed(laid(scene, pace, voiceSeconds), isLabel);
+function laid(scene, pace = 'slow', voiceSeconds = () => 0) {
   const P = PACES[pace] ?? PACES.slow, s = { ...scene }, slow = P === PACES.slow;
   if (slow) { if (s.effect !== 'title') delete s.fadeOut; delete s.fadeIn; delete s.tempo; } else { s.fadeIn = P.fadeIn; if (s.effect !== 'title') s.fadeOut = P.fadeOut; }
   if (s.effect === 'title') { s.seconds = P.title; if (!slow) s.tempo = P.title / PACES.slow.title; s.fadeOut = slow ? 2 : 1; return s; }
@@ -39,5 +41,5 @@ export function timed(scene, pace = 'slow', voiceSeconds = () => 0) {
 export function readAt(s) {
   if (s.effect === 'title') return s.seconds * .72;
   const done = Math.max(0, ...(s.captions ?? []).map((c) => c.at + (s.effect === 'ink' ? c.text.length * (c.perLetter ?? .1) + .4 : (count(c.text) - 1) * (c.pace ?? .34) + 1.6)));
-  return done ? Math.max(0, Math.min(done, s.seconds - (s.fadeOut ?? .8) - .05)) : s.seconds * .6;
+  return done ? Math.max(0, Math.min(done, s.seconds - Math.max(.6, s.fadeOut ?? .8) - .05)) : s.seconds * .6;
 }

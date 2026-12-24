@@ -1,12 +1,13 @@
 """Synthesise the bundled music and sound effects. Maintainer tool: users never run it.
 
-    uv run --with numpy --with scipy python scripts/make_audio.py
+    uv run --with numpy --with scipy python scripts/make_audio.py [name ...]
 
 Every sound is generated here from oscillators and noise, with no samples, so
 the results can be released under CC0. Needs ffmpeg to encode.
 """
 import json
 import subprocess
+import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -280,6 +281,192 @@ def encode(x, path, args):
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "s16le", "-ar", str(SR), "-ac", "2", "-i", "-", "-map_metadata", "-1", *args, str(path)], input=pcm, check=True)
 
 
+# ---- things you might hear in a story; each returns stereo ----
+
+def noise(sec, colour=0.0):
+    """Stereo noise. colour 0 is white, 1 pink, 2 brown."""
+    n = int(sec * SR)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    x = np.fft.irfft(np.fft.rfft(rng.normal(0, 1, (n, 2)), axis=0) / np.maximum(f, 20)[:, None] ** (colour / 2), n, axis=0)
+    return x / np.abs(x).max()
+
+
+def wobble(sec, rate, low=0.0, high=1.0):
+    """Slow random movement between two values."""
+    points = rng.uniform(low, high, int(sec * rate) + 3)
+    at = t_(sec) * rate
+    i = at.astype(int)
+    k = at - i
+    k = k * k * (3 - 2 * k)
+    return points[i] * (1 - k) + points[i + 1] * k
+
+
+def pan(x, pos):
+    return np.stack([x * np.sqrt((1 - pos) / 2), x * np.sqrt((1 + pos) / 2)], 1)
+
+
+def put(out, x, sec, gain=1.0):
+    i = int(sec * SR)
+    x = x[: max(0, len(out) - i)]
+    out[i : i + len(x)] += x * gain
+
+
+def ring(freqs, sec, decay, bright=1.0):
+    """Struck metal, glass or wood: a set of partials that die away, the high ones first."""
+    t = t_(sec)
+    return sum(np.sin(2 * np.pi * f * t + rng.uniform(0, 6.28)) * np.exp(-t * decay * (1 + 0.5 * i)) * bright**i for i, f in enumerate(freqs))
+
+
+def level(x):
+    """Even out something that runs on, so no single peak sets its loudness."""
+    return np.tanh(x / np.sqrt((x**2).mean()) * 0.32)
+
+
+def swords():
+    out = np.zeros((int(2.2 * SR), 2))
+    for at, base, gain, pos in ((0.02, 1450, 1.0, -0.3), (0.42, 1720, 0.75, 0.35), (0.86, 1290, 1.0, 0.0)):
+        n = int(0.05 * SR)
+        clang = ring([base * r for r in (1, 1.47, 2.09, 2.56, 3.39, 4.08, 5.21)], 1.3, 5.5, 0.88)
+        clang[:n] += rng.normal(0, 1, n) * np.linspace(1, 0, n) ** 2 * 3
+        put(out, pan(filt(clang, "high", 700), pos), at, gain)
+        slide = filt(noise(0.28)[:, 0], "band", [2800, 7500]) * np.sin(np.linspace(0, np.pi, int(0.28 * SR))) ** 2
+        put(out, pan(slide, -pos), at + 0.1, gain * 2.2)
+    return reverb(out, 1.4, 0.22, 5000)
+
+
+def wind(sec=14.0):
+    x = 0
+    for low, high, rate in ((160, 420, 0.5), (420, 900, 0.7), (900, 1700, 0.9)):
+        x = x + filt(noise(sec, 1), "band", [low, high]) * wobble(sec, rate, 0.1, 1.0)[:, None] ** 2 * (400 / low) ** 0.4
+    f = 380 + 260 * wobble(sec, 0.8)
+    whistle = np.sin(2 * np.pi * np.cumsum(f) / SR) * wobble(sec, 0.8) ** 4 * filt(rng.normal(0, 1, int(sec * SR)), "low", 25)
+    return level(x / np.abs(x).max() + pan(whistle / np.abs(whistle).max(), 0.2) * 0.12)
+
+
+def rain(sec=12.0):
+    x = filt(noise(sec, 0.6), "band", [900, 9000]) * 0.5
+    x = x / np.sqrt((x**2).mean()) * 0.06
+    for _ in range(int(sec * 70)):
+        d = int(rng.uniform(0.004, 0.014) * SR)
+        drop = np.sin(2 * np.pi * rng.uniform(1400, 5200) * np.arange(d) / SR) * np.exp(-np.linspace(0, 7, d))
+        put(x, pan(drop, rng.uniform(-0.9, 0.9)), rng.uniform(0, sec - 0.02), rng.uniform(0.02, 0.22))
+    return level(x + filt(noise(sec, 2), "low", 260) * 0.1)
+
+
+def fire(sec=12.0):
+    roar = filt(noise(sec, 2), "band", [50, 420]) * wobble(sec, 5, 0.6, 1.0)[:, None]
+    x = roar / np.abs(roar).max() * 0.15
+    at = 0.0
+    while at < sec - 0.1:
+        d = int(rng.uniform(0.002, 0.012) * SR)
+        snap = filt(rng.normal(0, 1, d + 400) * np.exp(-np.linspace(0, 9, d + 400)), "high", rng.uniform(700, 2600))
+        put(x, pan(snap, rng.uniform(-0.6, 0.6)), at, rng.exponential(0.22))
+        at += rng.exponential(0.055)
+    return np.tanh(level(x) * 1.2)
+
+
+def waves(sec=16.0):
+    t, x = t_(sec), 0
+    for period, phase, pos in ((8.0, 0.0, -0.3), (5.33, 2.1, 0.4)):
+        u = ((t + phase) % period) / period
+        swell = np.where(u < 0.35, (u / 0.35) ** 2, np.exp(-(u - 0.35) * 4.5))
+        surf = filt(noise(sec, 1)[:, 0], "band", [180, 1300]) * swell
+        foam = filt(noise(sec, 0)[:, 0], "band", [2000, 8000]) * np.where(u > 0.3, swell, 0) ** 1.5
+        x = x + pan(surf / np.abs(surf).max() + 0.22 * foam / np.abs(foam).max(), pos)
+    return level(x + filt(noise(sec, 2), "low", 140) * 0.35)
+
+
+def thunder():
+    sec = 6.5
+    t = t_(sec)
+    crack = filt(noise(sec), "band", [180, 4200]) * (np.exp(-t * 11) * np.minimum(1, t * 200))[:, None]
+    rumble = filt(noise(sec, 1), "band", [28, 170]) * (np.minimum(1, t / 0.12) * np.exp(-t * 0.62) * (0.35 + 0.65 * wobble(sec, 4)))[:, None]
+    return reverb(crack / np.abs(crack).max() * 0.5 + rumble / np.abs(rumble).max(), 3, 0.3, 900)
+
+
+def door():
+    """Old hinges stick and slip: a run of tiny knocks whose rate rises and falls, heard through wood."""
+    sec = 2.9
+    t = t_(sec)
+    rate = 26 + 70 * np.sin(np.pi * np.minimum(1, t / 2.3)) ** 2 * (0.7 + 0.3 * wobble(sec, 6))
+    ticks = np.diff(np.floor(np.cumsum(rate) / SR), prepend=0) * rng.uniform(0.5, 1, len(t))
+    x = 0
+    for f, g in ((410, 1.0), (735, 0.8), (1180, 0.6), (1950, 0.35), (2900, 0.18)):
+        d = t_(0.05)
+        x = x + g * fftconvolve(ticks, np.sin(2 * np.pi * f * d) * np.exp(-d * 95))[: len(t)]
+    x = x * np.interp(t, [0, 0.25, 1.9, 2.35, sec], [0, 1, 0.8, 0, 0])
+    out = pan(x / np.abs(x).max(), 0.1)
+    thud = drum(0.5, 62, 0.8) + pan(ring((118, 207, 331), 0.5, 13, 0.7), 0) * 0.5
+    put(out, thud, 2.36, 0.55)
+    return reverb(out, 2.0, 0.28, 2600)
+
+
+def footsteps():
+    out = np.zeros((int(4.0 * SR), 2))
+    for i in range(6):
+        for lag, gain, low, high in ((0, 1.0, 90, 900), (0.075 + rng.uniform(0, 0.02), 0.5, 500, 3600)):
+            n = int(0.12 * SR)
+            step = filt(rng.normal(0, 1, n), "band", [low, high]) * np.exp(-np.linspace(0, 9, n))
+            put(out, pan(step / np.abs(step).max(), 0.16 * (-1) ** i), 0.1 + i * 0.6 + lag + rng.uniform(-0.02, 0.02), gain * rng.uniform(0.8, 1))
+    return reverb(out, 2.2, 0.35, 2600)
+
+
+def wolves():
+    out = np.zeros((int(6.5 * SR), 2))
+    for at, base, sec, gain, pos in ((0.1, 410, 3.6, 1.0, -0.25), (1.5, 335, 3.9, 0.7, 0.45), (2.7, 505, 3.0, 0.45, -0.6)):
+        t = t_(sec)
+        u = t / sec
+        f = base * np.interp(u, [0, 0.12, 0.3, 0.72, 1], [0.62, 0.95, 1.18, 1.12, 0.78]) * (1 + 0.011 * np.sin(2 * np.pi * 5.2 * t) * np.minimum(1, u * 3) + 0.01 * wobble(sec, 7, -1, 1))
+        phase = 2 * np.pi * np.cumsum(f) / SR
+        voice = sum(g * np.sin(k * phase + k) for k, g in ((1, 1), (2, 0.42), (3, 0.2), (4, 0.09), (5, 0.04)))
+        breath = filt(rng.normal(0, 1, len(t)), "band", [500, 2200]) * 0.06
+        put(out, pan((voice + breath) * np.interp(u, [0, 0.1, 0.35, 0.7, 1], [0, 0.55, 1, 0.8, 0]), pos), at, gain)
+    return reverb(out, 4.0, 0.6, 2200)
+
+
+def dice():
+    out, at, gap = np.zeros((int(1.9 * SR), 2)), 0.04, 0.17
+    while gap > 0.022 and at < 1.5:
+        for _ in range(2):
+            f = rng.uniform(1900, 3300)
+            knock = ring((f, f * 1.61, f * 2.4), 0.06, 95, 0.7) + 0.7 * ring((rng.uniform(210, 330), 540), 0.06, 70, 0.6)
+            put(out, pan(knock, rng.uniform(-0.45, 0.45)), at + rng.uniform(0, gap * 0.6), rng.uniform(0.5, 1) * (0.35 + gap * 4))
+        at += gap * rng.uniform(0.7, 1.1)
+        gap *= 0.86
+    return reverb(out, 0.5, 0.14, 4000)
+
+
+def coins():
+    out = np.zeros((int(1.7 * SR), 2))
+    for _ in range(17):
+        f = rng.uniform(3300, 6100)
+        put(out, pan(ring((f, f * 1.38, f * 1.93, f * 2.31), 0.5, 13, 0.8), rng.uniform(-0.5, 0.5)), rng.beta(1.3, 2.4) * 1.1, rng.uniform(0.25, 1))
+    return reverb(out, 0.7, 0.15, 7000)
+
+
+def page_turn():
+    sec = 0.9
+    u = np.linspace(0, 1, int(sec * SR))
+    x = filt(noise(sec), "band", [1100, 8500]) * (np.sin(np.pi * u**0.7) ** 3 * (0.25 + 0.75 * wobble(sec, 45) ** 2))[:, None]
+    tap = filt(noise(0.09), "band", [250, 2400]) * np.exp(-np.linspace(0, 9, int(0.09 * SR)))[:, None]
+    put(x, tap / np.abs(tap).max() * np.abs(x).max(), 0.74, 0.5)
+    return x
+
+
+def magic():
+    out, t = np.zeros((int(3.2 * SR), 2)), t_(3.0)
+    for i in range(30):
+        put(out, pan(ring((hz(74 + int(rng.choice([0, 2, 4, 7, 9])) + 12 * int(rng.integers(0, 3))),), 1.0, 4.5), rng.uniform(-0.8, 0.8)), 0.1 + 1.9 * (i / 30) ** 0.9, 0.35)
+    put(out, stereo(lambda d: sum(np.sin(2 * np.pi * hz(m) * d * t) for m in (62, 69, 74)), 5, 12) * env(len(t), 1.1, 1.5)[:, None], 0, 0.3)
+    return reverb(out, 3.0, 0.5, 6000)
+
+
+def puff():
+    """A flame going out."""
+    t = t_(0.7)
+    return filt(noise(0.7), "band", [140, 900]) * (np.minimum(1, t / 0.03) * np.exp(-np.maximum(0, t - 0.03) * 7))[:, None]
+
+
 TRACKS = {
     "one-shot": [("hook", 2), ("world", 2), ("cast", 3), ("threat", 2), ("stakes", 2), ("tagline", 1), ("title", 2)],
     "campaign": [("previously", 2), ("hook", 2), ("world", 2), ("cast", 4), ("threat", 3), ("stakes", 2), ("tagline", 1), ("title", 2)],
@@ -294,6 +481,20 @@ EFFECTS = {
     "riser": riser,
     "heartbeat": heartbeat,
     "drone": lambda: drone() * env(12 * SR, 1.5, 2.5)[:, None],
+    "swords": swords,
+    "wind": wind,
+    "rain": rain,
+    "fire": fire,
+    "waves": waves,
+    "thunder": thunder,
+    "door": door,
+    "footsteps": footsteps,
+    "wolves": wolves,
+    "dice": dice,
+    "coins": coins,
+    "page-turn": page_turn,
+    "magic": magic,
+    "puff": puff,
 }
 
 
@@ -310,5 +511,6 @@ def build(name):
 
 
 if __name__ == "__main__":
+    # Name some to remake only those.
     with ProcessPoolExecutor(4) as pool:
-        list(pool.map(build, [*TRACKS, *EFFECTS]))
+        list(pool.map(build, sys.argv[1:] or [*TRACKS, *EFFECTS]))

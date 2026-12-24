@@ -10,7 +10,7 @@ export const bundledOnly = (board) => (board.music ?? []).every((m) => /^bundled
  */
 export function score(board) {
   if (!bundledOnly(board)) return board;
-  const { scenes } = board, flow = board.flow ?? 'opening', [open, change] = (STYLES[board.soundtrack ?? board.style] ?? STYLES.mysterious).tracks, starts = [], out = []; let t = 0; for (const s of scenes) { starts.push(t); t += s.seconds; }
+  const { scenes } = board, flow = board.flow ?? 'opening', { tracks: [open, change], free } = STYLES[board.soundtrack ?? board.style] ?? STYLES.mysterious, starts = [], out = []; let t = 0; for (const s of scenes) { starts.push(t); t += s.seconds; }
   const [start, finish] = { long: [5, 7], none: [0, 0] }[board.ends] ?? [1.5, 3], r = (n) => +n.toFixed(2);
   /** One track from a to b. in and end say how it meets its neighbours: [seconds, true to cross evenly with another]. */
   const lay = (name, a, b, skip, [fadeIn, crossIn], [fadeOut, crossOut]) => {
@@ -22,9 +22,9 @@ export function score(board) {
   };
   let turn = scenes.findIndex((s) => s.id === board.turn); if (turn < 1 && scenes.length > 4) turn = Math.round(scenes.length * .6);
   const mid = turn > 0 ? starts[turn] : t, later = CLIMAX[change] ?? 0;
-  if (!['blend', 'cut'].includes(flow) || mid >= t) lay(flow === 'second' ? change : open, 0, t, 0, [start], [finish]);
+  if (!['blend', 'cut'].includes(flow) || mid >= t) lay(flow === 'second' ? change : flow === 'free' ? free : open, 0, t, 0, [start], [finish]);
   else if (flow === 'cut') { lay(open, 0, Math.min(t, mid + 1.5), 0, [start], [1.5]); lay(change, mid, t, later, [.1], [finish]); }
   else { const half = Math.min(BLEND / 2, mid / 2, (t - mid) / 2); lay(open, 0, mid + half, 0, [start], [half * 2, true]); lay(change, mid - half, t, later, [half * 2, true], [finish]); }
-  board.music = out; const names = [...new Set(out.map((m) => TRACKS[m.file.slice(8)]))].map((n) => `“${n}”`), last = scenes.findLast((s) => s.effect === 'title');
-  if (last && names.length) last.credit = `Music: ${names.join(' and ')} by Kevin MacLeod (incompetech.com), CC BY 4.0, edited`; return board;
+  board.music = out; const names = [...new Set(out.map((m) => TRACKS[m.file.slice(8)]))].filter(Boolean).map((n) => `“${n}”`), last = scenes.findLast((s) => s.effect === 'title');
+  if (last && names.length) last.credit = `Music: ${names.join(' and ')} by Kevin MacLeod (incompetech.com), CC BY 4.0, edited`; else if (last && /^Music: “.*Kevin MacLeod/.test(last.credit ?? '')) delete last.credit; return board;
 }

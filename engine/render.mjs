@@ -8,6 +8,7 @@ import path from 'node:path';
 import { ffmpeg, ffmpegPipe } from './ffmpeg.mjs';
 import { mix } from './mix.mjs';
 import { ENGINE, inside } from './storyboard.mjs';
+import { joins } from './styles.js';
 import { readAt } from './timing.js';
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml' };
@@ -38,9 +39,11 @@ async function open(server) {
   return { close, shot: async (n, u) => { for (let i = 0; ; i++) try { return await view.shot(n, u); } catch (e) { if (i >= 4 || !/graphics card stopped|crashed|has been closed/i.test(e.message)) throw e; await close(); await new Promise((r) => setTimeout(r, 500 * (i + 1))); view = await page1(server); } } };
 }
 const hash = (...parts) => { const h = createHash('sha256'); for (const p of parts) h.update(p).update('\0'); return h.digest('hex').slice(0, 20); };
-function sceneKey(s, { fps, style, font }, root, engine) {
-  const { captions, sounds, id, start, firstFrame, ...look } = s, files = ['image', 'backdrop', 'mask', 'emblem'].map((k) => s[k]).concat(s.images ?? []).filter(Boolean);
-  return hash(engine, String(fps), JSON.stringify([style, font, look, (captions ?? []).map(({ voice, delivery, ...c }) => c)]), ...files.map((f) => fs.readFileSync(inside(root, f))));
+/** Everything that decides how scene n looks. While one scene blends into the next, that includes the scene before. */
+function sceneKey(board, n, root, engine) {
+  const { fps, style, font } = board, join = joins(board, n), shown = [n, ...(join.enter === 'blend' ? [n - 1] : [])].map((i) => board.scenes[i]), files = shown.flatMap((s) => ['image', 'backdrop', 'mask', 'emblem'].map((k) => s[k]).concat(s.images ?? [], (s.props ?? []).map((p) => p.image))).filter(Boolean);
+  const look = shown.map(({ captions, sounds, id, start, firstFrame, transition, ...x }) => [x, (captions ?? []).map(({ voice, delivery, ...c }) => c)]);
+  return hash(engine, String(fps), JSON.stringify([style, font, join, look]), ...files.map((f) => fs.readFileSync(inside(root, f))));
 }
 const workers = () => Number(process.env.TRAILER_WORKERS) || Math.max(1, Math.min(4, Math.floor(os.cpus().length * .75), Math.floor(os.totalmem() / 2 ** 31)));
 
@@ -57,8 +60,8 @@ export async function stills(project, out, times) {
 /** Render the video. A scene that hasn't changed is reused from the cache. */
 export async function render(project, out, { log = () => {}, cache = path.join(project.root, '.trailer-cache') } = {}) {
   const { board, root } = project, { fps } = board; fs.mkdirSync(cache, { recursive: true }); fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-  const engine = hash(...['draw.js', 'shaders.js', 'effects.js', 'page.js', 'page.html', 'styles.js', 'render.mjs'].map((f) => fs.readFileSync(path.join(ENGINE, f)))), clips = [], todo = [];
-  board.scenes.forEach((s, n) => { const key = sceneKey(s, board, root, engine); for (let a = 0, i = 0; a < s.frames; a += 90, i++) { const file = path.join(cache, `${key}-${i}.mp4`); clips.push(file); if (!fs.existsSync(file)) todo.push({ n, from: a, to: Math.min(a + 90, s.frames), file }); } });
+  const engine = hash(...['draw.js', 'props.js', 'prop-art.js', 'shaders.js', 'effects.js', 'page.js', 'page.html', 'styles.js', 'render.mjs'].map((f) => fs.readFileSync(path.join(ENGINE, f)))), clips = [], todo = [];
+  board.scenes.forEach((s, n) => { const key = sceneKey(board, n, root, engine); for (let a = 0, i = 0; a < s.frames; a += 90, i++) { const file = path.join(cache, `${key}-${i}.mp4`); clips.push(file); if (!fs.existsSync(file)) todo.push({ n, from: a, to: Math.min(a + 90, s.frames), file }); } });
   const jobs = [...new Map(todo.map((j) => [j.file, j])).values()], total = jobs.length, changed = new Set(jobs.map((j) => j.n)).size; let done = 0;
   log(total ? `Drawing ${changed} of ${board.scenes.length} scenes` : 'No scene has changed, so only the sound is remade');
   if (total) {

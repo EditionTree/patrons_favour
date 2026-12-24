@@ -10,7 +10,7 @@ import { isSpoken, spokenFile, toSpeak } from '../engine/narrator.mjs';
 import { score } from '../engine/score.mjs';
 import { check, ENGINE, prepare } from '../engine/storyboard.mjs';
 import { studio } from '../engine/studio.mjs';
-import { FLOWS, loudness, FONTS, moodFor, PACES, STYLES, TRACKS, VOICES } from '../engine/styles.js';
+import { FLOWS, FREE, loudness, FONTS, moodFor, PACES, STYLES, TRACKS, VOICES } from '../engine/styles.js';
 import { isLabel, timed } from '../engine/timing.js';
 
 const VAULT = fileURLToPath(new URL('../examples/vault', import.meta.url)), tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
@@ -58,6 +58,13 @@ test('music never stops or dips, in any mood, length or arrangement, and your ow
   }
   const own = { flow: 'cut', scenes: [{ id: 'a', effect: 'mist', seconds: 9 }], music: [{ file: 'mine.mp3' }] }; assert.deepEqual(score(own).music, [{ file: 'mine.mp3' }]);
 });
+test('music that needs no credit is there for every mood, and leaves none behind', () => {
+  for (const [id, s] of Object.entries(STYLES)) {
+    assert.ok(FREE[s.free], id); assert.ok(fs.existsSync(path.join(ENGINE, `music/${s.free}.mp3`))); const b = score({ style: id, scenes: [{ id: 'a', effect: 'mist', seconds: 60 }, { id: 't', effect: 'title', title: 'T', seconds: 8 }] }); assert.match(b.scenes[1].credit, /Kevin MacLeod/);
+    score(Object.assign(b, { flow: 'free' })); assert.equal(b.scenes[1].credit, undefined); assert.deepEqual([...new Set(b.music.map((m) => m.file))], [`bundled:${s.free}`]); assert.deepEqual(check(prepare(b, ENGINE)).errors, []); score(Object.assign(b, { flow: 'opening' })); assert.match(b.scenes[1].credit, /Kevin MacLeod/);
+  }
+  const own = score({ flow: 'free', style: 'epic', scenes: [{ id: 't', effect: 'title', title: 'T', seconds: 8, credit: 'Art by a friend' }] }); assert.equal(own.scenes[0].credit, 'Art by a friend');
+});
 test('every computer voice has a sample to hear', () => { for (const [id, v] of Object.entries(VOICES)) assert.equal(fs.existsSync(path.join(ENGINE, `samples/${id}.mp3`)), Boolean(v.spec), id); });
 test('changing mood swaps its sounds but keeps the GM\'s own', () => {
   const b = { style: 'mysterious', scenes: [{ id: 'a', effect: 'mist', tint: [1, 1, 1], seconds: 5, sounds: [{ name: 'drone', at: 0 }, { name: 'page-turn', at: 1 }] }, { id: 't', effect: 'title', title: 'T', seconds: 8, sounds: [{ name: 'boom', at: 0 }] }] }; restyle(b, 'whimsical');
@@ -97,6 +104,13 @@ test('the page for choosing what players see gives only what the filter allows, 
   assert.equal((await get(`/vault-picture?vault=${q(vault)}&file=p.jpg`)).status, 200); for (const f of ['../outside.jpg', 'Mara.md', '.obsidian/app.json', path.join(path.dirname(vault), 'outside.jpg')]) assert.equal((await get(`/vault-picture?vault=${q(vault)}&file=${q(f)}`)).status, 404, f); assert.equal((await ask(base, `/vault-picture?vault=${q(vault)}&file=p.jpg`)).status, 403);
   const shown = { main: { picked: ['text|Bells rang.', 7, 'text|ZXSECRET'] }, notes: [{ note: 'Mara.md', unlocked: true, named: false, picked: ['text|One glove.'] }], __proto__: { x: 1 } }, made = await post('new', { vault, note, shown }); assert.equal(made.status, 200, made.text); assert.match(made.text, /Bells rang/); assert.match(made.text, /One glove/); assert.ok(!/duke|lies|ZXSECRET|Mara/.test(JSON.stringify(made.json.board)));
   const again = await post('players', { vault, note }); assert.equal(again.json.again, true); assert.deepEqual(again.json.pages.flatMap((p) => p.blocks.flatMap((b) => (b.parts ?? []).filter((x) => x.picked).map((x) => x.text))).sort(), ['Bells rang.', 'One glove.']);
+});
+test('sounds and pictures of your own can be added, and only sounds are served as sounds', async (t) => {
+  const { get, post } = await open(t), { notes } = (await get(`/api/notes?vault=${encodeURIComponent(VAULT)}`)).json, made = (await post('/api/new', { vault: VAULT, note: notes[0].path })).json;
+  assert.equal(made.board.transition, STYLES[made.board.style].join); assert.deepEqual(made.sounds, []); assert.equal((await post('/api/look', { transition: 'blend' })).json.board.transition, 'blend'); assert.equal((await post('/api/look', { transition: 'wipe' })).status, 400);
+  assert.equal((await get('/sfx/rain.ogg')).status, 200); for (const p of ['/sfx/../README.md', '/sfx/..%2fREADME.md', '/sfx/..%2f..%2fscripts%2fprepare_source.mjs', '/project/sounds/..%2fgm-report.md']) assert.equal((await get(p)).status, 404, p);
+  const b = made.board; b.scenes[0].sounds = 'x'; assert.equal((await post('/api/save', { board: b })).status, 400); b.scenes[0].sounds = [null]; assert.equal((await post('/api/save', { board: b })).status, 400);
+  b.scenes[0].sounds = [{ name: 'door', when: 'words', gain: 0 }]; b.scenes[0].props = [{ name: 'key', x: 960, y: 400, size: 380 }]; const saved = (await post('/api/save', { board: b, changed: [b.scenes[0].id] })).json; assert.deepEqual(saved.errors, []); assert.equal(saved.board.scenes[0].sounds[0].at, saved.board.scenes[0].captions[0].at);
 });
 test('a typed secret name stops the trailer being made', async (t) => {
   const { get, post } = await open(t), { notes } = (await get(`/api/notes?vault=${encodeURIComponent(VAULT)}`)).json, made = (await post('/api/new', { vault: VAULT, note: notes.find((n) => n.name === 'Session 12').path })).json, held = JSON.parse(fs.readFileSync(path.join(made.folder, 'withheld.json')));

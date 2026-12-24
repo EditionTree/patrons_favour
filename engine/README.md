@@ -33,6 +33,7 @@ The project folder holds:
 
 - `trailer.json`, the storyboard to edit. Your trailer beats are listed under `notes`, as reminders.
 - `player-safe-source.md`, everything the trailer was allowed to know. **Read it before you share anything.**
+- `player-view.json`, only when you chose what players see in the Studio: what you picked.
 - `gm-report.md`, what was held back. It contains spoilers.
 - `withheld.json`, the names of secret notes in scrambled form. `check` uses it to refuse a line that names one. It can't catch a nickname that isn't in the note's `aliases`, or a hint.
 
@@ -54,7 +55,7 @@ node engine/cli.mjs new "My Vault/Campaign.md" --mood epic --pace fast --length 
 
 `--pace` is `slow` (7 to 10 seconds a scene), `steady` (5 to 7) or `fast` (3 to 5). `--length` is in seconds. It uses as much of your note as fits, so a short note makes a shorter trailer. Without these, the mood comes from the note's `tone` property, the pace follows the mood, and the length depends on the template.
 
-In `trailer.json` they are `style` and `pace`. `font` (`fell`, `cinzel`, `almendra`, `cormorant`) and `soundtrack` (the name of a mood) change the lettering or music alone. One track plays all the way through; `flow` can be `second` (the mood's other track), `blend` or `cut`, which change at the scene named in `turn`. `ends` (`normal`, `long`, `none`) sets how the music starts and finishes. The timings and music are worked out when the draft is written or when the Studio saves it, so if you edit by hand, change those yourself.
+In `trailer.json` they are `style` and `pace`. `font` (`fell`, `cinzel`, `almendra`, `cormorant`) and `soundtrack` (the name of a mood) change the lettering or music alone. One track plays all the way through; `flow` can be `second` (the mood's other track), `free` (one that needs no credit), or `blend` or `cut`, which change at the scene named in `turn`. `ends` (`normal`, `long`, `none`) sets how the music starts and finishes. The timings and music are worked out when the draft is written or when the Studio saves it, so if you edit by hand, change those yourself.
 
 ## The storyboard
 
@@ -95,6 +96,18 @@ Times are seconds from the start of the scene. Positions are in pixels of your p
 
 `room` and `flow` also take `camera`: `{ "from": [x, y, zoom], "to": [x, y, zoom] }`, where zoom 1 just fills the frame. Every scene takes `fadeIn` and `fadeOut`.
 
+### Transitions
+
+`"transition"` at the top of the storyboard sets how every scene becomes the next: `fade` (through black, the default), `blend`, `cut` or `mist`. On a scene, it sets how that one arrives.
+
+### Props
+
+```json
+"props": [{ "name": "d20", "x": 960, "y": 400, "size": 380, "arrive": "draw", "at": 0.5 }]
+```
+
+Line drawings that sit on top of the scene and behind the words, up to 6 at a time: `d20`, `dice`, `scroll`, `map`, `book`, `key`, `sword`, `shield`, `bag`, `potion`, `coins`, `candle`, `lantern`, `crown`, `skull` and `tankard`. Use `image` in place of `name` for a picture of your own. `x` and `y` are the middle, on a 1920 by 1080 frame. `arrive` is `fade`, `draw`, `tumble` or `rise`. `turn` is in degrees, and `colour` is optional.
+
 ### Captions
 
 `text` (`\n` for a new line), `at`, `until`, `place` (`low`, `centre`, `high`, `left`, `right`) or `x` and `y`, `size`, `italic`, `colour`, `pace` (seconds between words), `silent` (leaves the line out of `script`).
@@ -105,8 +118,8 @@ Record each line and save it under the name `script` gives you, such as `voice/h
 
 ### Sound
 
-- **Sounds:** `boom`, `bell-toll`, `heartbeat`, `drone`, `braam`, `riser`, `hit-drum`, `whoosh-in`, `whoosh-by`, `thunder`, `puff`, or your own file. `gain` is in decibels.
-- **Music:** `file`, `scene` and `at` (when it starts), `until` (the scene it runs to the end of), `from` (where in the track to start), `fadeIn`, `fadeOut`, `gain`, `speed`, `tone` (cuts brightness above this frequency). It dips under speech on its own. `crossIn` and `crossOut` keep two overlapping tracks equally loud. Ten tracks are [bundled](music/README.md) and need a credit.
+- **Sounds:** the 23 in [sounds.js](sounds.js), such as `rain`, `swords` and `wolves`, or your own file. `at` is in seconds. Or give `when`: `start`, `words`, `end`, `scene` (all through the scene) or `trailer` (all through the trailer). `gain` is in decibels.
+- **Music:** `file`, `scene` and `at` (when it starts), `until` (the scene it runs to the end of), `from` (where in the track to start), `fadeIn`, `fadeOut`, `gain`, `speed`, `tone` (cuts brightness above this frequency). It dips under speech on its own. `crossIn` and `crossOut` keep two overlapping tracks equally loud. Fifteen tracks are [bundled](music/README.md). Ten need a credit.
 
 ## What worked
 
@@ -121,4 +134,4 @@ Record each line and save it under the name `script` gives you, such as `voice/h
 
 ## Licences
 
-Code is MIT. The fonts are under the [SIL Open Font License](fonts/OFL.txt). Music and sounds have [their own](music/README.md) [terms](../skills/trailer/assets/README.md).
+Code is MIT. The props are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The fonts are under the [SIL Open Font License](fonts/OFL.txt). Music and sounds have [their own](music/README.md) [terms](../skills/trailer/assets/README.md).

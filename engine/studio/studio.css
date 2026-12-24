@@ -74,6 +74,17 @@ summary{cursor:pointer;padding:4px 0}details{margin-top:14px}
 /* A window filling half a monitor: the editing column moves under the preview. */
 @media(max-width:1150px){.desk{grid-template-columns:200px minmax(0,1fr);grid-auto-rows:max-content;gap:12px 20px;overflow:auto}.desk>*{overflow:visible;min-height:auto}.desk>.scenes{grid-row:1/9;overflow:auto;position:sticky;top:0;max-height:calc(100vh - 110px)}
 .middle{display:contents}.middle>*,.side{grid-column:2;margin-top:0;margin-bottom:0}.side{order:1;padding-bottom:0}.middle>.panel,.middle>p{order:2}.stage{width:min(100%,calc((100vh - 480px)*16/9))}.halves{grid-template-columns:1fr}}
+/* Props and sounds for a scene. */
+.kit{border-top:1px solid var(--line);padding-top:12px}.kit:first-child{border:0;padding:0}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px;margin:8px 0}
+.shelf button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;font-size:12.5px;line-height:1.25;color:var(--quiet)}
+.shelf svg,.thing svg{width:44px;height:44px;fill:none;stroke:var(--gold);stroke-width:4;stroke-linejoin:round;stroke-linecap:round}
+.shelf .suits{border-color:var(--gold);color:var(--text)}
+.thing{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;background:var(--bg)}
+.thing .top{display:flex;gap:12px;align-items:center;margin-bottom:10px}.thing .top b{flex:1;font-weight:600;overflow-wrap:anywhere}.thing .top img{width:44px;height:44px;object-fit:contain}
+.thing .set{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.thing input[type=range]{width:100%;accent-color:var(--gold);margin:9px 0}
+.heard{list-style:none;margin:6px 0;padding:0}.heard li{display:flex;gap:8px;align-items:center;padding:3px 0}.heard li span{flex:1}.heard .suits{color:var(--gold)}
 /* Sorting notes: the list and the note side by side, each scrolling by itself. */
 .sorting{height:100%;display:flex;flex-direction:column;gap:14px}
 .sorting .cols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(420px,1fr) minmax(0,1.1fr);gap:20px}

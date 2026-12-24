@@ -2,12 +2,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FONTS, STYLES } from './styles.js';
+import { ARRIVALS, MOST, PROPS } from './props.js';
+import { FONTS, FREE, STYLES, TRANSITIONS } from './styles.js';
+import { WHEN } from './sounds.js';
 import { guard } from './withheld.mjs';
 
 export const ENGINE = path.dirname(fileURLToPath(import.meta.url));
 export const SFX = path.join(ENGINE, '../skills/trailer/assets/sfx');
-export const MADE_SOUNDS = ['puff', 'thunder'];
 export const NEEDS = { float: [], page: [], room: ['image'], flow: ['image'], shards: ['images'], figure: ['image'], shaft: [], corridor: [], mist: [], eyes: [], ink: [], title: ['title'] };
 const VOICE_TYPES = ['.wav', '.mp3', '.m4a', '.ogg', '.flac', '.webm'];
 const PICTURES = ['image', 'backdrop', 'mask', 'emblem'];
@@ -18,7 +19,7 @@ export function inside(root, rel) {
   if (typeof rel !== 'string' || !rel) return null;
   try { const r = fs.realpathSync(root), f = fs.realpathSync(path.resolve(root, rel)); return f.startsWith(r + path.sep) && fs.statSync(f).isFile() ? f : null; } catch { return null; }
 }
-export const soundFile = (root, name) => MADE_SOUNDS.includes(name) ? name : /^[\w-]+$/.test(name) && fs.existsSync(path.join(SFX, name + '.ogg')) ? path.join(SFX, name + '.ogg') : inside(root, name);
+export const soundFile = (root, name) => typeof name !== 'string' ? null : /^[\w-]+$/.test(name) && fs.existsSync(path.join(SFX, name + '.ogg')) ? path.join(SFX, name + '.ogg') : inside(root, name);
 export const musicFile = (root, name) => /^bundled:[\w-]+$/.test(name) ? [path.join(ENGINE, 'music', name.slice(8) + '.mp3')].find((f) => fs.existsSync(f)) ?? null : inside(root, name);
 
 export function load(file) {
@@ -43,6 +44,7 @@ export function check({ board, root }) {
   if (!Number.isInteger(board.fps) || board.fps < 1 || board.fps > 60) errors.push('"fps" must be a whole number from 1 to 60.');
   if (board.style != null && !Object.hasOwn(STYLES, board.style)) errors.push(`There is no style called "${board.style}". Choose from: ${Object.keys(STYLES).join(', ')}.`);
   if (board.font != null && !Object.hasOwn(FONTS, board.font)) errors.push(`There is no lettering called "${board.font}". Choose from: ${Object.keys(FONTS).join(', ')}.`);
+  if (board.transition != null && !Object.hasOwn(TRANSITIONS, board.transition)) errors.push(`There is no transition called "${board.transition}". Choose from: ${Object.keys(TRANSITIONS).join(', ')}.`);
   for (const s of board.scenes) {
     const at = `Scene "${s.id}"`;
     if (ids.has(s.id)) errors.push(`${at}: another scene has the same id.`); ids.add(s.id);
@@ -52,6 +54,15 @@ export function check({ board, root }) {
     for (const k of NEEDS[s.effect]) if (!s[k]?.length) errors.push(`${at}: the ${s.effect} effect needs "${k}".`);
     if (s.images != null && !Array.isArray(s.images)) errors.push(`${at}: "images" must be a list.`);
     for (const p of [...PICTURES.map((k) => s[k]).filter(Boolean), ...(Array.isArray(s.images) ? s.images : [])]) if (!inside(root, p)) errors.push(`${at}: can't find the picture "${p}" inside the project folder.`);
+    if (s.transition != null && !Object.hasOwn(TRANSITIONS, s.transition)) errors.push(`${at}: there is no transition called "${s.transition}". Choose from: ${Object.keys(TRANSITIONS).join(', ')}.`);
+    if (s.props != null && !Array.isArray(s.props)) errors.push(`${at}: "props" must be a list.`);
+    else if (s.props?.length > MOST) errors.push(`${at}: a scene can have at most ${MOST} props.`);
+    for (const p of Array.isArray(s.props) ? s.props : []) {
+      if (p?.image) { if (!inside(root, p.image)) errors.push(`${at}: can't find the picture "${p.image}" inside the project folder.`); } else if (!Object.hasOwn(PROPS, p?.name ?? '')) errors.push(`${at}: there is no prop called "${p?.name}". Choose from: ${Object.keys(PROPS).join(', ')}.`);
+      for (const k of ['x', 'y', 'size', 'at', 'turn']) if (p?.[k] != null && !num(p[k])) errors.push(`${at}: a prop's "${k}" must be a number.`); if (p?.size <= 0) errors.push(`${at}: a prop's "size" must be more than 0.`);
+      if (p?.arrive != null && !Object.hasOwn(ARRIVALS, p.arrive)) errors.push(`${at}: a prop can't arrive by "${p.arrive}". Choose from: ${Object.keys(ARRIVALS).join(', ')}.`);
+    }
+    if (s.sounds != null && !Array.isArray(s.sounds)) { errors.push(`${at}: "sounds" must be a list.`); continue; }
     if (s.effect === 'room' && s.lights?.some((l) => !num(l.x) || !num(l.y))) errors.push(`${at}: every light needs an x and a y.`);
     if (s.lights?.length > 16) errors.push(`${at}: a room can have at most 16 lights.`);
     for (const k of ['title', 'subtitle', 'date', 'credit']) if (/\[REDACTED\]/i.test(s[k] ?? '') || secret(s[k])) errors.push(`${at}: the ${k} names something you marked secret. Change it.`);
@@ -67,14 +78,14 @@ export function check({ board, root }) {
       else if (end - c.at < .45 + .3 * words) warnings.push(`${which}: gone before most people can read it. Allow about ${(.5 + .3 * words).toFixed(1)} s.`);
       if (c.voice && !inside(root, c.voice)) errors.push(`${which}: can't find the recording "${c.voice}".`);
     });
-    for (const x of s.sounds ?? []) if (!x?.name || !soundFile(root, x.name)) errors.push(`${at}: there is no sound called "${x?.name}".`);
+    for (const x of s.sounds ?? []) if (!x?.name || !soundFile(root, x.name)) errors.push(`${at}: there is no sound called "${x?.name}".`); else if (x.when != null && !Object.hasOwn(WHEN, x.when)) errors.push(`${at}: a sound can't play at "${x.when}". Choose from: ${Object.keys(WHEN).join(', ')}.`); else if ((x.at != null && !num(x.at)) || (x.gain != null && !num(x.gain))) errors.push(`${at}: a sound's "at" and "gain" must be numbers.`);
   }
   for (const m of board.music ?? []) {
     if (!m?.file || !musicFile(root, m.file)) errors.push(`Music: can't find "${m?.file}".`);
     if (m?.scene && !ids.has(m.scene)) errors.push(`Music: there is no scene "${m.scene}".`);
     if (m?.until && !ids.has(m.until)) errors.push(`Music: there is no scene "${m.until}".`);
   }
-  if ((board.music ?? []).some((m) => m?.file?.startsWith?.('bundled:')) && !board.scenes.some((s) => s.effect === 'title' && /Kevin MacLeod/.test(s.credit ?? '') && /CC BY/.test(s.credit ?? ''))) errors.push('The bundled music must be credited. Add "credit" to the title scene; the wording is in engine/music/README.md.');
+  if ((board.music ?? []).some((m) => m?.file?.startsWith?.('bundled:') && !Object.hasOwn(FREE, m.file.slice(8))) && !board.scenes.some((s) => s.effect === 'title' && /Kevin MacLeod/.test(s.credit ?? '') && /CC BY/.test(s.credit ?? ''))) errors.push('The bundled music must be credited. Add "credit" to the title scene; the wording is in engine/music/README.md.');
   return { errors, warnings };
 }
 /** Lines for someone to record, with the file name that makes each one play. */

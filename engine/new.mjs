@@ -131,7 +131,7 @@ export function draft(source, name, pictures = {}, { mood = 'mysterious', pace =
   if (scenes[0] && turn !== 0) Object.assign(scenes[0], sound('open'));
   scenes.push({ id: 'title', effect: 'title', title, ...(T.subtitle ? { subtitle: T.subtitle } : {}), ...(usable(s.date) ? { date: usable(s.date) } : {}), ...(main ? { backdrop: main } : {}), ...sound('title') });
   const unused = [...leftOut, ...missing.flatMap(words)];
-  const board = { fps: 30, style: mood, pace, ...(turn > 0 ? { turn: scenes[turn].id } : {}), ...(notes.length ? { notes } : {}), ...(unused.length ? { unused } : {}), scenes: scenes.map((x) => timed(x, pace)) };
+  const board = { fps: 30, style: mood, pace, transition: L.join, ...(turn > 0 ? { turn: scenes[turn].id } : {}), ...(notes.length ? { notes } : {}), ...(unused.length ? { unused } : {}), scenes: scenes.map((x) => timed(x, pace)) };
   return { board: score(board), leftOut, missed };
 }
 
@@ -147,8 +147,8 @@ export function draftToLength(source, name, pictures, opts = {}) {
 export function restyle(board, mood) {
   const old = STYLES[board.style] ?? STYLES.mysterious, L = STYLES[mood], ours = Object.values(old.sounds).filter(Boolean).map((x) => x[0]), { scenes } = board; let mists = 0;
   const give = (s, k) => { if (s && L.sounds[k]) (s.sounds ??= []).push({ name: L.sounds[k][0], at: L.sounds[k][1], gain: L.sounds[k][2] }); };
-  for (const s of scenes) { if (s.effect === 'mist') s.tint = L.tints[mists++ % L.tints.length]; if (s.sounds) { s.sounds = s.sounds.filter((x) => !ours.includes(x.name)); if (!s.sounds.length) delete s.sounds; } }
-  const turn = scenes.find((s) => s.id === board.turn); if (scenes[0] !== turn && scenes[0].effect !== 'title') give(scenes[0], 'open'); if (turn?.id === 'threat') give(turn, 'threat'); give(scenes.findLast((s) => s.effect === 'title'), 'title'); board.style = mood; return board;
+  for (const s of scenes) { if (s.effect === 'mist') s.tint = L.tints[mists++ % L.tints.length]; if (s.sounds) { s.sounds = s.sounds.filter((x) => x.when || !ours.includes(x.name)); if (!s.sounds.length) delete s.sounds; } }
+  const turn = scenes.find((s) => s.id === board.turn); if (scenes[0] !== turn && scenes[0].effect !== 'title') give(scenes[0], 'open'); if (turn?.id === 'threat') give(turn, 'threat'); give(scenes.findLast((s) => s.effect === 'title'), 'title'); if (board.transition === old.join) board.transition = L.join; board.style = mood; return board;
 }
 /** What to suggest for a note, before anyone chooses. */
 export function suggest(data) {

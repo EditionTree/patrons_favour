@@ -37,6 +37,20 @@ export function motes(t, n, col, speed = 1, seed = 9, a = 1) {
   g.restore();
 }
 
+let clouds;
+/** Mist rolling across the whole frame. k is how thick, from 0 to 1, where 1 hides everything. t is seconds from the moment it is thickest. */
+export function fog(t, k, tint = [.50, .62, .74]) {
+  if (k <= 0) return; const rgb = (m) => tint.map((v) => Math.min(255, v * 255 * m) | 0);
+  clouds ??= [51, 52].map((seed) => canvas(1400, 700, (x, w, h) => {
+    x.imageSmoothingQuality = 'high'; x.filter = 'blur(26px)'; [[4, 1], [7, .5], [13, .3]].forEach(([size, a], i) => { x.globalAlpha = a; x.drawImage(noiseTile(seed + i * 9, 64), 0, 0, size, size, -60, -60, w + 120, h + 120); });
+    const d = x.getImageData(0, 0, w, h), p = d.data; for (let i = 0; i < p.length; i += 4) { const X = (i / 4) % w, edge = Math.min(1, X / 200, (w - X) / 200); p[i + 3] = ss(p[i], 80, 190) * 255 * edge; p[i] = p[i + 1] = p[i + 2] = 255; } x.putImageData(d, 0, 0);
+  }));
+  g.save(); g.globalAlpha = ss(k, .25, 1); g.fillStyle = `rgb(${rgb(.3)})`; g.fillRect(0, 0, W, H);
+  const puff = once2(`${tint}`, () => clouds.map((c) => canvas(c.width, c.height, (x, w, h) => { x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = `rgb(${rgb(.52)})`; x.fillRect(0, 0, w, h); })));
+  g.globalAlpha = ss(k, 0, .7) * .85; g.drawImage(puff[0], -700 + t * 330, -200, 3300, 1500); g.globalAlpha *= .8; g.drawImage(puff[1], -600 - t * 230, -120, 3200, 1400); g.restore();
+}
+const made = new Map(), once2 = (key, f) => { if (!made.has(key)) made.set(key, f()); return made.get(key); };
+
 let parchment, vignette, grain;
 export function parchmentBg(t, warm = 1) {
   parchment ??= canvas(W + 200, H + 120, (x, w, h) => {
@@ -66,7 +80,8 @@ export function caption(c, u, end, base = {}) {
   const o = { place: 'low', size: 80, italic: false, colour: 'bone', pace: .34, fade: .8, shadow: 26, spacing: 0, ...base, ...c };
   if (u < o.at) return;
   const [px, py, align] = PLACES[o.place] ?? PLACES.low, x0 = o.x ?? px, y0 = o.y ?? py, room = align === 'center' ? W - 200 : Math.min(W - x0 - 90, o.width ?? W);
-  const gone = 1 - ss(u, (o.until ?? end + 9) - .6, o.until ?? end + 9);
+  // When the next scene blends in, the words go first, so two sets never overlap.
+  const until = o.until ?? (LOOK.off ? end : end + 9), gone = 1 - ss(u, until - (o.until ? .6 : LOOK.off || .6), until);
   g.save(); g.letterSpacing = o.spacing + 'px'; g.textBaseline = 'alphabetic'; g.fillStyle = COLOURS[o.colour] ?? o.colour;
   const font = (s) => type(s, o.caps ? 'caps' : 'body', o.italic); g.font = font(o.size);
   const rows = o.text.split('\n').flatMap((r) => r.split(' ').reduce((a, w) => { const j = a.at(-1) + ' ' + w; if (a.at(-1) && g.measureText(j).width > room) a.push(w); else a[a.length - 1] = a.at(-1) ? j : w; return a; }, ['']));

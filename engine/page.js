@@ -1,26 +1,38 @@
 // Runs in the browser. Exposes ready (a promise) and shot(sceneIndex, seconds) for render.mjs.
-import { W, H, g, cv, ss, wash, finish, LOOK, setLook } from './draw.js';
+import { W, H, g, cv, canvas, ss, wash, finish, fog, LOOK, setLook } from './draw.js';
 import { onrestore } from './shaders.js';
 import { EFFECTS, forget } from './effects.js';
+import { box, OWN, propAt } from './prop-art.js';
+import { joins, STYLES } from './styles.js';
 const pictures = new Map();
 const load = (src) => { if (!pictures.has(src)) pictures.set(src, new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error(`Can't open picture: ${src}`)); i.src = '/project/' + src.split('/').map(encodeURIComponent).join('/'); })); return pictures.get(src); };
-let scenes; onrestore(() => window.redraw?.());
+let scenes, board; onrestore(() => window.redraw?.());
 /** Read the storyboard again, after a change. */
 window.reload = () => window.ready = (async () => {
-  const board = await (await fetch('/storyboard.json', { cache: 'no-store' })).json(); setLook(board); const f = LOOK.font;
+  const b = await (await fetch('/storyboard.json', { cache: 'no-store' })).json(); setLook(b); const f = LOOK.font;
   await Promise.all([`40px ${f.body}`, ...(f.italic ? [`italic 40px ${f.body}`] : []), `40px ${f.caps}`].map((x) => document.fonts.load(x)));
-  const next = await Promise.all(board.scenes.map(async (s) => {
+  const next = await Promise.all(b.scenes.map(async (s) => {
     const I = {}; for (const k of ['image', 'backdrop', 'mask', 'emblem']) if (s[k]) I[k] = await load(s[k]);
-    if (s.images) I.images = await Promise.all(s.images.map(load)); return { s, I };
+    if (s.images) I.images = await Promise.all(s.images.map(load)); for (const p of s.props ?? []) if (p.image) OWN.set(p.image, await load(p.image)); return { s, I };
   }));
-  forget(); scenes = next;
+  forget(); scenes = next; board = b;
 })();
 window.reload().catch(() => {});
+let under;
+function paint(n, u) {
+  const { s, I } = scenes[n], { enter, leave, seconds } = joins(board, n); LOOK.dawn = enter === 'fade' ? 1 : .02; LOOK.off = leave === 'blend' ? Math.min(.6, seconds) : 0;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); EFFECTS[s.effect](s, u, s.seconds, I);
+}
 window.draw = (n, u) => {
-  const { s, I } = scenes[n]; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-  EFFECTS[s.effect](s, u, s.seconds, I);
-  const a = s.fadeIn ?? .9, b = s.fadeOut ?? .8; if (a) wash(1 - ss(u, 0, a)); if (b) wash(ss(u, s.seconds - b, s.seconds)); finish(u);
+  const { s } = scenes[n], { enter, leave, seconds: T } = joins(board, n);
+  if (enter === 'blend' && u < T) { paint(n - 1, scenes[n - 1].s.seconds + u); under ??= canvas(W, H); const x = under.getContext('2d'); x.drawImage(cv, 0, 0); paint(n, u); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1 - ss(u, 0, T); g.drawImage(under, 0, 0); g.restore(); } else paint(n, u);
+  const a = enter === 'fade' ? s.fadeIn ?? .9 : 0, b = leave === 'fade' ? s.fadeOut ?? .8 : 0; if (a) wash(1 - ss(u, 0, a)); if (b) wash(ss(u, s.seconds - b, s.seconds));
+  const tint = (STYLES[board.style] ?? STYLES.mysterious).tints[0]; if (enter === 'mist') fog(u, 1 - ss(u, 0, T), tint); if (leave === 'mist') fog(u - s.seconds, ss(u, s.seconds - T, s.seconds), tint); finish(u);
 };
+/** For dragging props in the Studio: which one is at a point, and moving it without saving. */
+window.propAt = (n, x, y) => scenes ? propAt(scenes[n].s, x, y) : -1;
+window.propPlace = (n, i) => { const s = scenes[n].s, b = box(s, s.props[i]); return [b.x, b.y]; };
+window.nudge = (n, i, x, y) => { Object.assign(scenes[n].s.props[i], { x, y }); };
 window.shot = async (n, u) => {
   window.draw(n, u);
   const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', .93)), d = new Uint8Array(await blob.arrayBuffer()); let o = ''; for (let i = 0; i < d.length; i += 32768) o += String.fromCharCode(...d.subarray(i, i + 32768)); return btoa(o);

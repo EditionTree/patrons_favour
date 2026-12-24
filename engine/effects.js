@@ -1,9 +1,11 @@
 // One function per effect: draw(scene, u, seconds, images). u is seconds since the scene began.
 // Options are described in engine/README.md. Defaults must always give a usable picture.
 import { W, H, g, cl, lin, ss, mix, rng, canvas, noiseTile, flicker, wander, cover, wash, floorShade, motes, parchmentBg, lightPool, caption, COLOURS, LOOK, type } from './draw.js';
+import { drawProps } from './prop-art.js';
 import { shade, forget as forgetTextures } from './shaders.js';
 export const memo = new Map(), forget = () => { memo.clear(); forgetTextures(); }, once = (key, f) => { if (!memo.has(key)) memo.set(key, f()); return memo.get(key); };
-const say = (s, u, D, base) => (s.captions ?? []).forEach((c) => caption(c, u, D, base));
+/** Props, then the words on top of them. */
+const say = (s, u, D, base) => { drawProps(s, u); (s.captions ?? []).forEach((c) => caption(c, u, D, base)); };
 const IT = { italic: true };
 /** Camera move as [x, y, zoom] in picture pixels, where zoom 1 just fills the frame. */
 function camera(s, img, u, D) {
@@ -103,12 +105,12 @@ function shaft(s, u, D) {
 }
 /** Mist over dark water, for when there is no picture. */
 function mist(s, u, D) {
-  shade('mist', u, 1280, 720, { tint: s.tint ?? [.50, .62, .74], seen: ss(u, 0, 1.6), seed: s.seed ?? 0 }); motes(u, LOOK.motes[1], LOOK.motes[0], LOOK.motes[2], 7, .35);
+  shade('mist', u, 1280, 720, { tint: s.tint ?? [.50, .62, .74], seen: ss(u, 0, 1.6 * LOOK.dawn), seed: s.seed ?? 0 }); motes(u, LOOK.motes[1], LOOK.motes[0], LOOK.motes[2], 7, .35);
   if (s.captions?.length) floorShade(.8, 700); say(s, u, D, IT);
 }
 /** Walking through winding stone corridors, with nothing at the end to give the way. */
 function corridor(s, u, D) {
-  shade('corridor', u, 1280, 720, { z0: 3 + u * 1.45 * (s.speed ?? 1), seen: ss(u, .1, 1.8) * (.9 + .12 * wander(u * 2.2, 3)), stone: s.stone ?? [.58, .47, .36] });
+  shade('corridor', u, 1280, 720, { z0: 3 + u * 1.45 * (s.speed ?? 1), seen: ss(u, .1 * LOOK.dawn, 1.8 * LOOK.dawn) * (.9 + .12 * wander(u * 2.2, 3)), stone: s.stone ?? [.58, .47, .36] });
   if (s.captions?.length) floorShade(.9, 700); say(s, u, D, IT);
 }
 /** Eyes open in the dark, blink, look at the viewer and vanish. */
@@ -142,7 +144,7 @@ const bed = () => canvas(W, H, (x) => {
 });
 /** Words written on a page as you watch. */
 function ink(s, u, D) {
-  parchmentBg(u, .85); lightPool(u, 860, 580, 1.35);
+  parchmentBg(u, .85); lightPool(u, 860, 580, 1.35); drawProps(s, u);
   for (const c of s.captions ?? []) {
     const rows = c.text.split('\n'), size = c.size ?? 118; let at = c.at;
     rows.forEach((row, i) => {
@@ -155,7 +157,7 @@ function ink(s, u, D) {
 /** The last card: emblem, title, subtitle, date and credit. */
 function title(s, u, D, I) {
   if (I.backdrop) { g.save(); g.globalAlpha = .3; cover(I.backdrop, 1.15 + u * .012); g.restore(); } motes(u, 120, LOOK.motes[1] === 30 ? '#ffb45a' : LOOK.motes[0], 1.2, 31, .9);
-  const tempo = s.tempo ?? 1; let y = 560;
+  drawProps(s, u); const tempo = s.tempo ?? 1; let y = 560;
   if (I.emblem) {
     const e = once(I.emblem, () => canvas(I.emblem.width, I.emblem.height, (x, w, h) => { x.drawImage(I.emblem, 0, 0); const d = x.getImageData(0, 0, w, h); for (let i = 0; i < d.data.length; i += 4) { d.data[i + 3] = Math.max(d.data[i], d.data[i + 1], d.data[i + 2]) * d.data[i + 3] / 255; d.data[i] = 236; d.data[i + 1] = 200; d.data[i + 2] = 128; } x.putImageData(d, 0, 0); }));
     const k = 470 / Math.max(e.width, e.height) * (1.1 - .1 * ss(u, 0, 2.4) + u * .004); g.save(); g.translate(W / 2, 320); g.rotate(s.spin ? -.4 * (1 - ss(u, 0, 3.4)) : 0); g.shadowColor = '#ff9d33'; g.shadowBlur = 46 + 14 * Math.sin(u * 2); g.drawImage(e, -e.width * k / 2, -e.height * k / 2, e.width * k, e.height * k); g.restore(); y = 735;

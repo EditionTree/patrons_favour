@@ -14,8 +14,8 @@ import * as narrator from './narrator.mjs';
 import { create, restyle, suggest, TEMPLATES } from './new.mjs';
 import { score } from './score.mjs';
 import { lastSort, listNotes, readNote, sortNotes, undoSort } from './sort.mjs';
-import { check, ENGINE, inside, NEEDS, prepare } from './storyboard.mjs';
-import { ENDS, FLOWS, FONTS, LENGTHS, PACES, STYLES, VOICES } from './styles.js';
+import { check, ENGINE, inside, NEEDS, prepare, SFX } from './storyboard.mjs';
+import { ENDS, FLOWS, FONTS, LENGTHS, PACES, STYLES, TRANSITIONS, VOICES } from './styles.js';
 import { timed } from './timing.js';
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.ico': 'image/x-icon', '.webp': 'image/webp', '.gif': 'image/gif', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.webm': 'audio/webm', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.flac': 'audio/flac' };
@@ -70,14 +70,16 @@ export function studio({ out = path.resolve('trailer-output'), data = out, log =
   const board = () => readJson(file(), null) ?? (() => { throw new Refused('trailer.json is missing or damaged.'); })();
   const measured = (b) => (c) => c.voice && b.voice && b.voice !== 'none' ? seconds(project, c.voice) : 0;
   const pictures = () => { const dir = path.join(project, 'images'); return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /\.(png|jpe?g|webp|gif)$/i.test(f)).sort().map((f) => `images/${f}`) : []; };
+  /** Sounds the GM added, with how long each one is. */
+  const sounds = () => { const dir = path.join(project, 'sounds'); return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => Object.values(HEARD).includes(path.extname(f).toLowerCase())).sort().map((f) => ({ file: `sounds/${f}`, seconds: seconds(project, `sounds/${f}`) })) : []; };
   function view() {
     const b = board(), p = prepare(b, project), { errors, warnings } = check(p), video = path.join(project, 'trailer.mp4');
-    return { board: b, folder: project, seconds: p.seconds, starts: p.board.scenes.map((s) => s.start), errors, warnings, pictures: pictures(), speak: narrator.toSpeak(b).filter((c) => c.voice !== narrator.spokenFile(c, b)).length, video: fs.existsSync(video) ? { made: fs.statSync(video).mtimeMs, stale: fs.statSync(video).mtimeMs < fs.statSync(file()).mtimeMs } : null };
+    return { board: b, folder: project, seconds: p.seconds, starts: p.board.scenes.map((s) => s.start), errors, warnings, pictures: pictures(), sounds: sounds(), speak: narrator.toSpeak(b).filter((c) => c.voice !== narrator.spokenFile(c, b)).length, video: fs.existsSync(video) ? { made: fs.statSync(video).mtimeMs, stale: fs.statSync(video).mtimeMs < fs.statSync(file()).mtimeMs } : null };
   }
   /** Save an edited storyboard. Scenes named in changed get new timings; the music is laid again to fit. */
   function save({ board: b, changed = [] }) {
     if (!b || !Array.isArray(b.scenes) || !b.scenes.length) throw new Refused('That storyboard has no scenes.');
-    if (b.scenes.some((s) => !s || typeof s !== 'object' || !Object.hasOwn(NEEDS, s.effect) || (s.captions != null && (!Array.isArray(s.captions) || s.captions.some((c) => typeof c?.text !== 'string'))))) throw new Refused('That storyboard has a scene the Studio can\'t read.');
+    if (b.scenes.some((s) => !s || typeof s !== 'object' || !Object.hasOwn(NEEDS, s.effect) || (s.captions != null && (!Array.isArray(s.captions) || s.captions.some((c) => typeof c?.text !== 'string'))) || [s.props, s.sounds].some((x) => x != null && (!Array.isArray(x) || x.some((y) => !y || typeof y !== 'object'))))) throw new Refused('That storyboard has a scene the Studio can\'t read.');
     for (const s of b.scenes) for (const c of s.captions ?? []) if (narrator.isSpoken(c.voice) && c.voice !== narrator.spokenFile(c, b)) delete c.voice; // read out in other words, or another voice
     const all = changed === 'all', heard = measured(b); b.scenes = b.scenes.map((s) => all || changed.includes(s.id) ? timed(s, b.pace, heard) : s);
     score(b); writeJson(file(), b); return view();
@@ -108,7 +110,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, log =
   const NAMES = { intro: 'Session intro', recap: 'Previously on…', promo: 'Campaign promo', oneshot: 'One-shot teaser' };
 
   const GET = {
-    start: () => ({ templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: NAMES[id], about: t.about })), moods: options(STYLES).map((m) => ({ ...m, font: STYLES[m.id].font })), paces: options(PACES), voices: options(VOICES), fonts: options(FONTS), flows: options(FLOWS), ends: options(ENDS), lengths: LENGTHS, needs: NEEDS, vaults: (readJson(prefs, {}).vaults ?? []).filter((v) => fs.existsSync(v)), projects: projects(), out, documents: documents(), example: fs.existsSync(EXAMPLE) ? EXAMPLE : null, slash: path.sep, ffmpeg: hasFfmpeg(), narrator: narrator.installed() }),
+    start: () => ({ templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: NAMES[id], about: t.about })), moods: options(STYLES).map((m) => ({ ...m, font: STYLES[m.id].font })), paces: options(PACES), voices: options(VOICES), fonts: options(FONTS), flows: options(FLOWS), transitions: options(TRANSITIONS), ends: options(ENDS), lengths: LENGTHS, needs: NEEDS, vaults: (readJson(prefs, {}).vaults ?? []).filter((v) => fs.existsSync(v)), projects: projects(), out, documents: documents(), example: fs.existsSync(EXAMPLE) ? EXAMPLE : null, slash: path.sep, ffmpeg: hasFfmpeg(), narrator: narrator.installed() }),
     folder: (q) => { const f = folder(q.get('path')); const drives = process.platform === 'win32' && path.dirname(f) === f ? 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((d) => `${d}:\\`).filter((d) => fs.existsSync(d) && d !== f) : []; let list; try { list = fs.readdirSync(f, { withFileTypes: true }); } catch { throw new Refused(`This computer won't let me look in ${f}.`); } return { path: f, up: path.dirname(f) === f ? null : path.dirname(f), vault: fs.existsSync(path.join(f, '.obsidian')), folders: [...drives.map((d) => ({ name: d, path: d, vault: false })), ...list.filter((e) => e.isDirectory() && !/^[.$]/.test(e.name)).map((e) => ({ name: e.name, path: path.join(f, e.name), vault: fs.existsSync(path.join(f, e.name, '.obsidian')) }))].sort((a, b) => b.vault - a.vault || a.name.localeCompare(b.name)) }; },
     notes: (q) => { const v = vaultAt(q.get('vault')); if (path.relative(EXAMPLE, v)) remember(v); return { vault: v, notes: notesIn(v) }; },
     plan: (q) => { const v = vaultAt(q.get('vault')); return { vault: v, files: dashboard(v, { title: titled(q.get('title')), dry: true }) }; },
@@ -145,7 +147,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, log =
     open: (_, body) => { const p = projects().find((x) => x.id === body.id); if (!p) throw new Refused('That trailer isn\'t there any more.', 404); project = path.join(out, p.id); return view(); },
     save: (_, body) => (need(), idle(), save(body)),
     look: (_, body) => {
-      need(); idle(); const b = board(), of = { style: STYLES, pace: PACES, voice: VOICES, font: FONTS, soundtrack: STYLES, flow: FLOWS, ends: ENDS };
+      need(); idle(); const b = board(), of = { style: STYLES, pace: PACES, voice: VOICES, font: FONTS, soundtrack: STYLES, flow: FLOWS, ends: ENDS, transition: TRANSITIONS };
       for (const [k, v] of Object.entries(body)) { if (!Object.hasOwn(of, k) || (v !== null && !Object.hasOwn(of[k], v))) throw new Refused('That isn\'t one of the choices.'); if (k === 'style' && v) restyle(b, v); else if (v === null) delete b[k]; else b[k] = v; }
       return save({ board: b, changed: 'all' });
     },
@@ -155,6 +157,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, log =
       return save({ board: b, changed: [s.id] });
     },
     picture: (q, _, raw, type) => { need(); const ext = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' }[type]; if (!ext || !raw?.length) throw new Refused('Use a JPG, PNG, WebP or GIF picture.'); const name = `images/mine-${randomBytes(5).toString('hex')}${ext}`; fs.mkdirSync(path.join(project, 'images'), { recursive: true }); fs.writeFileSync(path.join(project, name), raw); return { picture: name, pictures: pictures() }; },
+    sound: (q, _, raw, type) => { need(); const ext = HEARD[type]; if (!ext || !raw?.length) throw new Refused('Use a WAV, MP3, M4A, OGG or FLAC sound.'); const name = `sounds/mine-${randomBytes(5).toString('hex')}${ext}`; fs.mkdirSync(path.join(project, 'sounds'), { recursive: true }); fs.writeFileSync(path.join(project, name), raw); if (seconds(project, name) < .05) { fs.rmSync(path.join(project, name)); throw new Refused('There is no sound in that file, or it can\'t be read. Try a WAV or MP3.'); } return { sound: name, sounds: sounds() }; },
     install: () => begin('install', (t) => narrator.install(t)),
     speak: () => { need(); const b = board(); if (!narrator.toSpeak(b).length) throw new Refused('Choose a computer voice first.'); if (!narrator.installed()) throw new Refused('Set up the computer voice first.'); return begin('speak', async (t) => { t.log('Reading the lines'); await narrator.speak(b, project, t); save({ board: b, changed: 'all' }); }); },
     render: () => { need(); const { errors } = view(); if (errors.length) throw new Refused(errors[0]); const target = file(); return begin('render', (t) => { t.log('Opening the drawing board'); return narrator.run(process.execPath, [path.join(ENGINE, 'cli.mjs'), 'render', target], { onStart: t.onStart, onLine: (l) => { const p = l.match(/^\s*(\d+)%/); if (p) t.percent(p[1] * .95); else if (/^Check:/.test(l)) t.note(l.slice(7)); else if (!/^Done/.test(l)) t.log(l.trim()); } }); }); },
@@ -189,7 +192,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, log =
       if (p === '/vault-picture') { const v = vaultAt(url.searchParams.get('vault')), f = inside(v, url.searchParams.get('file') ?? ''); if (!f || !/\.(png|jpe?g|webp|gif)$/i.test(f)) return reply(404, { error: 'There is no such picture.' }); return send(q, r, f); }
       if (p === '/storyboard.json') return reply(200, prepare(board(need()), project).board);
       if (p === '/trailer.mp4') { const f = inside(need(), 'trailer.mp4'); if (!f) return reply(404, { error: 'No video yet.' }); return send(q, r, f, { download: url.searchParams.has('save') }); }
-      const f = p === '/' ? path.join(ENGINE, 'studio/index.html') : p.startsWith('/engine/') ? inside(ENGINE, p.slice(8)) : p.startsWith('/project/') && /^\/project\/(images|voice)\//.test(p) ? inside(need(), p.slice(9)) : null;
+      const f = p === '/' ? path.join(ENGINE, 'studio/index.html') : p.startsWith('/engine/') ? inside(ENGINE, p.slice(8)) : p.startsWith('/sfx/') ? inside(SFX, p.slice(5)) : p.startsWith('/project/') && /^\/project\/(images|voice|sounds)\//.test(p) ? inside(need(), p.slice(9)) : null;
       if (!f) return reply(404, { error: 'There is nothing here.' }); send(q, r, f);
     } catch (e) { if (r.headersSent) return r.destroy(); if (!(e instanceof Refused) && !e.message) log(e); reply(e.status ?? 400, { error: e.message }); }
   });

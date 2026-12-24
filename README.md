@@ -44,7 +44,7 @@ To see one filled in, open [examples/vault](examples/vault/) in Obsidian.
 1. Choose your vault and a note. There is an [example vault](examples/vault/) to try.
 2. Highlight the sentences and pictures your players may see. Add people, places or your last session from other notes. Everything else stays secret.
 3. Pick the type, mood, pace, length and voice. Suggestions from your note are filled in.
-4. Change the words, pictures and order of the scenes, and play them back.
+4. Change the words, pictures and order of the scenes. Add props, sounds and transitions, and play it all back.
 5. Check the words for spoilers, then make the video.
 
 It uses your own words and pictures and doesn't need AI. It runs on your computer, uploads nothing and never changes your vault. Trailers are kept in `Videos\Patrons Favour`, or in `trailer-output/` if you run it from this folder. Share only `trailer.mp4`, because the other files there contain spoilers.
@@ -100,7 +100,7 @@ Use Obsidian's official [Importer](https://obsidian.md/help/import/onenote) plug
 | `skills/trailer/` | full skill: story, Hyperframes, narration |
 | `skills/trailer-slim/` | single-file version for newer models, which `/trailer` switches to on its own |
 | `skills/trailer/scripts/prepare_source.mjs` | the spoiler filter |
-| `skills/trailer/assets/` | music and sound effects; the default music needs a [credit](skills/trailer/assets/README.md) |
+| `skills/trailer/assets/` | music and sound effects; the default music there needs a [credit](skills/trailer/assets/README.md) |
 | `scripts/` | tools that made the bundled audio and the example art |
 | `tests/` | `node --test tests/*.test.mjs` |
 
