@@ -31,7 +31,7 @@ jobs:
         shell: pwsh
         run: |
           $env:Path = "$PWD\build\download\ffmpeg-7.1.1-essentials_build\bin;$env:Path"
-          node --test --test-reporter=spec tests/engine.test.mjs tests/new.test.mjs tests/prepare_source.test.mjs tests/studio.test.mjs
+          node --test --test-reporter=spec "tests/*.test.mjs"
       - name: Install it, use it and remove it
         if: success() || failure()
         run: node installer/trial.mjs
