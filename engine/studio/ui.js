@@ -30,3 +30,11 @@ export function folderPicker({ label, value = '', want = 'folder', onpick = () =
   };
   return { box, browse, close: () => { browse.hidden = true; }, row: h('div', { className: 'row' }, h('label', { className: 'grow' }, h('span', {}, label), box), extra, h('button', { onclick: act(() => look(box.value)) }, 'Browse…')) };
 }
+
+/** The four stars from the logo, for the corners of a panel with the class "fine". */
+export const stars = () => [1, 2, 3, 4].map(() => h('i', { className: 'star', 'aria-hidden': 'true' }));
+/** A padlock, shut for a secret note and open for one unlocked for this trailer. */
+export function padlock(open) {
+  const make = (tag, set) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(set)) e.setAttribute(k, v); return e; }, svg = make('svg', { viewBox: '0 0 24 24', class: `padlock${open ? ' open' : ''}`, role: 'img', 'aria-label': open ? 'Unlocked' : 'Locked' });
+  svg.append(make('path', { d: 'M8 10.5V7.5a4 4 0 0 1 8 0v3' }), make('rect', { x: 5, y: 10.5, width: 14, height: 10, rx: 1.5 })); return svg;
+}

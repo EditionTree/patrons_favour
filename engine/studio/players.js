@@ -1,6 +1,7 @@
 // Choose what players may see: highlight sentences and pictures in the GM's own notes. Everything else stays secret.
 // The server filters every note first, so what is on this page is all that could ever be picked.
-import { act, api, fill, h, say } from './ui.js';
+import { waiting } from './die.js';
+import { act, api, fill, h, padlock, say } from './ui.js';
 
 const KIND = { session: 'Session', campaign: 'Campaign', pc: 'Player character', npc: 'NPC', location: 'Place', faction: 'Faction' }, kind = (t) => KIND[t] ?? 'Not sorted';
 const PROP = { hook: 'Hook', quote: 'Quote', stakes: 'Stakes', tagline: 'Tagline' }, HIDDEN = '[REDACTED]';
@@ -10,7 +11,7 @@ const inUse = (p) => !p.locked && !p.never && (words(p).length > 0 || pics(p).le
 
 /** shown is what this page last gave to keep(), or null. */
 export function playersPage({ vault, note, shown, keep, next }) {
-  const page = h('div', { style: 'height:100%' }, h('p', { className: 'quiet' }, 'Reading your note…')); let pages = [], mentions = [], now = note, all = null, lost = 0;
+  const page = h('div', { style: 'height:100%' }, waiting('Reading your note…')); let pages = [], mentions = [], now = note, all = null, lost = 0;
   const list = h('div', { className: 'chosen' }), middle = h('section', { className: 'panel reader' }), side = h('section', { className: 'panel' }), sum = h('span', {}), go = h('button', { className: 'main', onclick: next }, 'Next →');
   const find = h('input', { type: 'text', placeholder: 'Find a person, place or session', 'aria-label': 'Find a note to add', oninput: () => results() }), found = h('ul', { className: 'found' });
   const picks = (p) => ({ picked: words(p).map((x) => x.key), pictures: pics(p).map((x) => x.file) });
@@ -28,7 +29,7 @@ export function playersPage({ vault, note, shown, keep, next }) {
 
   // ---------------------------------------------------------------- the notes in this trailer
   function notes() {
-    fill(list, h('h3', {}, 'In this trailer'), h('ul', { className: 'notes' }, pages.map((p) => h('li', { className: p.note === now ? 'on' : '' }, h('button', { title: p.name, onclick: () => { now = p.note; draw(); } }, h('b', {}, p.name), h('span', { className: 'small quiet' }, p.never || p.locked ? 'Locked' : `${p.as === 'main' ? 'Main note' : p.as === 'threat' ? 'The danger' : p.as === 'previously' ? 'Last session' : kind(p.type)} · ${count(p)}`))))),
+    fill(list, h('h3', {}, 'In this trailer'), h('ul', { className: 'notes' }, pages.map((p) => h('li', { className: p.note === now ? 'on' : '' }, h('button', { title: p.name, onclick: () => { now = p.note; draw(); } }, h('b', {}, p.name), (p.secret || p.never) && padlock(!p.locked && !p.never), h('span', { className: 'small quiet' }, p.never || p.locked ? 'Locked' : `${p.as === 'main' ? 'Main note' : p.as === 'threat' ? 'The danger' : p.as === 'previously' ? 'Last session' : kind(p.type)} · ${count(p)}`))))),
       h('h3', { style: 'margin-top:20px' }, 'Add another note'), find, found); results();
   }
   const count = (p) => inUse(p) ? [words(p).length && many(words(p).length, 'line'), pics(p).length && many(pics(p).length, 'picture')].filter(Boolean).join(', ') || 'name only' : 'nothing shown';
@@ -58,9 +59,10 @@ export function playersPage({ vault, note, shown, keep, next }) {
     const p = at(), main = p.as === 'main', shut = p.locked || p.never, tools = !main && h('div', { className: 'row tidy' },
       !shut && h('label', { className: 'check' }, h('input', { type: 'checkbox', checked: p.named, onchange: act(async (e) => { const on = e.target.checked; await refresh((s) => { s.notes.find((n) => n.note === p.note).named = on; }); }) }), 'Show the name'),
       !shut && !isPast(p) && h('label', { className: 'check' }, h('input', { type: 'checkbox', checked: p.as === 'threat', onchange: act(async (e) => { const on = e.target.checked; await refresh((s) => { for (const n of s.notes) if (n.as === 'threat') n.as = 'cast'; s.notes.find((n) => n.note === p.note).as = on ? 'threat' : 'cast'; }); }) }), 'This is the danger'),
+      p.secret && !shut && h('button', { onclick: act(() => refresh((s) => { const n = s.notes.find((x) => x.note === p.note); n.unlocked = n.named = false; n.picked = []; n.pictures = []; })) }, 'Lock it again'),
       h('button', { onclick: act(async () => { await refresh((s) => { s.notes = s.notes.filter((n) => n.note !== p.note); }); now = pages[0].note; draw(); }) }, 'Take it out'));
     fill(middle, h('h2', {}, p.name), h('p', { className: 'small quiet' }, main ? 'Click a sentence to let players see it, or drag across several. Click again to hide it.' : `${kind(p.type)}. ${shut ? '' : p.named ? 'The name can appear.' : 'The name stays secret, wherever it is mentioned.'}`), tools,
-      p.never ? h('p', { className: 'bad' }, `This note can't be used. ${p.never}`) : p.locked ? h('div', { className: 'lock' }, h('h3', {}, p.type ? 'This note is secret' : 'This note hasn\'t been sorted, so it counts as secret'), h('p', {}, 'You can unlock it for this trailer only. Nothing in it is shown until you highlight it, the name stays hidden until you say otherwise, and the note itself isn\'t changed.'), h('button', { className: 'main', onclick: act(() => refresh((s) => { s.notes.find((n) => n.note === p.note).unlocked = true; })) }, 'Unlock for this trailer')) :
+      p.never ? h('p', { className: 'bad' }, `This note can't be used. ${p.never}`) : p.locked ? h('div', { className: 'lock' }, padlock(false), h('h3', {}, p.type ? 'This note is secret' : 'This note hasn\'t been sorted, so it counts as secret'), h('p', {}, 'You can unlock it for this trailer only. Nothing in it is shown until you highlight it, the name stays hidden until you say otherwise, and the note itself isn\'t changed.'), h('button', { className: 'main', onclick: act(() => refresh((s) => { s.notes.find((n) => n.note === p.note).unlocked = true; })) }, 'Unlock for this trailer')) :
         [h('div', { className: 'note' }, p.blocks.some((b) => b.parts) ? p.blocks.map(block) : h('p', { className: 'quiet' }, 'There is no text here that can be shown.')),
           p.pictures.length > 0 && [h('h3', {}, 'Pictures'), h('p', { className: 'small quiet' }, 'Check what a picture gives away, not only the words.'), h('div', { className: 'pics' }, p.pictures.map((x) => { const b = h('button', { 'aria-pressed': String(x.picked), title: x.file, onclick: () => { x.picked = !x.picked; b.setAttribute('aria-pressed', x.picked); store(); tally(); } }, h('img', { src: `/vault-picture?vault=${encodeURIComponent(vault)}&file=${encodeURIComponent(x.file)}`, alt: x.file.split('/').pop(), draggable: false })); return b; }))],
           h('p', { className: 'small quiet' }, 'Text in GM Only sections and %% comments %% is left out of this page, and can\'t be shown. Secret names are only spotted when written in full, so look out for nicknames and half names.')]);

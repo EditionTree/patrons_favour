@@ -140,3 +140,12 @@ test('the sorting page shows every note, changes only what was chosen, and undoe
   const d = (await post('/api/sort', { vault: dir, changes: [{ note: 'NPCs/Mara.md', type: 'npc' }] })).json; assert.equal(d.changed.length, 1); assert.equal(fs.readFileSync(path.join(dir, 'Shopping.md'), 'utf8'), 'Eggs'); assert.ok(path.relative(dir, d.backup).startsWith('..'), 'copies are kept outside the vault');
   assert.equal((await post('/api/unsort', { vault: dir, id: d.undo.id })).json.restored.length, 1); assert.equal(fs.readFileSync(path.join(dir, 'NPCs/Mara.md'), 'utf8'), 'A spy.'); assert.equal((await post('/api/sort', { vault: VAULT, changes: [{ note: 'Campaign.md', type: 'npc' }] })).status, 400);
 });
+
+test('the die has twenty numbers, with opposite faces adding up to 21', async () => {
+  globalThis.matchMedia ??= () => ({ matches: false }); const { FACES } = await import('../engine/studio/die.js'); assert.deepEqual(FACES.map((f) => f.no).sort((a, b) => a - b), Array.from({ length: 20 }, (_, i) => i + 1));
+  for (const f of FACES) { const back = FACES.find((g) => g.n.every((x, i) => Math.abs(x + f.n[i]) < 1e-9)); assert.equal(f.no + back.no, 21); }
+});
+test('every picture and font the pages ask for is there', () => {
+  const css = fs.readFileSync(path.join(ENGINE, 'studio/studio.css'), 'utf8'), js = fs.readFileSync(path.join(ENGINE, 'studio/studio.js'), 'utf8'), html = fs.readFileSync(path.join(ENGINE, 'studio/index.html'), 'utf8');
+  const all = [...`${css}${js}${html}`.matchAll(/\/engine\/((?:studio|fonts)\/[\w.-]+\.(?:webp|png|ico|woff2|css|js))/g)].map((m) => m[1]); assert.ok(all.length > 8); for (const f of all) assert.ok(fs.existsSync(path.join(ENGINE, f)), f);
+});
