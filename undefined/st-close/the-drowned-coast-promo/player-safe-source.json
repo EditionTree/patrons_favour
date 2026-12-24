@@ -1,0 +1,97 @@
+{
+  "session": {
+    "name": "Campaign",
+    "type": "campaign",
+    "shown": true,
+    "title": "The Drowned Coast",
+    "tone": "gothic sea dread",
+    "stakes": "One by one, the lamps along the coast are going out.",
+    "tagline": "The sea keeps what it is given.",
+    "text": "## Premise\n\nA hundred years ago the coast had thirty towns. Now it has nineteen.\n\nNo storm took them. The people simply walked into the water, and the tide followed them home.",
+    "images": [
+      "img-01"
+    ],
+    "date": "Coming soon",
+    "format": "campaign"
+  },
+  "featured": [
+    {
+      "name": "The Bellkeeper",
+      "type": "npc",
+      "shown": true,
+      "hook": "Something walks the harbour floor, and it is keeping time.",
+      "text": "",
+      "images": [
+        "img-02"
+      ],
+      "isThreat": true
+    },
+    {
+      "name": "Saltmere",
+      "type": "location",
+      "shown": true,
+      "hook": "A harbour town the tide has started to take back.",
+      "text": "",
+      "images": [
+        "img-01"
+      ],
+      "isThreat": false
+    },
+    {
+      "name": "The Lamplighters",
+      "type": "faction",
+      "shown": true,
+      "hook": "They keep a light in every harbour, and they never say why.",
+      "text": "",
+      "images": [],
+      "isThreat": false
+    },
+    {
+      "name": "Ilse Marrow",
+      "type": "pc",
+      "shown": true,
+      "hook": "A smuggler who can't swim.",
+      "text": "",
+      "images": [],
+      "isThreat": false
+    },
+    {
+      "name": "Brother Oke",
+      "type": "pc",
+      "shown": true,
+      "hook": "He has buried the last three bell-ringers.",
+      "text": "",
+      "images": [],
+      "isThreat": false
+    },
+    {
+      "name": "Tamsin Reed",
+      "type": "pc",
+      "shown": true,
+      "hook": "The tide has started to say her name.",
+      "quote": "I thought everyone could hear it.",
+      "text": "",
+      "images": [],
+      "isThreat": false
+    }
+  ],
+  "previously": null,
+  "images": [
+    {
+      "id": "img-01",
+      "file": "images/img-01.jpg",
+      "from": [
+        "Campaign",
+        "Saltmere"
+      ]
+    },
+    {
+      "id": "img-02",
+      "file": "images/img-02.jpg",
+      "from": [
+        "The Bellkeeper"
+      ]
+    }
+  ],
+  "warnings": []
+}

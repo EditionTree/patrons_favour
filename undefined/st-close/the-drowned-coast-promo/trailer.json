@@ -1,0 +1,57 @@
+{
+  "fps": 30,
+  "style": "dread",
+  "pace": "steady",
+  "transition": "fade",
+  "turn": "threat",
+  "unused": [
+    "The tide has started to say her name.",
+    "“I thought everyone could hear it.”"
+  ],
+  "scenes": [
+    {
+      "id": "tagline",
+      "effect": "ink",
+      "captions": [
+        {
+          "text": "The sea keeps what it\nis given.",
+          "at": 0.5,
+          "perLetter": 0.07
+        }
+      ],
+      "fadeIn": 0.5,
+      "fadeOut": 0.5,
+      "seconds": 5.2
+    },
+    {
+      "id": "title",
+      "effect": "title",
+      "title": "The Drowned Coast",
+      "date": "Coming soon",
+      "backdrop": "images/img-01.jpg",
+      "sounds": [
+        {
+          "name": "thunder",
+          "at": 0,
+          "gain": 2
+        }
+      ],
+      "fadeIn": 0.5,
+      "seconds": 8,
+      "tempo": 0.8,
+      "fadeOut": 1,
+      "credit": "Music: “Lost Frontier” by Kevin MacLeod (incompetech.com), CC BY 4.0, edited"
+    }
+  ],
+  "music": [
+    {
+      "file": "bundled:lost-frontier",
+      "scene": "tagline",
+      "at": 0,
+      "seconds": 13.2,
+      "fadeIn": 1.5,
+      "fadeOut": 3
+    }
+  ],
+  "voice": "none"
+}

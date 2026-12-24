@@ -1,0 +1,80 @@
+{
+  "vault": "/home/user/dm_companion/examples/vault",
+  "note": "Campaign.md",
+  "shown": {
+    "main": {
+      "picked": [
+        "stakes|One by one, the lamps along the coast are going out.",
+        "tagline|The sea keeps what it is given.",
+        "text|A hundred years ago the coast had thirty towns.",
+        "text|Now it has nineteen.",
+        "text|No storm took them.",
+        "text|The people simply walked into the water, and the tide followed them home."
+      ],
+      "pictures": [
+        "Images/saltmere-map.jpg"
+      ]
+    },
+    "notes": [
+      {
+        "note": "NPCs/The Bellkeeper.md",
+        "as": "threat",
+        "named": true,
+        "picked": [
+          "hook|Something walks the harbour floor, and it is keeping time."
+        ],
+        "pictures": [
+          "Images/bellkeeper.jpg"
+        ]
+      },
+      {
+        "note": "Locations/Saltmere.md",
+        "as": "cast",
+        "named": true,
+        "picked": [
+          "hook|A harbour town the tide has started to take back."
+        ],
+        "pictures": [
+          "Images/saltmere-map.jpg"
+        ]
+      },
+      {
+        "note": "Factions/The Lamplighters.md",
+        "as": "cast",
+        "named": true,
+        "picked": [
+          "hook|They keep a light in every harbour, and they never say why."
+        ],
+        "pictures": []
+      },
+      {
+        "note": "Player Characters/Ilse Marrow.md",
+        "as": "cast",
+        "named": true,
+        "picked": [
+          "hook|A smuggler who can't swim."
+        ],
+        "pictures": []
+      },
+      {
+        "note": "Player Characters/Brother Oke.md",
+        "as": "cast",
+        "named": true,
+        "picked": [
+          "hook|He has buried the last three bell-ringers."
+        ],
+        "pictures": []
+      },
+      {
+        "note": "Player Characters/Tamsin Reed.md",
+        "as": "cast",
+        "named": true,
+        "picked": [
+          "hook|The tide has started to say her name.",
+          "quote|I thought everyone could hear it."
+        ],
+        "pictures": []
+      }
+    ]
+  }
+}
