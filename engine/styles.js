@@ -23,10 +23,31 @@ export const PACES = {
 export const VOICES = {
   none: { label: 'No voice', about: 'words and music only' },
   record: { label: 'Record my own', about: 'read each line into your microphone' },
-  deep: { label: 'Computer: deep', about: 'a low, flat storyteller', spec: 'bm_lewis*.45+am_onyx*.55' },
-  soft: { label: 'Computer: soft', about: 'a quiet, close voice', spec: 'bf_emma*.6+af_nicole*.4' },
-  whisper: { label: 'Computer: whisper', about: 'breath, with no voice behind it', spec: 'bf_emma', delivery: 'whisper' },
+  deep: { label: 'Man: deep', about: 'a low, flat storyteller', spec: 'bm_lewis*.45+am_onyx*.55' },
+  warm: { label: 'Man: warm', about: 'a lighter, friendlier storyteller', spec: 'bm_george*.5+am_michael*.5' },
+  soft: { label: 'Woman: soft', about: 'a quiet, close voice', spec: 'bf_emma*.6+af_nicole*.4' },
+  clear: { label: 'Woman: clear', about: 'a bright, steady storyteller', spec: 'bf_emma*.5+af_heart*.5' },
+  whisper: { label: 'Woman: whisper', about: 'breath, with no voice behind it', spec: 'bf_emma', delivery: 'whisper' },
 };
+/** How the music moves through a trailer, and how it starts and finishes. The first of each is what happens if nothing is chosen. */
+export const FLOWS = {
+  opening: { label: 'One track all the way through', about: 'the same music from start to finish' },
+  second: { label: 'One track: the other one', about: 'the mood\'s second track, from start to finish' },
+  blend: { label: 'Two tracks, blended', about: 'one melts into the other over 8 seconds' },
+  cut: { label: 'Two tracks, sudden change', about: 'the music switches as the story turns' },
+};
+export const ENDS = {
+  normal: { label: 'Short fades', about: 'in over 1.5 seconds, out over 3' },
+  long: { label: 'Long fades', about: 'in over 5 seconds, out over 7' },
+  none: { label: 'No fades', about: 'starts and stops at full volume' },
+};
+/** Where the exciting part of a track starts, in seconds, for when it takes over halfway. */
+export const CLIMAX = { 'five-armies': 72, 'goblin-king': 54 };
+/** How loud a piece of music is, from 0 to 1, x seconds in. Two that cross stay equally loud together. Used by the mix and the preview. */
+export function loudness(m, x, length) {
+  const fadeIn = m.fadeIn ?? 1, fadeOut = m.fadeOut ?? 3, a = fadeIn ? Math.min(1, Math.max(0, x / fadeIn)) : 1, b = fadeOut ? Math.min(1, Math.max(0, (length - x) / fadeOut)) : 1;
+  return Math.min(a ** (m.crossIn ? .5 : 1.5), b ** (m.crossOut ? .5 : 1.5));
+}
 export const LENGTHS = [30, 60, 90];
 export const TRACKS = { 'darkest-child': 'Darkest Child', 'long-note-two': 'Long Note Two', 'lost-frontier': 'Lost Frontier', 'unseen-horrors': 'Unseen Horrors', crusade: 'Crusade', 'five-armies': 'Five Armies', 'enchanted-valley': 'Enchanted Valley', 'goblin-king': 'The Path of the Goblin King', 'heavy-heart': 'Heavy Heart', 'lost-time': 'Lost Time' };
 

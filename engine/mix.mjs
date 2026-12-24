@@ -2,12 +2,13 @@
 import path from 'node:path';
 import { ffmpeg } from './ffmpeg.mjs';
 import { inside, musicFile, soundFile } from './storyboard.mjs';
+import { loudness } from './styles.js';
 const SR = 48000, db = (d) => 10 ** (d / 20);
 const samples = (b) => new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length - b.length % 8));
 const read = (file, filter, from) => samples(ffmpeg([...(from ? ['-ss', String(from)] : []), '-i', file, ...(filter ? ['-af', filter] : []), '-ac', '2', '-ar', String(SR), '-f', 'f32le', '-']));
 function random(seed) { let s = seed; return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 2147483648 - 1; }; }
 function add(bus, x, at, gain) { const o = Math.max(0, Math.round(at * SR)) * 2, n = Math.min(x.length, bus.length - o); for (let i = 0; i < n; i++) bus[o + i] += x[i] * gain; }
-function fades(x, a, b) { const n = x.length / 2; for (let i = 0; i < n; i++) { const k = Math.min(1, a ? i / (a * SR) : 1, b ? (n - i) / (b * SR) : 1) ** 1.5; x[i * 2] *= k; x[i * 2 + 1] *= k; } return x; }
+function fades(x, m) { const n = x.length / 2; for (let i = 0; i < n; i++) { const k = loudness(m, i / SR, n / SR); x[i * 2] *= k; x[i * 2 + 1] *= k; } return x; }
 
 /** Filtered noise: a flame going out, or distant thunder. */
 function made(name, seed) {
@@ -47,7 +48,7 @@ export function mix({ board, root, seconds }, out) {
   for (const m of board.music ?? []) {
     const at = (m.scene ? start[m.scene].start : 0) + (m.at ?? 0), end = m.until ? start[m.until].start + start[m.until].frames / board.fps : seconds, len = m.seconds ?? end - at, sp = m.speed ?? 1;
     if (len <= 0) continue; const x = read(musicFile(root, m.file), `aresample=${SR},asetrate=${Math.round(SR * sp)},aresample=${SR}${m.tone ? `,lowpass=f=${m.tone}` : ''}`, m.from);
-    add(bed, fades(x.slice(0, Math.round(len * SR) * 2), m.fadeIn ?? 1, m.fadeOut ?? 3), at, .55 * db(m.gain ?? 0));
+    add(bed, fades(x.slice(0, Math.round(len * SR) * 2), m), at, .55 * db(m.gain ?? 0));
   }
   const warnings = []; let last;
   board.scenes.forEach((s, i) => {

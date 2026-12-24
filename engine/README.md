@@ -54,7 +54,7 @@ node engine/cli.mjs new "My Vault/Campaign.md" --mood epic --pace fast --length 
 
 `--pace` is `slow` (7 to 10 seconds a scene), `steady` (5 to 7) or `fast` (3 to 5). `--length` is in seconds. It uses as much of your note as fits, so a short note makes a shorter trailer. Without these, the mood comes from the note's `tone` property, the pace follows the mood, and the length depends on the template.
 
-In `trailer.json` they are `style` and `pace`. `font` (`fell`, `cinzel`, `almendra`, `cormorant`) and `soundtrack` (the name of a mood) change the lettering or music alone. `turn` names the scene where the music changes. The timings and music are worked out when the draft is written or when the Studio saves it, so if you edit by hand, change those yourself.
+In `trailer.json` they are `style` and `pace`. `font` (`fell`, `cinzel`, `almendra`, `cormorant`) and `soundtrack` (the name of a mood) change the lettering or music alone. One track plays all the way through; `flow` can be `second` (the mood's other track), `blend` or `cut`, which change at the scene named in `turn`. `ends` (`normal`, `long`, `none`) sets how the music starts and finishes. The timings and music are worked out when the draft is written or when the Studio saves it, so if you edit by hand, change those yourself.
 
 ## The storyboard
 
@@ -106,7 +106,7 @@ Record each line and save it under the name `script` gives you, such as `voice/h
 ### Sound
 
 - **Sounds:** `boom`, `bell-toll`, `heartbeat`, `drone`, `braam`, `riser`, `hit-drum`, `whoosh-in`, `whoosh-by`, `thunder`, `puff`, or your own file. `gain` is in decibels.
-- **Music:** `file`, `scene` and `at` (when it starts), `until` (the scene it runs to the end of), `from` (where in the track to start), `fadeIn`, `fadeOut`, `gain`, `speed`, `tone` (cuts brightness above this frequency). It dips under speech on its own. Ten tracks are [bundled](music/README.md) and need a credit.
+- **Music:** `file`, `scene` and `at` (when it starts), `until` (the scene it runs to the end of), `from` (where in the track to start), `fadeIn`, `fadeOut`, `gain`, `speed`, `tone` (cuts brightness above this frequency). It dips under speech on its own. `crossIn` and `crossOut` keep two overlapping tracks equally loud. Ten tracks are [bundled](music/README.md) and need a credit.
 
 ## What worked
 

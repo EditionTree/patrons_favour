@@ -10,7 +10,7 @@ import { isSpoken, spokenFile, toSpeak } from '../engine/narrator.mjs';
 import { score } from '../engine/score.mjs';
 import { check, ENGINE, prepare } from '../engine/storyboard.mjs';
 import { studio } from '../engine/studio.mjs';
-import { FONTS, moodFor, PACES, STYLES, TRACKS, VOICES } from '../engine/styles.js';
+import { FLOWS, loudness, FONTS, moodFor, PACES, STYLES, TRACKS, VOICES } from '../engine/styles.js';
 import { isLabel, timed } from '../engine/timing.js';
 
 const VAULT = fileURLToPath(new URL('../examples/vault', import.meta.url)), tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
@@ -42,11 +42,23 @@ test('a scene grows to fit a recording, and words stay up long enough to read', 
   const s = { id: 'a', effect: 'mist', captions: [{ text: 'One two three four five.', voice: 'voice/x.wav' }, { text: 'Six.' }] };
   for (const pace of Object.keys(PACES)) { const a = timed(s, pace), b = timed(s, pace, (c) => c.voice ? 9 : 0); assert.ok(b.seconds > a.seconds + 3); assert.ok(b.captions[1].at >= b.captions[0].at + 9); assert.ok(a.captions[0].until - a.captions[0].at >= 1.9); assert.deepEqual(timed(a, pace), a, 'timing twice changes nothing'); }
 });
-test('music covers the whole trailer, and your own music is left alone', () => {
-  const b = { style: 'epic', turn: 'c', scenes: ['a', 'b', 'c', 'd'].map((id) => ({ id, effect: 'mist', seconds: 50 })) }; score(b); let end = 0; const at = { a: 0, b: 50, c: 100, d: 150 };
-  for (const m of b.music) { const from = at[m.scene] + m.at; assert.ok(from <= end + .01, 'a gap in the music'); assert.ok(m.seconds <= 72); end = Math.max(end, from + m.seconds); } assert.equal(end, 200); assert.ok(b.music.some((m) => m.file === 'bundled:five-armies' && m.scene === 'c' && m.at === 0));
-  const own = { scenes: b.scenes, music: [{ file: 'mine.mp3' }] }; assert.deepEqual(score(own).music, [{ file: 'mine.mp3' }]);
+/** Where each piece of music is, in seconds from the start: [file, from, to, m]. */
+const laid = (b) => { const at = {}; let t = 0; for (const s of b.scenes) { at[s.id] = t; t += s.seconds; } return b.music.map((m) => [m.file.slice(8), at[m.scene] + m.at, at[m.scene] + m.at + m.seconds, m]); };
+const music = (seconds, o = {}) => laid(score({ style: 'epic', turn: 'c', scenes: ['a', 'b', 'c', 'd'].map((id) => ({ id, effect: 'mist', seconds })), ...o }));
+test('one track plays all the way through unless the GM chooses otherwise', () => {
+  assert.deepEqual(music(15).map((x) => x.slice(0, 3)), [['crusade', 0, 60]]); assert.deepEqual(music(15, { flow: 'second' }).map((x) => x.slice(0, 3)), [['five-armies', 0, 60]]); assert.deepEqual(music(30).map((x) => x.slice(0, 3)), [['crusade', 0, 120]], 'nothing restarts inside two minutes');
+  for (const f of ['blend', 'cut']) assert.deepEqual(music(15, { flow: f }).map((x) => x[0]), ['crusade', 'five-armies']); assert.equal(music(15, { flow: 'cut' })[1][1], 30, 'a sudden change lands on the turn');
+  const [a, b] = music(15, { flow: 'blend' }); assert.deepEqual([a[2], b[1]], [34, 26]); assert.ok(a[3].crossOut && b[3].crossIn); assert.deepEqual([music(15, { ends: 'long' })[0][3].fadeIn, music(15, { ends: 'none' })[0][3].fadeOut], [5, 0]);
 });
+test('music never stops or dips, in any mood, length or arrangement, and your own is left alone', () => {
+  for (const style of Object.keys(STYLES)) for (const flow of Object.keys(FLOWS)) for (const seconds of [1, 4, 15, 34.6, 36, 90]) {
+    const all = music(seconds, { style, flow }), total = seconds * 4, name = `${style} ${flow} ${total}`; for (const [, , , m] of all) assert.ok(m.seconds + (m.from ?? 0) <= 138.01, name);
+    for (let t = 2; t < total - 3.1; t += .25) { const power = all.reduce((n, [, a, b, m]) => n + (t >= a && t < b ? loudness(m, t - a, b - a) ** 2 : 0), 0); assert.ok(power > .9 && power < 2.1, `${name}: ${power.toFixed(2)} at ${t}`); }
+    assert.equal(all[0][1], 0); assert.ok(Math.abs(all.at(-1)[2] - total) < .05, name);
+  }
+  const own = { flow: 'cut', scenes: [{ id: 'a', effect: 'mist', seconds: 9 }], music: [{ file: 'mine.mp3' }] }; assert.deepEqual(score(own).music, [{ file: 'mine.mp3' }]);
+});
+test('every computer voice has a sample to hear', () => { for (const [id, v] of Object.entries(VOICES)) assert.equal(fs.existsSync(path.join(ENGINE, `samples/${id}.mp3`)), Boolean(v.spec), id); });
 test('changing mood swaps its sounds but keeps the GM\'s own', () => {
   const b = { style: 'mysterious', scenes: [{ id: 'a', effect: 'mist', tint: [1, 1, 1], seconds: 5, sounds: [{ name: 'drone', at: 0 }, { name: 'page-turn', at: 1 }] }, { id: 't', effect: 'title', title: 'T', seconds: 8, sounds: [{ name: 'boom', at: 0 }] }] }; restyle(b, 'whimsical');
   assert.deepEqual(b.scenes[0].sounds.map((s) => s.name), ['page-turn']); assert.deepEqual(b.scenes[1].sounds.map((s) => s.name), ['whoosh-by']); assert.deepEqual(b.scenes[0].tint, STYLES.whimsical.tints[0]);
