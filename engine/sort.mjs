@@ -58,7 +58,9 @@ export function sortNotes(vault, changes, backups) {
     } catch (e) { if (!LOCKED.includes(e.code)) throw e; skipped.push({ note, why: 'This computer won\'t let me read it.' }); }
   }
   if (!ready.length) return { changed: [], skipped, undo: null };
-  const id = `${new Date().toISOString().slice(0, 23).replace('T', ' ').replaceAll(':', '-')} ${randomBytes(3).toString('hex')}`, dir = path.join(backups, id), record = { vault, when: Date.now(), files: ready.map(({ note, raw, next }) => ({ note, before: sha(raw), after: sha(next) })) };
+  // Names sort by time, so two sorts in the same instant must not share one.
+  const used = new Set(fs.existsSync(backups) ? fs.readdirSync(backups).map((d) => d.slice(0, 23)) : []), stamp = (n) => new Date(n).toISOString().slice(0, 23).replace('T', ' ').replaceAll(':', '-'); let when = Date.now(); while (used.has(stamp(when))) when++;
+  const id = `${stamp(when)} ${randomBytes(3).toString('hex')}`, dir = path.join(backups, id), record = { vault, when: Date.now(), files: ready.map(({ note, raw, next }) => ({ note, before: sha(raw), after: sha(next) })) };
   for (const { note, raw } of ready) { const f = path.join(dir, 'notes', note); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, raw, { flag: 'wx' }); }
   fs.writeFileSync(path.join(dir, 'undo.json'), JSON.stringify(record, null, 2) + '\n');
   const changed = []; for (const { note, full, type, next } of ready) try { put(full, next); changed.push({ note, type }); } catch (e) { if (e.code !== 'ENOSPC' && !LOCKED.includes(e.code)) throw e; skipped.push({ note, why: e.code === 'ENOSPC' ? 'The disk is full.' : 'Another program is using it, or it can\'t be changed.' }); }

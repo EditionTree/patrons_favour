@@ -42,9 +42,10 @@ To see one filled in, open [examples/vault](examples/vault/) in Obsidian.
 ## Make a trailer
 
 1. Choose your vault and a note. There is an [example vault](examples/vault/) to try.
-2. Pick the type, mood, pace, length and voice. Suggestions from your note are filled in.
-3. Change the words, pictures and order of the scenes, and play them back.
-4. Check the words for spoilers, then make the video.
+2. Highlight the sentences and pictures your players may see. Add people, places or your last session from other notes. Everything else stays secret.
+3. Pick the type, mood, pace, length and voice. Suggestions from your note are filled in.
+4. Change the words, pictures and order of the scenes, and play them back.
+5. Check the words for spoilers, then make the video.
 
 It uses your own words and pictures and doesn't need AI. It runs on your computer, uploads nothing and never changes your vault. Trailers are kept in `Videos\Patrons Favour`, or in `trailer-output/` if you run it from this folder. Share only `trailer.mp4`, because the other files there contain spoilers.
 
@@ -66,7 +67,9 @@ Copy `skills/trailer` (and `skills/trailer-slim`, if you want it on its own) int
 
 ## How spoilers are kept out
 
-A script reads the vault, and the model never does. It writes `player-safe-source.md`, and the trailer is made from that file alone. You check it before anything is rendered. What was held back is listed in `gm-report.md`, which the model is told not to open.
+In the app, you pick what players see, sentence by sentence. A secret note stays locked unless you unlock it for that one trailer, and even then only what you highlight is used and its name stays hidden until you allow it. `## GM Only` sections and `%% comments %%` can never be picked. Secret names are only recognised when written in full, so look out for nicknames.
+
+From the command line and in the Claude Code skill, your headings and properties decide instead. A script reads the vault, and the model never does. It writes `player-safe-source.md`, and the trailer is made from that file alone. You check it before anything is rendered. What was held back is listed in `gm-report.md`, which the model is told not to open.
 
 Note text is hidden unless you put it under a `## Player Safe` heading or in a property meant for the screen, such as `hook`. A session's `## Premise` and `## Trailer beats` also count as player-facing. The full rules and all the properties are in [note-schema.md](skills/trailer/references/note-schema.md).
 
@@ -83,7 +86,7 @@ Use Obsidian's official [Importer](https://obsidian.md/help/import/onenote) plug
    ```bash
    node engine/cli.mjs vault tag "My Vault/NPCs" --type npc --write
    ```
-2. For each note you want in a trailer, set `secret` to `false` and fill in `hook`. Leave the rest alone.
+2. That's all a trailer made in the app needs: you highlight what players may see as you make it. For the command line or the Claude Code skill, also set `secret` to `false` and fill in `hook` on each note you want to use.
 3. Check long page titles, because imported titles have been [reported cut short](https://github.com/obsidianmd/obsidian-importer/issues/710). A secret note's name can only be redacted if the title is complete.
 4. Read `gm-report.md` on the first run to see what was held back.
 

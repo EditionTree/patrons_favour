@@ -95,6 +95,12 @@ export function studio({ out = path.resolve('trailer-output'), data = out, log =
   const folder = (p) => { const f = path.resolve(String(p ?? '').trim().replace(/^["']|["']$/g, '') || os.homedir()); let ok = false; try { ok = fs.statSync(f).isDirectory(); } catch { /* not there */ } if (!ok) throw new Refused(`There is no folder at ${f}.`); return f; };
   const vaultAt = (p) => { const v = folder(p); if (!fs.existsSync(path.join(v, '.obsidian'))) throw new Refused('That folder isn\'t an Obsidian vault. Choose the folder you open in Obsidian.'); return v; };
   const mine = (p) => { const v = vaultAt(p); if (!path.relative(EXAMPLE, v)) throw new Refused('That is the example vault, which stays as it is. Choose your own.'); return v; }, backups = path.join(data, 'Note backups');
+  const listed = (v, p) => { const note = notesIn(v).find((n) => n.path === p); if (!note) throw new Refused('Choose a note from the list.'); if (note.blocked) throw new Refused(note.blocked); return note; };
+  /** The GM's choice, as it came from the page, with anything unexpected taken out. */
+  const choice = (c) => {
+    const words = (x) => Array.isArray(x) ? x.filter((t) => typeof t === 'string').slice(0, 5000) : undefined, picks = (e) => ({ ...(words(e?.picked) ? { picked: words(e.picked) } : {}), ...(words(e?.pictures) ? { pictures: words(e.pictures) } : {}) });
+    return { main: picks(c?.main), ...(Array.isArray(c?.notes) ? { notes: c.notes.slice(0, 100).map((e) => ({ note: String(e?.note), ...(typeof e?.as === 'string' ? { as: e.as } : {}), ...(e?.unlocked === true ? { unlocked: true } : {}), ...(typeof e?.named === 'boolean' ? { named: e.named } : {}), ...picks(e) })) } : {}) };
+  };
   const titled = (t) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
   /** Turn the computer's own refusals into something a person can act on. */
   const writing = (where, f) => { try { return f(); } catch (e) { if (['EACCES', 'EPERM', 'EROFS'].includes(e.code)) throw new Refused(`This computer won't let me write in ${where}. Choose another folder.`); if (e.code === 'ENOSPC') throw new Refused('The disk is full.'); throw e; } };
@@ -108,6 +114,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, log =
     plan: (q) => { const v = vaultAt(q.get('vault')); return { vault: v, files: dashboard(v, { title: titled(q.get('title')), dry: true }) }; },
     sort: (q) => { const v = mine(q.get('vault')); remember(v); return { vault: v, notes: listNotes(v), undo: lastSort(v, backups), dashboard: fs.existsSync(path.join(v, CANVAS)) }; },
     read: (q) => readNote(vaultAt(q.get('vault')), q.get('note')),
+    people: (q) => { const v = vaultAt(q.get('vault')); return { notes: listNotes(v).map(({ note, name, folder: at, type }) => ({ note, name, folder: at, type })) }; },
     project: () => (need(), view()), job: status,
     source: () => ({ text: fs.readFileSync(path.join(need(), 'player-safe-source.md'), 'utf8') }),
     held: () => ({ text: fs.readFileSync(path.join(need(), 'gm-report.md'), 'utf8') }),
@@ -122,11 +129,18 @@ export function studio({ out = path.resolve('trailer-output'), data = out, log =
     dashboard: (_, body) => { const v = vaultAt(body.vault), files = writing(v, () => dashboard(v, { title: titled(body.title) })); remember(v); return { vault: v, files }; },
     sort: (_, body) => { const v = mine(body.vault); return writing(v, () => sortNotes(v, body.changes, backups)); },
     unsort: (_, body) => { const v = mine(body.vault); return writing(v, () => undoSort(v, String(body.id), backups)); },
+    /** What the GM can show players from a note and the ones with it. Starts from their last choice for that note, if there is one. */
+    players: (_, body) => {
+      const v = vaultAt(body.vault), note = listed(v, body.note), at = path.relative(v, note.path).split(path.sep).join('/'), real = fs.realpathSync(v);
+      const was = body.shown ? null : projects().map((p) => readJson(path.join(out, p.id, 'player-view.json'), null)).find((x) => x?.vault === real && x.note === at)?.shown;
+      const see = (shown) => { const { pages, mentions } = filter(note.path, { vault: v, shown }); return { pages, mentions }; };
+      if (was) try { return { ...see(was), again: true }; } catch { /* the notes have changed too much */ } return see(choice(body.shown));
+    },
     new: (_, body) => {
-      const v = folder(body.vault), note = notesIn(v).find((n) => n.path === body.note); if (!note) throw new Refused('Choose a note from the list.'); if (note.blocked) throw new Refused(note.blocked);
-      const title = filter(note.path, { vault: v }).source.session.title, base = `${title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'trailer'}-${body.template ?? note.suggest.template}`;
+      const v = folder(body.vault), note = listed(v, body.note), shown = body.shown ? choice(body.shown) : undefined;
+      const title = filter(note.path, { vault: v, shown }).source.session.title, base = `${title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'trailer'}-${body.template ?? note.suggest.template}`;
       let dir = path.join(out, base); for (let i = 2; fs.existsSync(dir); i++) dir = path.join(out, `${base}-${i}`);
-      const r = create(note.path, { vault: v, out: dir, template: body.template, mood: body.mood, pace: body.pace, length: body.length ?? undefined, voice: body.voice ?? 'none' }); project = r.dir; return { ...view(), notes: [...r.problems, ...r.warnings], short: Boolean(body.length && r.project.seconds < body.length * .8), withheld: r.withheld };
+      const r = create(note.path, { vault: v, out: dir, template: body.template, mood: body.mood, pace: body.pace, length: body.length ?? undefined, voice: body.voice ?? 'none', shown }); project = r.dir; return { ...view(), notes: [...r.problems, ...r.warnings], short: Boolean(body.length && r.project.seconds < body.length * .8), withheld: r.withheld };
     },
     open: (_, body) => { const p = projects().find((x) => x.id === body.id); if (!p) throw new Refused('That trailer isn\'t there any more.', 404); project = path.join(out, p.id); return view(); },
     save: (_, body) => (need(), idle(), save(body)),
@@ -172,6 +186,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, log =
         return reply(200, table === GET ? GET[name](url.searchParams) : await POST[name](url.searchParams, data, json || !raw.length ? null : raw, type));
       }
       if (q.method !== 'GET' && q.method !== 'HEAD') return reply(405, { error: 'Not allowed.' });
+      if (p === '/vault-picture') { const v = vaultAt(url.searchParams.get('vault')), f = inside(v, url.searchParams.get('file') ?? ''); if (!f || !/\.(png|jpe?g|webp|gif)$/i.test(f)) return reply(404, { error: 'There is no such picture.' }); return send(q, r, f); }
       if (p === '/storyboard.json') return reply(200, prepare(board(need()), project).board);
       if (p === '/trailer.mp4') { const f = inside(need(), 'trailer.mp4'); if (!f) return reply(404, { error: 'No video yet.' }); return send(q, r, f, { download: url.searchParams.has('save') }); }
       const f = p === '/' ? path.join(ENGINE, 'studio/index.html') : p.startsWith('/engine/') ? inside(ENGINE, p.slice(8)) : p.startsWith('/project/') && /^\/project\/(images|voice)\//.test(p) ? inside(need(), p.slice(9)) : null;

@@ -15,8 +15,9 @@
  * Nothing about withheld material is printed to stdout or put in the
  * player-safe files, because the agent writing the trailer reads those.
  *
- * A note's text is hidden unless it is under a player-facing heading. Rule of
- * thumb throughout: when the markup is ambiguous, hide more.
+ * A note's text is hidden unless it is under a player-facing heading, or the GM
+ * picked it word for word (see "Picking by hand"). Rule of thumb throughout:
+ * when the markup is ambiguous, hide more.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -311,9 +312,54 @@ function displayDate(raw) {
   return new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(d).replace(',', '');
 }
 
+// ------------------------------------------------------------ picking by hand
+
+/** Undo the escapes and entities that importers leave, so they can't disguise a heading, a comment or a secret name. */
+const loosen = (s) => s.replace(/\\([\\`*_{}[\]()#+\-.!>~|])/g, '$1').replace(/&nbsp;|&#160;|\u00a0/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&(?:#39|apos);/gi, "'").replace(/&amp;/gi, '&');
+/** A line as people read it, without its markup. */
+const readable = (l) => l.replace(/^[\s>]+/, '').replace(/^#{1,6}\s+/, '').replace(/^\[![^\]]*\][+-]?\s*/, '').replace(/^(?:[-*+]|\d+[.)])\s+(?:\[.\]\s+)?/, '').replace(/<[^>]+>|\[\^[^\]]*\]|\s\^[\w-]+$/g, '').replace(/(\*\*|__|~~|==|`)/g, '').replace(/(^|[^\p{L}\p{N}])[*_](\S(?:.*?\S)?)[*_](?![\p{L}\p{N}])/gu, '$1$2').trim();
+const sentences = (s) => [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(s)].map((x) => x.segment.trim()).filter((x) => /[\p{L}\p{N}]/u.test(x));
+
+/**
+ * Split text that has been filtered and redacted into headings and paragraphs of sentences.
+ * redact is run again on each paragraph, because taking markup out can complete a name.
+ */
+function paragraphs(text, isSession, redact) {
+  const out = [], lines = text.split('\n'); let inside = 0, area = '', run = [];
+  const flush = () => {
+    const rows = run.map(readable).filter(Boolean); run = []; if (!rows.length) return;
+    const verse = rows.length > 1 && rows.every((r) => r.length <= 48);
+    const parts = verse ? redact(rows.join('\n')).split('\n').filter((x) => /[\p{L}\p{N}]/u.test(x)) : sentences(redact(rows.join(' ')));
+    if (parts.length) out.push({ area, verse, parts });
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i], atx = line.match(/^(#{1,6})[\s\u00a0]+(.*)$/), setext = !atx && line.trim() && /^ {0,3}(=+|-+)\s*$/.test(lines[i + 1] ?? '');
+    if (atx || setext) {
+      flush(); const level = atx ? atx[1].length : lines[i + 1].trim()[0] === '=' ? 1 : 2, title = plain(atx ? atx[2] : line).replace(/:$/, '').toLowerCase();
+      if (inside && level <= inside) { inside = 0; area = ''; }
+      const kind = !atx ? '' : title === 'player safe' ? title : /^for (?:the )?players$/.test(title) ? 'for players' : isSession && /^(?:premise|trailer beats)$/.test(title) ? title : '';
+      if (kind) { inside ||= level; area = kind; }
+      const shown = redact(readable(atx ? atx[2] : line)); if (shown) out.push({ heading: shown }); if (setext) i++; continue;
+    }
+    if (!line.trim() || /^\s*[-*_]{3,}\s*$/.test(line)) { flush(); continue; }
+    if (/^\s*\|/.test(line)) { flush(); if (!/^[\s|:-]+$/.test(line)) { const parts = line.split('|').map(readable).map(redact).filter((x) => /[\p{L}\p{N}]/u.test(x)); if (parts.length) out.push({ area, table: true, parts }); } continue; }
+    if (/^[\s>]*(?:[-*+]|\d+[.)])\s+/.test(line)) flush();
+    run.push(line);
+  }
+  flush(); return out;
+}
+
 // ----------------------------------------------------------------------- main
 
-export function prepare(sessionPath, { vault, format } = {}) {
+/**
+ * shown is the GM's own choice of what players may see, instead of the headings and properties:
+ *   { main: { picked, pictures }, notes: [{ note, as, unlocked, named, picked, pictures }] }
+ * note is a path in the vault. as is "cast", "threat" or "previously". picked lists sentences as "text|…",
+ * "hook|…" and so on, and pictures lists files. What is left out of an entry is suggested from the note, and
+ * an entry without unlocked: true is never opened if its note is secret. The result's pages describe
+ * every note in full, for the GM alone.
+ */
+export function prepare(sessionPath, { vault, format, shown } = {}) {
   if (!fs.existsSync(sessionPath)) throw new FatalError(`No such note: ${sessionPath}`);
   const sessionReal = fs.realpathSync(sessionPath);
   const rootGuess = vault ?? findVault(path.dirname(sessionReal));
@@ -347,6 +393,7 @@ export function prepare(sessionPath, { vault, format } = {}) {
       const b = stripGmSections(a.text);
       const c = keepPlayerSafe(b.text, MAIN.has(typeOf(note)));
       note.safe = c.text;
+      note.open = b.text;
       if (c.withheld) report.push({ note: note.name, what: 'text that is not under a player-facing heading' });
       for (const what of [...a.hidden, ...b.hidden]) report.push({ note: note.name, what });
       if (b.overrun) warnings.push('A GM Only section ran on past a higher-level heading and hid what followed; see gm-report.md.');
@@ -376,9 +423,26 @@ export function prepare(sessionPath, { vault, format } = {}) {
     return note;
   };
 
+  // The GM's own choice. A secret note stays shut until this trailer unlocks it.
+  const entries = new Map();
+  const shut = (note) => note.secret ?? (TYPES.has(typeOf(note)) ? null : 'not sorted yet');
+  const named = (note, e) => e?.named ?? !shut(note);
+  if (shown) {
+    const add = (note, e) => { if (note && note !== session && !entries.has(note)) entries.set(note, e); };
+    if (shown.notes) for (const e of shown.notes) { const note = notes.get(e?.note); if (note) add(note, { ...e, as: ['cast', 'threat', 'previously'].includes(e.as) ? e.as : MAIN.has(typeOf(note)) ? 'previously' : 'cast' }); else warnings.push('A note you had chosen isn\'t in the vault any more, so it was left out.'); }
+    else {
+      const find = (value) => { const hits = value ? resolve(noteFiles, linkTarget(value), true) : []; return hits.length === 1 ? notes.get(hits[0]) : null; };
+      add(find(first(session.data.threat)), { as: 'threat' }); add(find(first(session.data.previously)), { as: 'previously' });
+      const cast = list(session.data.featured).map(find); for (const n of cast.length ? cast : [...linksIn(session.safe)].filter((l) => l.isNote && !l.embed).map((l) => find(l.target))) if (n && !MAIN.has(typeOf(n))) add(n, { as: 'cast' });
+    }
+    for (const as of ['threat', 'previously']) if ([...entries.values()].filter((e) => e.as === as).length > 1) throw new FatalError(as === 'threat' ? 'Only one note can be the danger.' : 'Only one note can be the last session.');
+    for (const [note, e] of entries) { e.open = !note.error && !blocked(note) && (!shut(note) || e.unlocked === true); if (e.open) { clean(note); admitted.push(note); if (shut(note)) report.push({ note: note.name, what: `unlocked for this trailer (${shut(note)}); only what was picked is used` }); } else report.push({ note: note.name, what: 'whole note skipped: not unlocked' }); }
+  }
+
   let featured = list(session.data.featured);
   const bodyLinks = [...linksIn(session.safe)].filter((l) => l.isNote && !l.embed);
-  if (featured.length) {
+  if (shown) featured = [];
+  else if (featured.length) {
     for (const v of featured) admit(v, 'featured');
   } else {
     warnings.push('No "featured" list: the cast and places were guessed from the links in Premise and Trailer beats.');
@@ -390,11 +454,12 @@ export function prepare(sessionPath, { vault, format } = {}) {
       if (inside) for (const l of linksIn(line)) if (l.isNote && !l.embed) admit(l.target, 'the Premise and Trailer beats sections');
     }
   }
-  const threatValue = first(session.data.threat);
-  const threat = threatValue ? admit(threatValue, 'threat') : null;
+  const chosenAs = (as) => admitted.find((n) => entries.get(n)?.as === as) ?? null;
+  const threatValue = shown ? '' : first(session.data.threat);
+  const threat = shown ? chosenAs('threat') : threatValue ? admit(threatValue, 'threat') : null;
   if (threatValue && !threat) warnings.push('The threat is withheld. Tease it without a name, a face or any guess at what it is.');
-  const prevValue = first(session.data.previously);
-  const previously = prevValue ? admit(prevValue, 'previously') : null;
+  const prevValue = shown ? '' : first(session.data.previously);
+  const previously = shown ? chosenAs('previously') : prevValue ? admit(prevValue, 'previously') : null;
   for (const l of bodyLinks) {
     const hits = resolve(noteFiles, l.target, true);
     if (hits.length && !hits.some((h) => h === sessionFile || admitted.some((n) => n.file === h))) {
@@ -404,20 +469,21 @@ export function prepare(sessionPath, { vault, format } = {}) {
   }
 
   // Redaction: secret names must not survive in otherwise safe text ----------
-  const isSecretFile = (f) => Boolean(notes.get(f)?.secret);
+  const isSecretFile = (f) => { const n = notes.get(f), e = entries.get(n); return e?.open ? !named(n, e) : Boolean(n?.secret); };
   const secretNames = new Set();
   for (const n of notes.values()) {
-    if (!n.secret) continue;
-    for (const s of [n.name, ...list(n.data.aliases), ...list(n.data.alias), first(n.data.title)]) if (s && s.length >= 3) secretNames.add(s.normalize('NFC'));
+    const e = entries.get(n), free = e?.open && named(n, e); // its name may be shown, but not its other names
+    if (!n.secret && !(e?.open && !free)) continue;
+    for (const s of [n.name, ...list(n.data.aliases), ...list(n.data.alias), first(n.data.title)]) if (s && s.length >= 3 && !(free && norm(s) === norm(n.name))) secretNames.add(s.normalize('NFC'));
   }
-  const safeNames = [session, ...admitted].flatMap((n) => [n.name, ...list(n.data.aliases), ...list(n.data.alias)])
+  const safeNames = [session, ...admitted].filter((n) => !entries.has(n) || named(n, entries.get(n))).flatMap((n) => n.secret ? [n.name] : [n.name, ...list(n.data.aliases), ...list(n.data.alias)])
     .filter((s) => s && ![...secretNames].some((x) => norm(x) === norm(s)));
   const alternation = (names) => [...names].sort((a, b) => b.length - a.length).map((s) => escapeRe(s.normalize('NFC')).replace(/\s+/g, '\\s+')).join('|');
   const secretRe = secretNames.size
     ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${safeNames.length ? `(?<ok>${alternation(safeNames)})|` : '(?<ok>(?!))|'}(?:${alternation(secretNames)}))(?![\\p{L}\\p{N}])`, 'giu')
     : null;
 
-  const publicText = (text, where) => {
+  const publicText = (text, where, quiet) => {
     let redactions = 0;
     let s = stripGmSections(stripComments(text).text).text;
     s = s.replace(LINK, (raw) => {
@@ -428,7 +494,7 @@ export function prepare(sessionPath, { vault, format } = {}) {
     });
     s = s.normalize('NFC');
     if (secretRe) s = s.replace(secretRe, (m, ...rest) => (rest.at(-1).ok ? m : (redactions++, REDACTED)));
-    if (redactions) {
+    if (redactions && !quiet) {
       report.push({ note: where, what: `${redactions} mention${redactions > 1 ? 's' : ''} of a secret note's name redacted` });
       warnings.push(`"${where}" had a name redacted. Do not use, complete or guess at any line containing ${REDACTED}.`);
     }
@@ -437,6 +503,18 @@ export function prepare(sessionPath, { vault, format } = {}) {
 
   // Images ------------------------------------------------------------------
   const images = [];
+  const imageAt = (file, note) => {
+    let img = images.find((x) => x.source === file);
+    if (!img) {
+      // Neutral names: a file called "vex-true-form.png" is itself a spoiler.
+      img = { id: `img-${String(images.length + 1).padStart(2, '0')}`, source: file, notes: [] };
+      img.file = `images/${img.id}${path.posix.extname(file).toLowerCase()}`;
+      images.push(img);
+    }
+    const from = entries.has(note) && !named(note, entries.get(note)) ? 'a note whose name is hidden' : note.name;
+    if (!img.notes.includes(from)) img.notes.push(from);
+    return img;
+  };
   const imageFor = (note) => {
     const refs = list(note.data.image).map((v) => ({ target: linkTarget(v), hero: true }))
       .concat([...linksIn(note.safe)].filter((l) => l.embed && l.isImage).map((l) => ({ target: l.target, hero: false })));
@@ -447,14 +525,7 @@ export function prepare(sessionPath, { vault, format } = {}) {
       if (!IMAGE_EXT.has(path.posix.extname(target).toLowerCase())) { skip(`only ${[...IMAGE_EXT].join(' ')} are supported`); continue; }
       const hits = resolve(files, target, false);
       if (hits.length !== 1) { skip(hits.length ? 'several files have this name; write the folder in the link' : 'file not found'); continue; }
-      let img = images.find((x) => x.source === hits[0]);
-      if (!img) {
-        // Neutral names: a file called "vex-true-form.png" is itself a spoiler.
-        img = { id: `img-${String(images.length + 1).padStart(2, '0')}`, source: hits[0], notes: [] };
-        img.file = `images/${img.id}${path.posix.extname(hits[0]).toLowerCase()}`;
-        images.push(img);
-      }
-      if (!img.notes.includes(note.name)) img.notes.push(note.name);
+      const img = imageAt(hits[0], note);
       if (!ids.includes(img.id)) hero ? ids.unshift(img.id) : ids.push(img.id);
     }
     return ids;
@@ -475,7 +546,42 @@ export function prepare(sessionPath, { vault, format } = {}) {
     return out;
   };
 
-  const s = describe(session, SESSION_FIELDS);
+  // What the GM can pick from a note, and what is picked. Anything naming a secret can't be.
+  const pages = [];
+  const page = (note, e) => {
+    const main = note === session, type = typeOf(note), why = main ? null : shut(note);
+    const out = { note: note.file, name: note.name, type: TYPES.has(type) ? type : null, as: main ? 'main' : e.as, locked: why && !e.unlocked ? why : null, never: note.error ? 'Its properties have a mistake in them. Fix it in Obsidian first.' : blocked(note) ? 'It is marked "trailer: false".' : null, secret: Boolean(why), named: main || named(note, e), blocks: [], pictures: [] };
+    pages.push(out); if (!main && !e.open) return out;
+    const redact = (t) => publicText(t, note.name, true);
+    const props = (main ? ['stakes', 'tagline'] : ['hook', 'quote']).flatMap((k) => { const v = readable(redact(loosen(list(note.data[k]).join(' ')))); return v ? [{ kind: k, area: k, parts: [redact(v)] }] : []; });
+    const body = paragraphs(redact(loosen(note.open)), MAIN.has(type), redact), has = (area) => body.some((b) => b.area === area && b.parts?.length);
+    const start = why ? null : main ? (has('premise') ? 'premise' : 'player safe') : e.as === 'previously' ? (has('player safe') ? 'player safe' : 'premise') : props.length ? null : 'player safe';
+    const chosen = Array.isArray(e?.picked) ? new Set(e.picked) : null; out.lost = 0; const seen = new Set();
+    for (const b of [...props, ...body]) {
+      if (b.heading) { out.blocks.push({ heading: b.heading }); continue; }
+      const beats = b.area === 'trailer beats', kind = b.kind ?? 'text';
+      out.blocks.push({ kind, ...(b.verse ? { verse: true } : {}), ...(beats ? { beats } : {}), parts: b.parts.map((text) => { const key = `${kind}|${text}`, held = beats || text.includes(REDACTED); if (!held) seen.add(key); return { text, key, ...(held ? { held } : {}), picked: !held && (chosen ? chosen.has(key) : b.kind ? !why : b.area === start) }; }) });
+    }
+    if (chosen) out.lost = [...chosen].filter((k) => !seen.has(k)).length;
+    const files2 = new Map(), offer = (target, ok) => { if (/^[a-z][a-z0-9+.-]*:/i.test(target) || !IMAGE_EXT.has(path.posix.extname(target).toLowerCase())) return; const hits = resolve(files, target, false); if (hits.length === 1 && !files2.get(hits[0])) files2.set(hits[0], ok); };
+    for (const v of list(note.data.image)) offer(linkTarget(v), !why);
+    const safe = new Set([...linksIn(note.safe)].filter((l) => l.embed && l.isImage).map((l) => l.target)); for (const l of linksIn(note.open)) if (l.embed && l.isImage) offer(l.target, !why && safe.has(l.target));
+    const pics = Array.isArray(e?.pictures) ? new Set(e.pictures) : null; out.pictures = [...files2].map(([file, ok]) => ({ file, picked: pics ? pics.has(file) : ok }));
+    return out;
+  };
+  /** The same shape as describe(), from nothing but what was picked. */
+  const describePicked = (note, e) => {
+    const p = page(note, e), main = note === session, out = { name: p.named ? publicText(note.name, note.name) : '', type: p.type ?? 'other', shown: true };
+    if (main) for (const f of ['title', 'date', 'format', 'status', 'tone']) { const v = list(note.data[f]).join(' '); if (v) out[f] = publicText(v, note.name); }
+    const text = [];
+    for (const b of p.blocks) { const got = b.parts?.filter((x) => x.picked).map((x) => x.text) ?? []; if (!got.length) continue; if (b.kind === 'text') text.push(got.join(b.verse ? '\n' : ' ')); else out[b.kind] = got.join(' '); }
+    const beats = p.blocks.filter((b) => b.beats).flatMap((b) => b.parts.filter((x) => !x.text.includes(REDACTED)).map((x) => `- ${x.text}`));
+    out.text = [...(text.length && e?.as === 'previously' ? ['## Player Safe'] : text.length && main ? ['## Premise'] : []), ...text, ...(main && beats.length ? ['## Trailer beats', beats.join('\n')] : [])].join('\n\n');
+    out.images = p.pictures.filter((x) => x.picked).map((x) => imageAt(x.file, note).id); return out;
+  };
+
+  const s = shown ? describePicked(session, shown.main) : describe(session, SESSION_FIELDS);
+  if (shown) for (const [note, e] of entries) if (!e.open) page(note, e);
   s.title ||= s.name;
   s.date = s.date ? displayDate(s.date) : 'Coming soon';
   if (format) s.format = format;
@@ -486,15 +592,17 @@ export function prepare(sessionPath, { vault, format } = {}) {
   s.format = (s.format || 'campaign').toLowerCase();
   if (/^played$/i.test(s.status ?? '')) warnings.push('This session is marked as already played.');
 
-  const cast = admitted.filter((n) => n !== previously || n === threat).map((n) => ({ ...describe(n, NOTE_FIELDS), isThreat: n === threat }));
-  const previous = previously && previously !== threat ? describe(previously, ['title']) : null;
+  const cast = admitted.filter((n) => n !== previously || n === threat).map((n) => ({ ...(shown ? describePicked(n, entries.get(n)) : describe(n, NOTE_FIELDS)), isThreat: n === threat }));
+  const previous = previously && previously !== threat ? shown ? describePicked(previously, entries.get(previously)) : describe(previously, ['title']) : null;
   for (const n of cast) {
-    if (n.hook || MAIN.has(n.type)) continue;
+    if (shown || n.hook || MAIN.has(n.type)) continue;
     warnings.push(n.text ? `"${n.name}" has no hook; write one using only its text below.` : `"${n.name}" has no hook and no player-safe text. Show its name and image only, and ask the GM for a hook.`);
   }
 
   const source = { session: s, featured: cast, previously: previous, images: images.map(({ id, file, notes: from }) => ({ id, file, from })), warnings: [...new Set(warnings)] };
-  return { source, report, images, root, secretNames: [...secretNames], safeNames };
+  // Notes the main one links to, wherever the link is: the likeliest to be added next.
+  const mentions = shown ? [...new Set([...linksIn(loosen(session.open))].filter((l) => l.isNote && !l.embed).map((l) => resolve(noteFiles, l.target, true)).filter((h) => h.length === 1).map((h) => h[0]))].filter((f) => f !== sessionFile && !entries.has(notes.get(f))) : [];
+  return { source, report, images, root, secretNames: [...secretNames], safeNames, ...(shown ? { pages, mentions, file: sessionFile } : {}) };
 }
 
 function toMarkdown({ session, featured, previously, images, warnings }) {
@@ -508,8 +616,8 @@ function toMarkdown({ session, featured, previously, images, warnings }) {
     out.push('', ...(n.text ? n.text.split('\n').map((l) => (l ? `> ${l}` : '>')) : ['> (no player-safe text)']), '');
   };
   block(`${session.type === 'campaign' ? 'Campaign' : 'Session'}: ${session.title}`, session, SESSION_FIELDS.slice(1));
-  for (const n of featured) block(`${n.isThreat ? 'Threat' : n.type === 'npc' ? 'NPC' : n.type === 'pc' ? 'Player character' : n.type[0].toUpperCase() + n.type.slice(1)}: ${n.name}`, n, NOTE_FIELDS);
-  if (previously) block(`Previously: ${previously.title || previously.name}`, previously, []);
+  for (const n of featured) block(`${n.isThreat ? 'Threat' : n.type === 'npc' ? 'NPC' : n.type === 'pc' ? 'Player character' : n.type[0].toUpperCase() + n.type.slice(1)}: ${n.name || '(name hidden)'}`, n, NOTE_FIELDS);
+  if (previously) block(`Previously: ${previously.title || previously.name || '(name hidden)'}`, previously, []);
   out.push('## Images', '', ...(images.length ? images.map((i) => `- ${i.id}: ![](${i.file}) from ${i.from.join(', ')}`) : ['None. Use text cards throughout.']), '');
   return out.join('\n');
 }

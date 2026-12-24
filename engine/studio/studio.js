@@ -3,19 +3,20 @@ import { loudness, STYLES, TRACKS, VOICES } from '/engine/styles.js';
 import { count, inkRows, isLabel, readAt } from '/engine/timing.js';
 
 import { $, act, api, fill, folderPicker, h, say } from './ui.js';
+import { playersPage } from './players.js';
 import { sortPage } from './sort.js';
 import { vaultPage } from './vault.js';
 
 const main = $('#main');
-const S = { start: null, vault: null, notes: null, note: null, choice: null, view: null, scene: 0, step: 'home', undo: [], approved: false, job: null, told: [] };
+const S = { start: null, vault: null, notes: null, note: null, shown: null, choice: null, view: null, scene: 0, step: 'home', undo: [], approved: false, job: null, told: [] };
 const B = () => S.view.board, sceneNow = () => B().scenes[S.scene], minutes = (s) => s < 60 ? `${Math.round(s)} seconds` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
-const STEPS = [['note', 'Choose a note'], ['style', 'Set the style'], ['scenes', 'Shape the scenes'], ['make', 'Make the trailer']];
+const STEPS = [['note', 'Note'], ['players', 'What players see'], ['style', 'Style'], ['scenes', 'Scenes'], ['make', 'Video']];
 const trailer = async (v) => { await openVault(v); go('note'); };
-const PAGES = { home: homePage, vault: (at) => vaultPage({ start: S.start, refresh, trailer, at, sort: (v) => go('sort', v) }), sort: (at) => sortPage({ start: S.start, refresh, trailer, at, setup: (v) => go('vault', v) }), note: notePage, style: stylePage, scenes: scenesPage, make: makePage };
+const PAGES = { home: homePage, vault: (at) => vaultPage({ start: S.start, refresh, trailer, at, sort: (v) => go('sort', v) }), sort: (at) => sortPage({ start: S.start, refresh, trailer, at, setup: (v) => go('vault', v) }), note: notePage, players: () => playersPage({ vault: S.vault, note: S.note, shown: S.shown, keep: (x) => { S.shown = x; }, next: () => go('style') }), style: stylePage, scenes: scenesPage, make: makePage };
 function go(step, at) {
   silence(); say(''); S.step = step; const trailer = STEPS.some(([id]) => id === step); $('#where').textContent = trailer ? 'Make a trailer' : { vault: 'Set up a vault', sort: 'Sort your notes' }[step] ?? ''; $('#home').hidden = step === 'home';
-  fill($('#steps'), trailer && STEPS.map(([id, label], i) => h('li', {}, h('button', { disabled: id === 'style' ? !S.note : id !== 'note' && !S.view, 'aria-current': id === step ? 'step' : null, onclick: act(async () => { await settle(); go(id); }) }, `${i + 1}. ${label}`))));
-  document.body.classList.toggle('editing', step === 'scenes'); main.replaceChildren(...PAGES[step](at)); window.scrollTo(0, 0);
+  fill($('#steps'), trailer && STEPS.map(([id, label], i) => h('li', {}, h('button', { disabled: id === 'players' ? !S.note : id === 'style' ? !S.note || !S.shown?.ready : id !== 'note' && !S.view, 'aria-current': id === step ? 'step' : null, onclick: act(async () => { await settle(); go(id); }) }, `${i + 1}. ${label}`))));
+  document.body.classList.toggle('editing', step === 'scenes' || step === 'players'); main.replaceChildren(...PAGES[step](at)); window.scrollTo(0, 0);
 }
 const refresh = async () => { S.start = await api('start'); };
 async function openVault(path) { const r = await api(`notes?vault=${encodeURIComponent(path)}`); S.vault = r.vault; S.notes = r.notes; }
@@ -37,7 +38,7 @@ function notePage() {
   const pick = folderPicker({ label: 'Vault folder', value: S.vault ?? '', want: 'vault', onpick: (p, typing) => typing ? null : open(p), extra: h('button', { className: 'main', onclick: act(() => open(pick.box.value)) }, 'Open vault') });
   function list() {
     if (!S.notes) return box.replaceChildren();
-    box.replaceChildren(h('h2', {}, 'What is the trailer about?'), S.notes.length ? h('ul', { className: 'list' }, S.notes.map((n) => h('li', {}, h('button', { className: 'pick', disabled: Boolean(n.blocked), onclick: () => { S.note = n; S.choice = { ...n.suggest }; go('style'); } }, h('b', {}, n.title ? `${n.title} (${n.name})` : n.name), h('span', {}, n.blocked ?? [n.type === 'campaign' ? 'Whole campaign' : 'Session', n.date].filter(Boolean).join(' · ')))))) : h('p', {}, 'No session or campaign notes yet. Give a note the property "type: session" or "type: campaign", then open the vault again.'));
+    box.replaceChildren(h('h2', {}, 'What is the trailer about?'), S.notes.length ? h('ul', { className: 'list' }, S.notes.map((n) => h('li', {}, h('button', { className: 'pick', disabled: Boolean(n.blocked), onclick: () => { if (S.note?.path !== n.path) S.shown = null; S.note = n; S.choice = { ...n.suggest }; go('players'); } }, h('b', {}, n.title ? `${n.title} (${n.name})` : n.name), h('span', {}, n.blocked ?? [n.type === 'campaign' ? 'Whole campaign' : 'Session', n.date].filter(Boolean).join(' · ')))))) : [h('p', {}, 'No session or campaign notes yet. If this vault has imported notes, say which ones are sessions first.'), h('button', { onclick: () => go('sort', S.vault) }, 'Sort my notes')]);
   }
   list();
   return [!S.start.ffmpeg && h('div', { className: 'panel' }, h('h3', { className: 'bad' }, 'FFmpeg is missing'), h('p', {}, 'You can write and preview a trailer, but not make the video or use a voice. Install FFmpeg from ffmpeg.org/download.html, then start Patron\'s Favour again.')), h('div', { className: 'start' },
@@ -61,10 +62,10 @@ function stylePage() {
   const o = S.start, c = S.choice, n = S.note, set = (k) => (v) => { c[k] = k === 'length' ? Number(v) || null : v; if (k === 'mood' || k === 'voice') silence(); };
   return [h('section', { className: 'panel' }, h('h2', {}, n.title || n.name), h('p', { className: 'quiet' }, 'These are suggestions based on your note. Change any of them, or go straight to the draft.'),
     h('div', { className: 'choices' },
-      choose('Type', o.templates.filter((t) => t.id !== 'recap' || n.recap).map((t) => (t)), c.template, set('template')), choose('Mood', o.moods, c.mood, set('mood')), choose('Pace', o.paces, c.pace, set('pace')),
-      choose('Length', [...o.lengths.map((l) => ({ id: l, label: `About ${l} seconds`, about: 'Uses as much of your note as fits' })), { id: 0, label: 'Whatever it needs', about: 'Uses the usual amount for this type' }], c.length ?? 0, set('length')), choose('Voice', o.voices, c.voice, set('voice'))),
-    !n.recap && n.type === 'session' && h('p', { className: 'small quiet' }, 'To make a "Previously on…" recap, link the last session in this note\'s "previously" property.'),
-    h('div', { className: 'row' }, h('button', { className: 'main', onclick: act(async () => { const r = await api('new', { vault: S.vault, note: n.path, ...c }); S.told = [...r.notes.map((t) => t.replace(/Do not use.*$/, 'Lines with a hidden name were left out.')), ...(r.short ? ['Your note doesn\'t have enough player-safe text to fill the length you asked for. Add to its Premise, or feature more people and places.'] : [])]; S.withheld = r.withheld; adopt(r); S.undo = []; S.scene = 0; S.approved = false; S.start = await api('start'); go('scenes'); }) }, 'Write the first draft'), h('button', { onclick: () => listen(c.mood) }, 'Hear the music'), h('button', { onclick: () => speakSample(c.voice) }, 'Hear the voice')))];
+      choose('Type', o.templates.filter((t) => t.id !== 'recap' || S.shown?.recap).map((t) => (t)), c.template, set('template')), choose('Mood', o.moods, c.mood, set('mood')), choose('Pace', o.paces, c.pace, set('pace')),
+      choose('Length', [...o.lengths.map((l) => ({ id: l, label: `About ${l} seconds`, about: 'Uses as much of what you highlighted as fits' })), { id: 0, label: 'Whatever it needs', about: 'Uses everything you highlighted' }], c.length ?? 0, set('length')), choose('Voice', o.voices, c.voice, set('voice'))),
+    !S.shown?.recap && n.type === 'session' && h('p', { className: 'small quiet' }, 'To make a "Previously on…" recap, go back to "What players see", add your last session and highlight what happened.'),
+    h('div', { className: 'row' }, h('button', { className: 'main', onclick: act(async () => { const r = await api('new', { vault: S.vault, note: n.path, shown: S.shown.send, ...c }); S.told = [...r.notes.map((t) => t.replace(/Do not use.*$/, 'Lines with a hidden name were left out.')), ...(r.short ? ['What you highlighted isn\'t enough to fill the length you asked for. Go back to "What players see" and highlight more, or add more people and places.'] : [])]; S.withheld = r.withheld; adopt(r); S.undo = []; S.scene = 0; S.approved = false; S.start = await api('start'); go('scenes'); }) }, 'Write the first draft'), h('button', { onclick: () => listen(c.mood) }, 'Hear the music'), h('button', { onclick: () => speakSample(c.voice) }, 'Hear the voice')))];
 }
 
 // ---------------------------------------------------------------- 3. scenes

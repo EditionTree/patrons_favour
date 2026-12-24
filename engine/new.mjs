@@ -103,6 +103,7 @@ export function draft(source, name, pictures = {}, { mood = 'mysterious', pace =
   if (name === 'recap') {
     if (!previously) throw new Error('The recap template needs "previously" in the session\'s properties: a link to the last session, which must not be secret.');
     const t = sections(previously.text), lines = cut(t['player safe'] || t.premise || t['']);
+    if (!lines.length && previously.shown) throw new Error('There is nothing to recap. Go back to "What players see" and highlight something in the last session.');
     if (!lines.length) throw new Error('There is nothing to recap. In the last session\'s note, write what happened under a "## Player Safe" heading.');
     leftOut.push(...lines.slice(T.recap)); const shown = lines.slice(0, T.recap), images = pics(previously).map((i) => pictures[i].file);
     add('previously', images.length ? { effect: 'shards', images } : { effect: 'page' }, ['Previously…', ...shown.slice(0, 2)]);
@@ -113,15 +114,15 @@ export function draft(source, name, pictures = {}, { mood = 'mysterious', pace =
   notes.push(...(text['trailer beats'] ?? '').split('\n').map(tidy).filter((l) => l && !l.includes(REDACTED)));
 
   const rank = (n) => n.type === 'location' ? 0 : n.type === 'faction' ? 1 : n.type === 'pc' ? 2 : n.role?.toLowerCase() === 'ally' ? 3 : n.role?.toLowerCase() === 'villain' ? 5 : 4;
-  const cast = source.featured.filter((n) => !n.isThreat && !['session', 'campaign'].includes(n.type) && usable(n.name) && (usable(n.hook) || usable(n.quote) || pics(n).length)).sort((a, b) => rank(a) - rank(b));
-  const words = (n) => [...cut(usable(n.hook)), ...(usable(n.quote) ? cut(usable(n.quote)).map((q, i, a) => a.length === 1 ? quoted(q) : i ? i === a.length - 1 ? q.replace(/["”]*$/, '”') : q : q.replace(/^["“]*/, '“')) : [])];
+  const cast = source.featured.filter((n) => !n.isThreat && (n.shown ? usable(n.name) || n.text || pics(n).length : !['session', 'campaign'].includes(n.type) && usable(n.name)) && (n.shown || usable(n.hook) || usable(n.quote) || pics(n).length)).sort((a, b) => rank(a) - rank(b));
+  const words = (n) => [...cut(usable(n.hook)), ...(n.shown ? cut(n.text) : []), ...(usable(n.quote) ? cut(usable(n.quote)).map((q, i, a) => a.length === 1 ? quoted(q) : i ? i === a.length - 1 ? q.replace(/["”]*$/, '”') : q : q.replace(/^["“]*/, '“')) : [])];
   cast.slice(0, T.cast).forEach((n, i) => {
-    const v = look(n), lines = words(n), id = `cast-${i + 1}`; if (!lines.length) return add(id, v, [n.name]);
-    add(id, v, pace === 'fast' ? lines.slice(0, 2) : lines); scenes.at(-1).captions.push({ text: n.name, caps: true, italic: false, silent: true });
+    const v = look(n), all = words(n), id = `cast-${i + 1}`; if (!all.length) return usable(n.name) ? add(id, v, [n.name]) : scenes.push({ id, ...v, captions: [] }); const most = pace === 'fast' ? 2 : n.shown ? 4 : 99, lines = all.slice(0, most); if (n.shown) leftOut.push(...all.slice(most));
+    add(id, v, lines); if (usable(n.name)) scenes.at(-1).captions.push({ text: n.name, caps: true, italic: false, silent: true });
   });
-  const missed = cast.slice(T.cast).map((n) => n.name);
-  let turn = -1; const foe = source.featured.find((n) => n.isThreat && usable(n.name));
-  if (foe) { const l = words(foe), at = scenes.length; if (add('threat', look(foe), l.length ? l : [foe.name])) { turn = at; Object.assign(scenes[at], sound('threat')); } }
+  const missing = cast.slice(T.cast), missed = missing.map((n) => n.name || 'someone unnamed');
+  let turn = -1; const foe = source.featured.find((n) => n.isThreat && (usable(n.name) || (n.shown && words(n).length)));
+  if (foe) { const every = words(foe), l = foe.shown ? every.slice(0, 4) : every, at = scenes.length; leftOut.push(...every.slice(l.length)); if (add('threat', look(foe), l.length ? l : [foe.name])) { turn = at; Object.assign(scenes[at], sound('threat')); } }
   if (usable(s.stakes) && T.stakes !== false) { const at = scenes.length; add('stakes', plain(behind(main)), cut(s.stakes)); if (turn < 0 && scenes.length > at) turn = at; }
   if (usable(s.tagline)) {
     const rows = inkRows(usable(s.tagline)); if (rows) scenes.push({ id: 'tagline', effect: 'ink', captions: [{ text: rows }] }); else story('tagline', s, cut(s.tagline), 2);
@@ -129,7 +130,7 @@ export function draft(source, name, pictures = {}, { mood = 'mysterious', pace =
   const title = usable(s.title) || usable(s.name); if (!title) throw new Error('The title contains the name of a secret note. Change "title" in the note.');
   if (scenes[0] && turn !== 0) Object.assign(scenes[0], sound('open'));
   scenes.push({ id: 'title', effect: 'title', title, ...(T.subtitle ? { subtitle: T.subtitle } : {}), ...(usable(s.date) ? { date: usable(s.date) } : {}), ...(main ? { backdrop: main } : {}), ...sound('title') });
-  const unused = [...leftOut, ...missed.flatMap((n) => words(cast.find((c) => c.name === n)))];
+  const unused = [...leftOut, ...missing.flatMap(words)];
   const board = { fps: 30, style: mood, pace, ...(turn > 0 ? { turn: scenes[turn].id } : {}), ...(notes.length ? { notes } : {}), ...(unused.length ? { unused } : {}), scenes: scenes.map((x) => timed(x, pace)) };
   return { board: score(board), leftOut, missed };
 }
@@ -156,11 +157,12 @@ export function suggest(data) {
 }
 
 const slug = (t) => t.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'trailer';
-export function create(note, { template, out, vault, mood, pace, length, voice } = {}) {
+export function create(note, { template, out, vault, mood, pace, length, voice, shown } = {}) {
   for (const [what, v, of] of [['mood', mood, STYLES], ['pace', pace, PACES], ['voice', voice, VOICES]]) if (v && !Object.hasOwn(of, v)) throw new Error(`There is no ${what} called "${v}". Choose from: ${Object.keys(of).join(', ')}.`);
   if (length != null && !(length >= 15 && length <= 300)) throw new Error(`The length must be from 15 to 300 seconds, such as ${LENGTHS.join(', ')}.`);
   if (template && !Object.hasOwn(TEMPLATES, template)) throw new Error(`There is no template called "${template}". Choose from: ${Object.keys(TEMPLATES).join(', ')}.`);
-  const result = filter(note, { vault }), { session } = result.source, best = suggest(session), name = template ?? best.template, opts = { mood: mood ?? best.mood, length }; opts.pace = pace ?? paceFor(opts.mood, name);
+  const result = filter(note, { vault, shown }), { session } = result.source, best = suggest(session), name = template ?? best.template, opts = { mood: mood ?? best.mood, length }; opts.pace = pace ?? paceFor(opts.mood, name);
+  if (shown && !length) opts.limits = { premise: 99, cast: 99, recap: 99 }; // everything the GM picked
   const dir = path.resolve(out ?? path.join('trailer-output', `${slug(usable(session.title) || 'trailer')}-${name}`));
   if (fs.existsSync(dir) && (!fs.statSync(dir).isDirectory() || fs.readdirSync(dir).length)) throw new Error(`${dir} already has something in it, and your edits may be there. Use --out to name a new folder.`);
   let real = dir; const tail = []; while (!fs.existsSync(real)) { tail.unshift(path.basename(real)); real = path.dirname(real); } const rel = path.relative(result.root, path.join(fs.realpathSync(real), ...tail)), inVault = rel.split(path.sep);
@@ -168,6 +170,7 @@ export function create(note, { template, out, vault, mood, pace, length, voice }
   if (inVault[0] !== '..' && !path.isAbsolute(rel) && !inVault.some((p) => p.startsWith('trailer-output'))) throw new Error('That folder is inside your vault, so its copies would be mistaken for notes. Choose one outside the vault, or call it trailer-output.');
   draft(result.source, name, {}, opts); // fails here, before anything is written, if the template can't be filled
   write(result, dir); fs.writeFileSync(path.join(dir, 'withheld.json'), JSON.stringify(withheldList(result.secretNames, result.safeNames)) + '\n');
+  if (shown) fs.writeFileSync(path.join(dir, 'player-view.json'), JSON.stringify({ vault: result.root, note: result.file, shown }, null, 2) + '\n');
   const problems = [], pictures = {};
   for (const i of result.images) { const size = pictureSize(path.join(dir, i.file)); if (size?.every((n) => n > 0)) pictures[i.id] = { file: i.file, size, map: /map/i.test(path.basename(i.source)) }; else problems.push(`${i.file} can't be read as a picture, so it wasn't used.`); }
   const d = draftToLength(result.source, name, pictures, opts); if (voice) d.board.voice = voice; const file = path.join(dir, 'trailer.json'); fs.writeFileSync(file, JSON.stringify(d.board, null, 2) + '\n');

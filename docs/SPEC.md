@@ -39,32 +39,37 @@ All three share the same steps:
 |---|---|
 | Spoiler filter | works, tested |
 | Vault templates | works, tested |
+| Choosing what players see, sentence by sentence | works, tested on invented notes |
 | Sorting imported notes, with undo | works, tested on invented notes |
 | Campaign dashboard | works, checked in Obsidian 1.16.2 on Linux |
-| Storyboard file, checker, 12 effects, sound mix, render | works, tested on Linux only |
+| Storyboard file, checker, 12 effects, sound mix, render | works, tested on Linux and Windows |
 | Local narrator and whisper | works; an optional download with its own Python |
 | Notes to storyboard, with four templates | works, tested on the example vault only |
-| Start page, vault setup and trailer Studio in the browser | works, tested on Linux only |
+| Start page, vault setup and trailer Studio in the browser | works, tested on Linux and Windows |
 | Chat prompt | **missing** |
 | Windows installer | works, tested on GitHub's Windows machine |
 | Mac | **not tested**, no installer |
 | `/trailer` skill | still uses the old seven-beat, one-shot workflow |
 
-## Milestones
+## Roadmap
 
-**1. Works without AI, from the command line.** Built; waiting for a GM to try it. `new` picks a template (session intro, recap, campaign promo or one-shot) and fills it from the player-safe notes. The checker refuses any withheld name used on screen. The vault comes with a dashboard: one board that links to everything, with the details kept in their own notes.
-*Done when a GM with no AI turns the example vault into a video using only the README.*
+Built so far: trailers without AI from the command line, the start page and Studio, vault setup with a dashboard, sorting imported notes, and the Windows installer.
 
-**2. Studio.** *Built.* A page served from the user's own computer: pick a type, mood, pace, length and voice, edit and reorder scenes with a live preview, click a picture to place its lamps, record or generate a voice, check for spoilers, render. Not tested on Windows or Mac yet.
-*Done when the same GM never has to open the JSON file.*
+| Phase | What it adds | Done when |
+|---|---|---|
+| **1. Player view** (0.3), built | choose what players may see in your notes, inside the app | an imported note makes a full trailer without editing it in Obsidian |
+| **2. Scene toolkit** (0.4) | about 16 props, about 12 new sounds and your own, four transitions, CC0 music beside the credited tracks | all can be added to a scene and previewed |
+| **3. Real campaign** (0.5) | the GM's own notes, then two or three other GMs, then fixes; timed on an ordinary PC | they finish a trailer without help |
+| **4. Optional AI help** (0.6) | a prompt to paste into any chatbot, `AGENTS.md`, and `/trailer` rewritten to use the same commands | two AIs from different companies each write a storyboard that passes the checker, and the app still works without one |
+| **5. Restyle** (0.7) | the look and layout of the app | the GM is happy to show it off |
+| **6. Launch** (1.0) | signing, a showcase trailer, licences checked, the repository made public | a stranger installs it and makes a trailer |
 
-**3. Any AI.** A prompt file for chat windows, `AGENTS.md` for agents, and `/trailer` rewritten to interview, storyboard and revise with the same commands.
-*Done when two AIs from different companies, and one local model, each write a storyboard that passes the checker.*
+Rules for every phase:
 
-**4. Easy to install.** A Windows installer with everything inside, built and tried out on a Windows machine by GitHub. Each version is a GitHub release. Still to do: Mac, and a signing certificate to avoid the Windows warning.
-*Done when someone who doesn't write code installs it without help.*
-
-**5. Public release.** Tested on two real campaigns with different moods, credits and licences checked, example trailers, then the repository goes public.
+- It stays free. Nothing may depend on a paid service or an API key.
+- New pictures and sounds must be made here or CC0, so nobody has to credit them. The Kevin MacLeod music (CC BY 4.0) stays, with its credit added automatically.
+- No official D&D logos, art or monsters.
+- Mac has no phase yet. It is untested.
 
 ## Known limits
 
@@ -80,11 +85,12 @@ An Obsidian plugin, AI-generated pictures or video, hosting, accounts and paymen
 
 ## Decided
 
+- A secret note can be unlocked for one trailer. Nothing in it is picked for the GM, its name stays hidden until allowed, and the note isn't changed.
 - The pages are designed for a PC: a monitor, mouse and keyboard. Phones are not a target.
 - One download, two tools on one start page: set up a vault, and make a trailer. Each works without the other. They share the note properties and the spoiler rules, so they stay in one repository.
 - It is called Patron's Favour. File and folder names leave out the apostrophe.
 - Version one is for tabletop GMs only.
-- The browser form (milestone 2) must be in the first public release.
+- The browser form must be in the first public release.
 - Vault setup includes a campaign dashboard, built on Obsidian's own features so nobody has to install a plugin.
 
 ## Decisions needed

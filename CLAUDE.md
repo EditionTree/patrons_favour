@@ -10,6 +10,7 @@ These outrank everything else.
 - When making a trailer, work only from `player-safe-source.md`. Don't read the vault or `gm-report.md`.
 - If the filter is unsure about something, it must hide it. Any change to the filter needs a test that tries to leak a secret.
 - Don't commit real session notes, or trailers made from them, unless the GM asks. `examples/` is invented.
+- In the Studio, the GM picks what players see (`shown` in `prepare_source.mjs`, page in `engine/studio/players.js`). Only text that has been through the filter may be offered. A secret note opens only with `unlocked: true`, for that trailer alone, with nothing picked and its name hidden. That is the GM's decision, and the only exception to "skip secret notes". `tests/players.test.mjs` tries to leak through it; add to it with any change.
 - Use images from the vault only. Never generate them.
 
 ## Where this is going
