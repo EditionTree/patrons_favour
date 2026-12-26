@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { dataFolder } from './connect.mjs';
 import { openBrowser, studio } from './studio.mjs';
 
 const { env, platform } = process, PORT = 47613;
@@ -20,7 +21,7 @@ const answers = (url) => new Promise((ok) => { try { http.get(url, { timeout: 20
 function writable(dirs) { for (const d of dirs) { if (!d) continue; try { fs.mkdirSync(d, { recursive: true }); const t = path.join(d, `.test-${process.pid}`); fs.writeFileSync(t, ''); fs.rmSync(t); return d; } catch { /* try the next */ } } throw new Error('Patron\'s Favour can\'t save files in your Videos folder or its own.'); }
 
 export async function app() {
-  const data = env.DM_DATA || (platform === 'win32' && env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'Patrons Favour') : path.join(os.homedir(), '.patrons-favour')), note = path.join(data, 'open.json'); fs.mkdirSync(data, { recursive: true });
+  const data = dataFolder(), note = path.join(data, 'open.json'); fs.mkdirSync(data, { recursive: true });
   const show = (url) => { const exe = browser(); if (!exe) { openBrowser(url); return null; } return spawn(exe, [`--app=${url}`, `--user-data-dir=${path.join(data, 'window')}`, '--no-first-run', '--no-default-browser-check', '--disable-background-mode', '--window-size=1600,1000', ...(env.DM_WINDOW_ARGS ? env.DM_WINDOW_ARGS.split(' ') : [])], { stdio: 'ignore' }).on('error', () => openBrowser(url)); };
   let old; try { old = JSON.parse(fs.readFileSync(note, 'utf8')).url; } catch { /* not open */ } if (old && await answers(old)) { show(old)?.unref(); return; }
   const videos = env.DM_VIDEOS || path.join(os.homedir(), 'Videos'), out = writable([path.join(videos, 'Patrons Favour'), path.join(data, 'Trailers')]);

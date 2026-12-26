@@ -1,7 +1,8 @@
 // The start page, and the trailer Studio. Vault setup is in vault.js.
 import { cues, SOUNDS } from '/engine/sounds.js';
 import { FREE, loudness, STYLES, TRACKS, VOICES } from '/engine/styles.js';
-import { count, inkRows, isLabel, readAt } from '/engine/timing.js';
+import { LOOKS, canInk, mist, setLook, setPicture } from '/engine/looks.js';
+import { inkRows, isLabel, readAt } from '/engine/timing.js';
 
 import { die, waiting as loading } from './die.js';
 import { $, act, api, fill, folderPicker, h, say, stars } from './ui.js';
@@ -31,7 +32,7 @@ function homePage() {
   return [h('div', { className: 'home' }, h('div', { className: 'mark' }, h('img', { src: '/engine/studio/mark.webp', alt: '' })), h('div', { className: 'tools' }, h('p', { className: 'patron' }, 'Your patron grants two favours.'),
     tool('Make a trailer', 'Turn a session or campaign note into a video for your players.', ['Intros, recaps, promos and one-shot teasers', 'Your own words and pictures, with music and an optional voice', 'Keeps your GM secrets out'], true, 'note'),
     tool('Set up a vault', 'Get your campaign organised in Obsidian.', ['Folders, templates and a dashboard', 'For a new campaign or a vault you already have', 'Sorts notes you\'ve imported, such as from OneNote'], false, 'vault'),
-    h('p', { className: 'small quiet' }, 'Each tool works without the other. Everything stays on this computer.')))];
+    h('p', { className: 'small quiet' }, `Each tool works without the other. Everything stays on this computer${S.start.ai ? ', unless you let your own AI help' : ''}.`)))];
 }
 
 // ------------------------------------------------------------------ 1. note
@@ -45,7 +46,7 @@ function notePage() {
   }
   list();
   return [!S.start.ffmpeg && h('div', { className: 'panel' }, h('h3', { className: 'bad' }, 'FFmpeg is missing'), h('p', {}, 'You can write and preview a trailer, but not make the video or use a voice. Install FFmpeg from ffmpeg.org/download.html, then start Patron\'s Favour again.')), h('div', { className: 'start' },
-    h('section', { className: 'panel' }, h('h2', {}, 'Your Obsidian vault'), h('p', { className: 'quiet' }, 'Making a trailer only reads your vault. It never changes a note, and nothing leaves this computer.'),
+    h('section', { className: 'panel' }, h('h2', {}, 'Your Obsidian vault'), h('p', { className: 'quiet' }, 'Making a trailer only reads your vault. It never changes a note, and your notes stay on this computer.'),
       pick.row, pick.browse, recent.length > 0 && h('p', { className: 'small', style: 'margin-top:12px' }, 'Recent: ', recent.map((v) => [h('button', { className: 'link', onclick: act(() => open(v)) }, v), h('br')])), S.start.example && !S.notes && h('p', { className: 'small', style: 'margin-top:12px' }, 'New here? ', h('button', { className: 'link', onclick: act(() => open(S.start.example)) }, 'Try it with the example vault')), h('div', { style: 'margin-top:24px' }, box)),
     h('section', { className: 'panel' }, h('h2', {}, 'Carry on with one'), S.start.projects.length ? h('ul', { className: 'list' }, S.start.projects.map((p) => h('li', {}, h('button', { className: 'pick', onclick: act(async () => { adopt(await api('open', { id: p.id })); S.told = []; S.undo = []; S.scene = 0; go('scenes'); }) }, h('b', {}, p.title), h('span', {}, `${new Date(p.changed).toLocaleDateString()} · ${p.id}`))))) : h('p', { className: 'quiet' }, 'Trailers you make will be listed here.')))].filter(Boolean);
 }
@@ -73,8 +74,6 @@ function stylePage() {
 }
 
 // ---------------------------------------------------------------- 3. scenes
-const LOOKS = { room: ['Picture, slow camera move', 1], float: ['Picture floating in the dark', 1], page: ['Old page', 0], flow: ['Picture that swirls (sea, sky, magic)', 1], figure: ['Figure of light (needs a drawing on black)', 1], shards: ['Broken pieces of pictures', 1], mist: ['Mist over dark water', 0], corridor: ['Winding stone corridor', 0], shaft: ['Falling down a shaft', 0], eyes: ['Eyes in the dark', 0], ink: ['Written by hand as you watch', 0] };
-const EXTRA = ['image', 'images', 'backdrop', 'lights', 'camera', 'mask', 'opening', 'centre', 'speed', 'swirl', 'flashes', 'flashAt', 'clockwise', 'side', 'scale', 'coldAt', 'dustAt', 'vein', 'stone', 'tint', 'seed', 'where', 'openAt', 'closeAt', 'colour', 'pupil'];
 let stage, desk = {}, version = 0, saving = null;
 function adopt(v) { S.view = v; }
 const keep = () => { S.undo.push(JSON.stringify(B())); if (S.undo.length > 60) S.undo.shift(); if (desk.undo) desk.undo.disabled = false; };
@@ -84,7 +83,15 @@ let waiting = new Set(), flush = null;
 async function settle() { flush?.(); while (saving) await saving; }
 function save(changed, redraw) {
   version++; S.approved = false; if (changed === 'all') waiting = 'all'; else if (waiting !== 'all') changed.forEach((x) => waiting.add(x));
-  if (redraw) paint(); saving ??= (async () => { try { while (true) { const at = version, what = waiting; waiting = new Set(); const r = await api('save', { board: B(), changed: what === 'all' ? 'all' : [...what] }); if (at === version) { adopt(r); break; } if (what === 'all') waiting = 'all'; else if (waiting !== 'all') what.forEach((x) => waiting.add(x)); } } finally { saving = null; } await fresh(redraw); })().catch((e) => say(e.message, true)); return saving;
+  if (redraw) paint(); saving ??= (async () => { try { while (true) { const at = version, what = waiting; waiting = new Set(); const r = await api('save', { board: B(), base: S.view.rev, changed: what === 'all' ? 'all' : [...what] }); if (at === version) { adopt(r); break; } S.view.rev = r.sent; if (what === 'all') waiting = 'all'; else if (waiting !== 'all') what.forEach((x) => waiting.add(x)); } } finally { saving = null; } await fresh(redraw); })().catch((e) => say(e.message, true)); return saving;
+}
+/** The GM's own AI changed the trailer. Finish anything being typed, then show the new version, with a step to undo it. */
+async function changed({ rev, what }) {
+  if (!S.view) return; let r; do { await settle(); r = await api('project'); } while (flush || saving);
+  const typing = desk.editor?.contains(document.activeElement) && document.activeElement, boxes = () => [...desk.editor.querySelectorAll('input, textarea, select, button')], n = typing ? boxes().indexOf(typing) : -1, scene = sceneNow()?.id, caret = typing && 'selectionStart' in typing ? typing.selectionStart : null;
+  if (S.view.rev < rev) keep(); adopt(r); S.approved = false; const at = B().scenes.findIndex((s) => s.id === scene); S.scene = at < 0 ? Math.min(S.scene, B().scenes.length - 1) : at;
+  if (S.step === 'make') go('make'); if (S.step === 'scenes') { player.stop(); paint(); if (n >= 0 && at >= 0) { const box = boxes()[n]; box?.focus(); if (caret != null) try { box.setSelectionRange(caret, caret); } catch { /* not a text box */ } } styleBar(); helper(); await fresh(); }
+  say(`Your AI: ${what}`);
 }
 const edit = (f, changed, redraw = true) => { flush?.(); keep(); f(B()); return save(changed, redraw); };
 async function look(change) { flush?.(); keep(); await settle(); adopt(await api('look', change)); S.approved = false; paint(); await fresh(); }
@@ -117,21 +124,34 @@ const words = (s) => s.effect === 'title' ? s.title : (s.captions ?? []).filter(
 function facts() { const v = S.view; desk.facts?.replaceChildren(h('b', {}, minutes(v.seconds)), ` · ${v.board.scenes.length} scenes`, h('span', { className: 'small quiet keys' }, 'Space plays the scene. ↑ and ↓ change scene. Ctrl+Z undoes. Drag a scene to move it.'), ...v.errors.map((e) => h('p', { className: 'bad small' }, `Fix: ${e}`)), ...v.warnings.map((e) => h('p', { className: 'small quiet' }, `Check: ${e}`))); v.board.scenes.forEach((s, i) => { const c = desk.cards?.[i]; if (c) { c.querySelector('.time').textContent = `${s.seconds.toFixed(1)} s`; c.querySelector('.words').textContent = words(s); } }); if (desk.length) desk.length.textContent = `${sceneNow()?.seconds.toFixed(1)} seconds, set by the words and the pace`; voiceBar(); }
 
 function scenesPage() {
-  const o = S.start, b = B(); desk = {}; stage = h('iframe', { title: 'Preview', src: '/engine/page.html', tabIndex: -1 }); const wait = loading('Drawing your scenes…');
+  desk = {}; stage = h('iframe', { title: 'Preview', src: '/engine/page.html', tabIndex: -1 }); const wait = loading('Drawing your scenes…');
   stage.addEventListener('load', async () => { const d = stage.contentDocument, st = d.createElement('style'); st.textContent = 'html,body{height:100%;overflow:hidden}canvas{width:100%!important;height:100%!important;display:block}'; d.head.append(st); for (let i = 0; i < 200 && !stage.contentWindow?.draw; i++) await new Promise((r) => setTimeout(r, 50)); stage.contentWindow.redraw = () => { still(); thumbs(); }; dragProps(stage, { ready: () => S.step === 'scenes' && !player.on, scene: () => S.scene, still, moved: (k, x, y) => edit((b) => { Object.assign(b.scenes[S.scene].props[k], { x, y }); }, []) }); try { await stage.contentWindow.ready; still(); thumbs(); } catch (e) { say(e.message, true); } finally { wait.remove(); } });
   desk.play = h('button', { className: 'main', onclick: () => player.on ? halt() : player.start(S.scene, S.scene) }, 'Play scene'); desk.all = h('button', { onclick: () => player.on ? halt() : player.start(0, B().scenes.length - 1) }, 'Play all');
   desk.undo = h('button', { disabled: !S.undo.length, onclick: act(async () => { await settle(); const x = S.undo.pop(); if (!x) return; S.view.board = JSON.parse(x); S.scene = Math.min(S.scene, B().scenes.length - 1); await save([], true); go('scenes'); }) }, 'Undo');
   desk.list = h('ol', { className: 'scenes', 'aria-label': 'Scenes' }); dragging(desk.list); desk.editor = h('div'); desk.facts = h('div'); desk.voice = h('div'); desk.more = h('div'); desk.has = h('div', { className: 'has' });
-  desk.time = h('input', { type: 'range', min: 0, step: .05, className: 'time-bar', 'aria-label': 'Look through the trailer', oninput: (e) => seek(Number(e.target.value)) }); desk.now = h('span', { className: 'small quiet now' }); const same = (label, id) => ({ id: '', label: `Same as mood (${label})` });
-  const bar = () => h('div', { className: 'bar' }, choose('Mood', o.moods, b.style, act2((v) => look({ style: v }).then(() => go('scenes'))), false), choose('Pace', o.paces, b.pace, act2((v) => look({ pace: v })), false), choose('Voice', o.voices, b.voice ?? 'none', act2((v) => look({ voice: v })), false), choose('Between scenes', o.transitions.map((t) => ({ ...t, label: t.id === STYLES[b.style ?? 'mysterious'].join ? `${t.label} (suits this mood)` : t.label })), b.transition ?? 'fade', act2((v) => look({ transition: v })), false));
-  const [one, two] = STYLES[b.soundtrack ?? b.style ?? 'mysterious'].tracks.map((t) => TRACKS[t]), tracks = { opening: `“${one}” throughout`, second: `“${two}” throughout`, free: `“${FREE[STYLES[b.soundtrack ?? b.style ?? 'mysterious'].free]}” throughout, no credit needed`, blend: 'Blend from the first to the second', cut: 'Change suddenly at the turning point' };
-  const adjust = h('details', { open: true }, h('summary', {}, 'More about music and lettering'), h('div', { className: 'bar' }, choose('Lettering', [same(o.fonts.find((f) => f.id === STYLES[b.style ?? 'mysterious'].font).label), ...o.fonts], b.font ?? '', act2((v) => look({ font: v || null })), false), choose('Music from', [same(STYLES[b.style ?? 'mysterious'].label), ...o.moods.map((m) => ({ id: m.id, label: m.label }))], b.soundtrack ?? '', act2((v) => look({ soundtrack: v || null }).then(() => go('scenes'))), false), choose('Which music', o.flows.map((f) => ({ ...f, label: tracks[f.id] ?? f.label })), b.flow ?? (new Set(b.music?.map((m) => m.file)).size > 1 ? 'cut' : 'opening'), act2((v) => look({ flow: v })), false), choose('Start and end', o.ends, b.ends ?? 'normal', act2((v) => look({ ends: v })), false)));
+  desk.time = h('input', { type: 'range', min: 0, step: .05, className: 'time-bar', 'aria-label': 'Look through the trailer', oninput: (e) => seek(Number(e.target.value)) }); desk.now = h('span', { className: 'small quiet now' });
+  desk.style = h('div'); desk.ai = h('div'); styleBar(); helper();
   const told = S.told.length > 0 && h('details', { className: 'panel', open: true }, h('summary', {}, 'About this draft'), S.told.map((t) => h('p', { className: 'small' }, t)), h('button', { className: 'link', onclick: () => { S.told = []; go('scenes'); } }, 'Dismiss'));
   const page = [h('div', { className: 'editor' }, h('div', { className: 'desk' }, desk.list,
     h('div', { className: 'middle' }, h('div', { className: 'stage' }, stage, wait), h('div', { className: 'row controls' }, desk.play, desk.all, desk.time, desk.now, desk.undo), desk.has,
-      h('section', { className: 'panel' }, h('h3', {}, 'Whole trailer'), bar(), adjust, desk.voice), told),
+      h('section', { className: 'panel' }, h('h3', {}, 'Whole trailer'), desk.style, desk.voice), desk.ai, told),
     h('div', { className: 'side' }, desk.editor, desk.more)), h('div', { className: 'foot' }, desk.facts, h('button', { className: 'main', onclick: act(async () => { await settle(); go('make'); }) }, 'Next →')))];
   paint(); facts(); return page;
+}
+/** Mood, pace, voice, music and lettering, for the whole trailer. */
+function styleBar() {
+  const o = S.start, b = B(), open = desk.style.querySelector('details')?.open ?? true, same = (label) => ({ id: '', label: `Same as mood (${label})` });
+  const bar = () => h('div', { className: 'bar' }, choose('Mood', o.moods, b.style, act2((v) => look({ style: v }).then(() => go('scenes'))), false), choose('Pace', o.paces, b.pace, act2((v) => look({ pace: v })), false), choose('Voice', o.voices, b.voice ?? 'none', act2((v) => look({ voice: v })), false), choose('Between scenes', o.transitions.map((t) => ({ ...t, label: t.id === STYLES[b.style ?? 'mysterious'].join ? `${t.label} (suits this mood)` : t.label })), b.transition ?? 'fade', act2((v) => look({ transition: v })), false));
+  const [one, two] = STYLES[b.soundtrack ?? b.style ?? 'mysterious'].tracks.map((t) => TRACKS[t]), tracks = { opening: `“${one}” throughout`, second: `“${two}” throughout`, free: `“${FREE[STYLES[b.soundtrack ?? b.style ?? 'mysterious'].free]}” throughout, no credit needed`, blend: 'Blend from the first to the second', cut: 'Change suddenly at the turning point' };
+  const adjust = h('details', { open }, h('summary', {}, 'More about music and lettering'), h('div', { className: 'bar' }, choose('Lettering', [same(o.fonts.find((f) => f.id === STYLES[b.style ?? 'mysterious'].font).label), ...o.fonts], b.font ?? '', act2((v) => look({ font: v || null })), false), choose('Music from', [same(STYLES[b.style ?? 'mysterious'].label), ...o.moods.map((m) => ({ id: m.id, label: m.label }))], b.soundtrack ?? '', act2((v) => look({ soundtrack: v || null }).then(() => go('scenes'))), false), choose('Which music', o.flows.map((f) => ({ ...f, label: tracks[f.id] ?? f.label })), b.flow ?? (new Set(b.music?.map((m) => m.file)).size > 1 ? 'cut' : 'opening'), act2((v) => look({ flow: v })), false), choose('Start and end', o.ends, b.ends ?? 'normal', act2((v) => look({ ends: v })), false)));
+  fill(desk.style, bar(), adjust);
+}
+/** Letting the GM's own AI work on this trailer: what it will see, and what it has changed. */
+function helper() {
+  if (!S.start.ai) return; const { on, changes } = S.view.ai, share = (x) => act(async () => { await settle(); adopt(await api('share', { on: x })); helper(); });
+  fill(desk.ai, h('section', { className: 'panel' }, h('h3', {}, 'Help from your own AI'), on
+    ? [h('p', { className: 'small' }, 'Your AI can see and change this trailer until you stop it or close the app. Ask it in its own window. Each change appears here.'), changes.length > 0 && h('ul', { className: 'heard' }, [...changes].reverse().map((c) => h('li', {}, h('span', {}, c.what), h('button', { 'aria-label': `Undo: ${c.what}`, onclick: act(async () => { await settle(); keep(); adopt(await api('takeback', { id: c.id })); S.approved = false; go('scenes'); }) }, 'Undo')))), h('button', { onclick: share(false) }, 'Stop sharing')]
+    : [h('p', { className: 'small' }, 'If you use Claude Desktop, it can help with this trailer: tighten words, reorder scenes, and add props and sounds. You can undo anything it does.'), h('p', { className: 'small' }, h('b', {}, 'What it will see: '), 'the words and pictures in this trailer, and the text you chose for players. These go to the company that makes your AI. It can\'t see your vault, a locked note, or what was held back.'), h('p', { className: 'small quiet' }, 'If your AI can also open your vault another way, such as through an Obsidian plugin, it may already know your secrets. Check its words before you share the trailer.'), h('button', { onclick: share(true) }, 'Let my AI help')]));
 }
 const act2 = (f) => async (v) => { try { await f(v); } catch (e) { say(e.message, true); go('scenes'); } };
 function showScene(i) { player.stop(); S.scene = i; marks(); editor(); still(); }
@@ -157,7 +177,7 @@ function paint() {
   desk.list.replaceChildren(...desk.cards); marks(); editor(); extras();
 }
 const newId = () => { const have = new Set(B().scenes.map((s) => s.id)); let i = 1; while (have.has(`extra-${i}`)) i++; return `extra-${i}`; };
-function addScene(text) { const id = newId(), L = STYLES[B().style] ?? STYLES.mysterious, n = B().scenes.filter((s) => s.effect === 'mist').length, at = Math.min(S.scene + 1, B().scenes.length - 1); return edit((b) => { b.scenes.splice(at, 0, { id, effect: 'mist', tint: L.tints[n % L.tints.length], seed: n, seconds: 4, captions: [{ text, at: 1 }] }); if (b.unused) { const u = b.unused.indexOf(text); if (u >= 0) b.unused.splice(u, 1); if (!b.unused.length) delete b.unused; } S.scene = at; }, [id]); }
+function addScene(text) { const id = newId(), n = B().scenes.filter((s) => s.effect === 'mist').length, at = Math.min(S.scene + 1, B().scenes.length - 1); return edit((b) => { b.scenes.splice(at, 0, { id, effect: 'mist', ...mist(b, n), seconds: 4, captions: [{ text, at: 1 }] }); if (b.unused) { const u = b.unused.indexOf(text); if (u >= 0) b.unused.splice(u, 1); if (!b.unused.length) delete b.unused; } S.scene = at; }, [id]); }
 function extras() { const { unused = [], notes = [] } = B(); desk.more.replaceChildren(h('section', { className: 'panel' }, h('h3', {}, 'Add a scene after this one'), h('div', { className: 'row' }, h('button', { onclick: () => addScene('New words') }, 'New scene')), unused.length > 0 && h('details', { open: true }, h('summary', {}, `From your note, not used yet (${unused.length})`), h('ul', { className: 'list' }, unused.map((t) => h('li', { className: 'row' }, h('button', { 'aria-label': `Add: ${t}`, onclick: () => addScene(t) }, 'Add'), h('span', { className: 'grow' }, t))))), notes.length > 0 && h('details', { open: true }, h('summary', {}, 'Trailer beats you wrote'), h('ul', {}, notes.map((t) => h('li', {}, t)))))); }
 
 function editor() {
@@ -181,12 +201,12 @@ function editor() {
   if (s.effect === 'title') { const put = (k) => (x, v) => { if (v.trim() || k === 'title') x[k] = v; else delete x[k]; }; show('Title card', [text('Title', s.title, put('title')), text('Line underneath', s.subtitle, put('subtitle')), text('Date', s.date, put('date')), s.credit && h('p', { className: 'small quiet' }, s.credit), arrives], [pictures('Picture behind the title', s.backdrop, (x, p) => { if (p) x.backdrop = p; else delete x.backdrop; }, true)]); return; }
   const isInk = s.effect === 'ink', lines = (s.captions ?? []).map((c, k) => [c, k]), label = lines.find(([c]) => isLabel(c)), clean = (v) => isInk ? inkRows(v.replace(/\n/g, ' ')) ?? v.replace(/\n/g, ' ') : v;
   const line = ([c, k], n) => h('div', { className: 'line' }, h('label', {}, h('span', {}, `Words ${n + 1}`), h('textarea', { rows: 2, value: isInk ? c.text.replace(/\n/g, ' ') : c.text, oninput: typing((x, v) => { x.captions[k].text = clean(v); }) })), h('div', { className: 'row', style: 'margin-top:8px' }, B().voice && B().voice !== 'none' && recorder(me, k), lines.filter(([x]) => !isLabel(x)).length > 1 && h('button', { onclick: () => edit((b) => { mine(b).captions.splice(k, 1); }, [me]) }, 'Remove these words')));
-  const lookList = Object.entries(LOOKS).map(([id, [name, pic]]) => ({ id, label: name, off: (pic && !S.view.pictures.length) || (id === 'ink' && (lines.filter(([c]) => !isLabel(c)).length > 1 || !inkRows(words(s)))) }));
-  const swap = (id) => edit((b) => { const x = mine(b), was = x.effect, pic = x.image ?? x.backdrop ?? x.images?.[0] ?? S.view.pictures[0]; for (const k of EXTRA) delete x[k]; x.effect = id; if (id === 'shards') x.images = S.view.pictures.slice(0, 6); else if (LOOKS[id][1] || (id === 'page' && x.image)) x.image = pic; if (id === 'mist') { const L = STYLES[b.style] ?? STYLES.mysterious; x.tint = L.tints[S.scene % L.tints.length]; x.seed = S.scene; } if (id === 'ink') x.captions = x.captions.filter((c) => !isLabel(c)).map((c) => ({ text: inkRows(c.text.replace(/\n/g, ' ')) ?? c.text, at: 1, ...(c.voice ? { voice: c.voice, recorded: c.recorded } : {}) })); else if (was === 'ink') for (const c of x.captions) { c.text = c.text.replace(/\n/g, ' '); delete c.perLetter; } }, [me]);
+  const lookList = Object.entries(LOOKS).map(([id, [name, pic]]) => ({ id, label: name, off: (pic && !S.view.pictures.length) || (id === 'ink' && !canInk(s)) }));
+  const swap = (id) => edit((b) => setLook(b, mine(b), S.scene, id, S.view.pictures), [me]);
   const showsPicture = LOOKS[s.effect]?.[1] || s.effect === 'page';
   show(`Scene ${i + 1}`, [label && text('Name shown above', label[0].text, (x, v) => { x.captions[label[1]].text = v || ' '; }), lines.filter(([c]) => !isLabel(c)).map(line), (B().voice ?? 'none') === 'none' && h('p', { className: 'small quiet' }, 'To record these words or have them read out, choose a voice under "Whole trailer".'), !isInk && h('button', { onclick: () => edit((b) => { const x = mine(b); (x.captions ??= []).push({ text: 'More words', at: 1 }); }, [me]) }, 'Add more words'), desk.length, arrives],
     [choose('What we see', lookList, s.effect, swap, false),
-      s.effect === 'shards' ? pictures('Pictures', s.images, (x, p) => { const a = x.images ?? []; x.images = a.includes(p) ? a.filter((y) => y !== p) : [...a, p]; if (!x.images.length) x.images = [p]; }) : showsPicture ? pictures('Picture', s.image, (x, p) => { for (const k of ['lights', 'camera', 'opening', 'mask', 'centre', 'flashAt']) delete x[k]; if (p) x.image = p; else delete x.image; }, s.effect === 'page') : null, s.effect === 'room' && lamps(s, mine)]);
+      s.effect === 'shards' ? pictures('Pictures', s.images, (x, p) => { const a = x.images ?? []; x.images = a.includes(p) ? a.filter((y) => y !== p) : [...a, p]; if (!x.images.length) x.images = [p]; }) : showsPicture ? pictures('Picture', s.image, setPicture, s.effect === 'page') : null, s.effect === 'room' && lamps(s, mine)]);
   desk.length.textContent = `${s.seconds.toFixed(1)} seconds, set by the words and the pace`;
 }
 function pictures(label, value, pick, none) {
@@ -232,7 +252,7 @@ function makePage() {
 }
 function making() {
   if (S.step !== 'make') return; const v = S.view, busy = S.job?.state === 'running', kind = S.job?.kind, needVoice = v.speak > 0;
-  const go1 = h('button', { className: 'main', disabled: !S.approved || busy || v.errors.length > 0 || !S.start.ffmpeg, onclick: act(async () => { try { await job(await api('render', {})); S.landed = true; } finally { S.view = await api('project'); making(); } }) }, v.video ? 'Make it again' : 'Make the trailer');
+  const go1 = h('button', { className: 'main', disabled: !S.approved || busy || v.errors.length > 0 || !S.start.ffmpeg, onclick: act(async () => { try { await job(await api('render', { rev: S.view.rev })); S.landed = true; } finally { S.view = await api('project'); making(); } }) }, v.video ? 'Make it again' : 'Make the trailer');
   if (busy && kind === 'render') { fill(makeBox, stars(), progress(true)); return; }
   const pleased = v.video && !v.video.stale, roll = S.landed; S.landed = false;
   fill(makeBox, stars(), pleased ? h('div', { className: 'pleased', role: 'status' }, die(88, 20, roll), h('div', {}, h('h2', {}, 'Your patron is pleased'), h('p', { className: 'quiet' }, 'Your trailer is ready.'))) : h('h2', {}, 'Make the trailer'), ...v.errors.map((e) => h('p', { className: 'bad' }, `Fix: ${e}`)), !S.start.ffmpeg && h('p', { className: 'bad' }, 'Install FFmpeg first, from ffmpeg.org/download.html.'), needVoice && h('p', {}, `${v.speak} lines have no voice yet. Go back to the scenes and press "Read the lines", or carry on without them.`),
@@ -241,6 +261,7 @@ function making() {
     v.video && !busy && h('div', { style: 'margin-top:20px' }, v.video.stale && h('p', { className: 'bad' }, 'You have changed the scenes since this video was made.'), h('video', { controls: true, src: `/trailer.mp4?at=${v.video.made}` }), h('div', { className: 'row' }, h('a', { href: '/trailer.mp4?save', download: 'trailer.mp4' }, h('button', { className: 'main', tabIndex: -1 }, 'Save the video')), h('button', { onclick: act(() => api('reveal', {})) }, 'Show in folder'), h('span', { className: 'small quiet' }, `Also in ${v.folder}`))), h('p', { className: 'small quiet', style: 'margin:16px 0 0' }, 'Share only the video. The other files in that folder contain spoilers.'));
 }
 window.addEventListener('beforeunload', (e) => { if (saving || S.job?.state === 'running') e.preventDefault(); });
-new EventSource('/api/alive'); // tells the program that its window is still open
+const alive = new EventSource('/api/alive'); // tells the program that its window is still open
+let queue = Promise.resolve(); alive.addEventListener('changed', (e) => { queue = queue.then(() => changed(JSON.parse(e.data))).catch((x) => say(x.message, true)); });
 main.append(loading('Opening…'));
 try { S.start = await api('start'); S.job = await api('job'); go('home'); } catch (e) { main.replaceChildren(h('p', { className: 'bad' }, e.message)); }

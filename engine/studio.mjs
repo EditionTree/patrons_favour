@@ -11,6 +11,8 @@ import { dashboard, newVault } from '../skills/trailer/scripts/setup_vault.mjs';
 import { prepare as filter, parseNote, secretReason } from '../skills/trailer/scripts/prepare_source.mjs';
 import { ffmpeg, hasFfmpeg } from './ffmpeg.mjs';
 import * as narrator from './narrator.mjs';
+import { answer, hush, NotAllowed } from './ai.mjs';
+import { merge } from './merge.mjs';
 import { create, restyle, suggest, TEMPLATES } from './new.mjs';
 import { score } from './score.mjs';
 import { lastSort, listNotes, readNote, sortNotes, undoSort } from './sort.mjs';
@@ -59,31 +61,61 @@ const documents = () => [process.env.DM_DOCUMENTS, process.env.OneDrive && path.
 const EXAMPLE = path.join(ENGINE, '../examples/vault');
 
 /** present(n) is told how many pages are open each time that changes. */
-export function studio({ out = path.resolve('trailer-output'), data = out, log = () => {}, present = () => {} } = {}) {
-  const pages = new Set();
+export function studio({ out = path.resolve('trailer-output'), data = out, keys = data, log = () => {}, present = () => {}, ai = process.env.DM_AI === '1' } = {}) {
+  const pages = new Set(), tellPages = (what, value) => { for (const r of pages) r.write(`event: ${what}\ndata: ${JSON.stringify(value)}\n\n`); };
+  // Every saved storyboard gets a number, so a page that was open while an AI made a change can be caught up without losing either.
+  let rev = 0; const past = new Map(), mark = (b) => { past.set(++rev, { project, text: JSON.stringify(b) }); if (past.size > 80) past.delete(past.keys().next().value); return rev; };
+  // The trailer an AI may work on, the key it uses, and the changes it has made. All gone when the program closes.
+  let shared = null, pass = null, aiChanges = [];
   const token = randomBytes(24).toString('hex'), prefs = path.join(out, 'studio.json'); let project = null, job = null;
   const lengths = new Map();
   /** Seconds of sound in a recording. Browser recordings don't say, so it is decoded and counted. */
   const seconds = (root, file) => { const f = inside(root, file); if (!f) return 0; const key = `${f}|${fs.statSync(f).mtimeMs}`; if (!lengths.has(key)) { try { lengths.set(key, ffmpeg(['-i', f, '-vn', '-ac', '1', '-ar', '8000', '-f', 'f32le', '-']).length / 32000); } catch { lengths.set(key, 0); } } return lengths.get(key); };
   const file = () => path.join(project, 'trailer.json');
   const need = () => { if (!project) throw new Refused('Open a trailer first.', 409); return project; };
-  const board = () => readJson(file(), null) ?? (() => { throw new Refused('trailer.json is missing or damaged.'); })();
+  const board = () => { const b = readJson(file(), null); if (!b || typeof b !== 'object') throw new Refused('trailer.json is missing or damaged.'); if (Array.isArray(b.scenes)) b.scenes.forEach((s, i) => { if (s) s.id ??= `scene-${i + 1}`; }); return b; };
   const measured = (b) => (c) => c.voice && b.voice && b.voice !== 'none' ? seconds(project, c.voice) : 0;
   const pictures = () => { const dir = path.join(project, 'images'); return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /\.(png|jpe?g|webp|gif)$/i.test(f)).sort().map((f) => `images/${f}`) : []; };
   /** Sounds the GM added, with how long each one is. */
   const sounds = () => { const dir = path.join(project, 'sounds'); return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => Object.values(HEARD).includes(path.extname(f).toLowerCase())).sort().map((f) => ({ file: `sounds/${f}`, seconds: seconds(project, `sounds/${f}`) })) : []; };
   function view() {
     const b = board(), p = prepare(b, project), { errors, warnings } = check(p), video = path.join(project, 'trailer.mp4');
-    return { board: b, folder: project, seconds: p.seconds, starts: p.board.scenes.map((s) => s.start), errors, warnings, pictures: pictures(), sounds: sounds(), speak: narrator.toSpeak(b).filter((c) => c.voice !== narrator.spokenFile(c, b)).length, video: fs.existsSync(video) ? { made: fs.statSync(video).mtimeMs, stale: fs.statSync(video).mtimeMs < fs.statSync(file()).mtimeMs } : null };
+    return { board: b, rev, ai: { on: shared === project, changes: aiChanges.map(({ id, what }) => ({ id, what })) }, folder: project, seconds: p.seconds, starts: p.board.scenes.map((s) => s.start), errors, warnings, pictures: pictures(), sounds: sounds(), speak: narrator.toSpeak(b).filter((c) => c.voice !== narrator.spokenFile(c, b)).length, video: fs.existsSync(video) ? { made: fs.statSync(video).mtimeMs, stale: fs.statSync(video).mtimeMs < fs.statSync(file()).mtimeMs } : null };
   }
-  /** Save an edited storyboard. Scenes named in changed get new timings; the music is laid again to fit. */
-  function save({ board: b, changed = [] }) {
+  /** Work out the timings, voices and music of an edited storyboard. Scenes named in changed get new timings; the music is laid again to fit. */
+  function fit(b, changed = []) {
     if (!b || !Array.isArray(b.scenes) || !b.scenes.length) throw new Refused('That storyboard has no scenes.');
     if (b.scenes.some((s) => !s || typeof s !== 'object' || !Object.hasOwn(NEEDS, s.effect) || (s.captions != null && (!Array.isArray(s.captions) || s.captions.some((c) => typeof c?.text !== 'string'))) || [s.props, s.sounds].some((x) => x != null && (!Array.isArray(x) || x.some((y) => !y || typeof y !== 'object'))))) throw new Refused('That storyboard has a scene the Studio can\'t read.');
     for (const s of b.scenes) for (const c of s.captions ?? []) if (narrator.isSpoken(c.voice) && c.voice !== narrator.spokenFile(c, b)) delete c.voice; // read out in other words, or another voice
     const all = changed === 'all', heard = measured(b); b.scenes = b.scenes.map((s) => all || changed.includes(s.id) ? timed(s, b.pace, heard) : s);
-    score(b); writeJson(file(), b); return view();
+    return score(b);
   }
+  /** Save an edited storyboard. base is the number of the one the page started from. If an AI has changed the trailer since, both sets of changes are kept. */
+  function save({ board: b, changed = [], base }) {
+    let sent; if (base != null) {
+      const was = past.get(base); if (!was || was.project !== project) throw new Refused('Another trailer has been opened since. Open this one again from the start page.', 409);
+      if (!Array.isArray(b?.scenes)) throw new Refused('That storyboard has no scenes.'); const now = rev; sent = mark(b);
+      if (base !== now) { const m = merge(JSON.parse(was.text), b, board()); b = m.board; changed = changed === 'all' || m.changed === 'all' ? 'all' : [...new Set([...changed, ...m.changed])]; }
+    }
+    fit(b, changed); writeJson(file(), b); mark(b); return { ...view(), sent };
+  }
+  const restyled = (b, choices) => { for (const [k, v] of Object.entries(choices)) if (k === 'style' && v) restyle(b, v); else if (v === null) delete b[k]; else b[k] = v; return b; };
+  /** What the AI's tools can reach. Everything they do goes through the same checks as the GM's own edits. */
+  const forAi = {
+    view, idle: () => idle(), root: () => project, restyled,
+    edit(what, change) {
+      idle(); const was = board(), b = structuredClone(was), changed = change(b); fit(b, changed); if (JSON.stringify(b) === JSON.stringify(was)) return { view: view() };
+      const old = new Set(check(prepare(was, project)).errors), wrong = check(prepare(b, project)).errors.find((e) => !old.has(e)); if (wrong) throw new Refused(wrong);
+      writeJson(file(), b); mark(b); const id = (aiChanges.at(-1)?.id ?? 0) + 1; aiChanges.push({ id, what, before: was, after: b }); if (aiChanges.length > 40) aiChanges.shift(); tellPages('changed', { rev, what }); return { view: view(), change: id };
+    },
+    undo(id) { const r = takeBack(id); tellPages('changed', { rev, what: `Took back: ${r.what}` }); return r; },
+  };
+  /** Take back one of the AI's changes, and keep whatever the GM or the AI did to other scenes since. */
+  function takeBack(id) {
+    idle(); const i = id == null ? aiChanges.length - 1 : aiChanges.findIndex((c) => c.id === id), c = aiChanges[i]; if (!c) throw new Refused('That change isn\'t there to undo.');
+    const m = merge(c.after, c.before, board()); fit(m.board, m.changed); writeJson(file(), m.board); mark(m.board); aiChanges.splice(i, 1); return { what: c.what, view: view() };
+  }
+  const passFile = path.join(keys, 'ai.json'), unshare = () => { if (pass) try { fs.rmSync(passFile, { force: true }); } catch { /* the key in it no longer works */ } shared = pass = null; };
   function begin(kind, work) {
     if (job?.state === 'running') throw new Refused('Something is already being made. Wait for it, or stop it.', 409);
     const j = job = { id: randomUUID(), kind, state: 'running', percent: 0, text: 'Starting', notes: [], child: null };
@@ -109,8 +141,9 @@ export function studio({ out = path.resolve('trailer-output'), data = out, log =
   const options = (o) => Object.entries(o).map(([id, { label, about }]) => ({ id, label, about }));
   const NAMES = { intro: 'Session intro', recap: 'Previously on…', promo: 'Campaign promo', oneshot: 'One-shot teaser' };
 
+  const opened = () => { mark(board()); };
   const GET = {
-    start: () => ({ templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: NAMES[id], about: t.about })), moods: options(STYLES).map((m) => ({ ...m, font: STYLES[m.id].font })), paces: options(PACES), voices: options(VOICES), fonts: options(FONTS), flows: options(FLOWS), transitions: options(TRANSITIONS), ends: options(ENDS), lengths: LENGTHS, needs: NEEDS, vaults: (readJson(prefs, {}).vaults ?? []).filter((v) => fs.existsSync(v)), projects: projects(), out, documents: documents(), example: fs.existsSync(EXAMPLE) ? EXAMPLE : null, slash: path.sep, ffmpeg: hasFfmpeg(), narrator: narrator.installed() }),
+    start: () => ({ templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: NAMES[id], about: t.about })), moods: options(STYLES).map((m) => ({ ...m, font: STYLES[m.id].font })), paces: options(PACES), voices: options(VOICES), fonts: options(FONTS), flows: options(FLOWS), transitions: options(TRANSITIONS), ends: options(ENDS), lengths: LENGTHS, needs: NEEDS, vaults: (readJson(prefs, {}).vaults ?? []).filter((v) => fs.existsSync(v)), projects: projects(), out, documents: documents(), example: fs.existsSync(EXAMPLE) ? EXAMPLE : null, slash: path.sep, ffmpeg: hasFfmpeg(), narrator: narrator.installed(), ai }),
     folder: (q) => { const f = folder(q.get('path')); const drives = process.platform === 'win32' && path.dirname(f) === f ? 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((d) => `${d}:\\`).filter((d) => fs.existsSync(d) && d !== f) : []; let list; try { list = fs.readdirSync(f, { withFileTypes: true }); } catch { throw new Refused(`This computer won't let me look in ${f}.`); } return { path: f, up: path.dirname(f) === f ? null : path.dirname(f), vault: fs.existsSync(path.join(f, '.obsidian')), folders: [...drives.map((d) => ({ name: d, path: d, vault: false })), ...list.filter((e) => e.isDirectory() && !/^[.$]/.test(e.name)).map((e) => ({ name: e.name, path: path.join(f, e.name), vault: fs.existsSync(path.join(f, e.name, '.obsidian')) }))].sort((a, b) => b.vault - a.vault || a.name.localeCompare(b.name)) }; },
     notes: (q) => { const v = vaultAt(q.get('vault')); if (path.relative(EXAMPLE, v)) remember(v); return { vault: v, notes: notesIn(v) }; },
     plan: (q) => { const v = vaultAt(q.get('vault')); return { vault: v, files: dashboard(v, { title: titled(q.get('title')), dry: true }) }; },
@@ -142,14 +175,14 @@ export function studio({ out = path.resolve('trailer-output'), data = out, log =
       const v = folder(body.vault), note = listed(v, body.note), shown = body.shown ? choice(body.shown) : undefined;
       const title = filter(note.path, { vault: v, shown }).source.session.title, base = `${title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'trailer'}-${body.template ?? note.suggest.template}`;
       let dir = path.join(out, base); for (let i = 2; fs.existsSync(dir); i++) dir = path.join(out, `${base}-${i}`);
-      const r = create(note.path, { vault: v, out: dir, template: body.template, mood: body.mood, pace: body.pace, length: body.length ?? undefined, voice: body.voice ?? 'none', shown }); project = r.dir; return { ...view(), notes: [...r.problems, ...r.warnings], short: Boolean(body.length && r.project.seconds < body.length * .8), withheld: r.withheld };
+      const r = create(note.path, { vault: v, out: dir, template: body.template, mood: body.mood, pace: body.pace, length: body.length ?? undefined, voice: body.voice ?? 'none', shown }); project = r.dir; aiChanges = []; opened(); return { ...view(), notes: [...r.problems, ...r.warnings], short: Boolean(body.length && r.project.seconds < body.length * .8), withheld: r.withheld };
     },
-    open: (_, body) => { const p = projects().find((x) => x.id === body.id); if (!p) throw new Refused('That trailer isn\'t there any more.', 404); project = path.join(out, p.id); return view(); },
+    open: (_, body) => { const p = projects().find((x) => x.id === body.id); if (!p) throw new Refused('That trailer isn\'t there any more.', 404); const next = path.join(out, p.id); if (next !== project) aiChanges = []; project = next; opened(); return view(); },
     save: (_, body) => (need(), idle(), save(body)),
     look: (_, body) => {
       need(); idle(); const b = board(), of = { style: STYLES, pace: PACES, voice: VOICES, font: FONTS, soundtrack: STYLES, flow: FLOWS, ends: ENDS, transition: TRANSITIONS };
-      for (const [k, v] of Object.entries(body)) { if (!Object.hasOwn(of, k) || (v !== null && !Object.hasOwn(of[k], v))) throw new Refused('That isn\'t one of the choices.'); if (k === 'style' && v) restyle(b, v); else if (v === null) delete b[k]; else b[k] = v; }
-      return save({ board: b, changed: 'all' });
+      for (const [k, v] of Object.entries(body)) if (!Object.hasOwn(of, k) || (v !== null && !Object.hasOwn(of[k], v))) throw new Refused('That isn\'t one of the choices.');
+      return save({ board: restyled(b, body), changed: 'all' });
     },
     voice: (q, body, raw, type) => {
       need(); idle(); const b = board(), s = b.scenes.find((x) => x.id === q.get('scene')), c = s?.captions?.[Number(q.get('line'))]; if (!c) throw new Refused('That line isn\'t there any more.');
@@ -160,7 +193,13 @@ export function studio({ out = path.resolve('trailer-output'), data = out, log =
     sound: (q, _, raw, type) => { need(); const ext = HEARD[type]; if (!ext || !raw?.length) throw new Refused('Use a WAV, MP3, M4A, OGG or FLAC sound.'); const name = `sounds/mine-${randomBytes(5).toString('hex')}${ext}`; fs.mkdirSync(path.join(project, 'sounds'), { recursive: true }); fs.writeFileSync(path.join(project, name), raw); if (seconds(project, name) < .05) { fs.rmSync(path.join(project, name)); throw new Refused('There is no sound in that file, or it can\'t be read. Try a WAV or MP3.'); } return { sound: name, sounds: sounds() }; },
     install: () => begin('install', (t) => narrator.install(t)),
     speak: () => { need(); const b = board(); if (!narrator.toSpeak(b).length) throw new Refused('Choose a computer voice first.'); if (!narrator.installed()) throw new Refused('Set up the computer voice first.'); return begin('speak', async (t) => { t.log('Reading the lines'); await narrator.speak(b, project, t); save({ board: b, changed: 'all' }); }); },
-    render: () => { need(); const { errors } = view(); if (errors.length) throw new Refused(errors[0]); const target = file(); return begin('render', (t) => { t.log('Opening the drawing board'); return narrator.run(process.execPath, [path.join(ENGINE, 'cli.mjs'), 'render', target], { onStart: t.onStart, onLine: (l) => { const p = l.match(/^\s*(\d+)%/); if (p) t.percent(p[1] * .95); else if (/^Check:/.test(l)) t.note(l.slice(7)); else if (!/^Done/.test(l)) t.log(l.trim()); } }); }); },
+    /** Let the GM's own AI work on this trailer, or stop it. Each time gives a new key. */
+    share: (_, body) => {
+      need(); unshare(); if (body.on !== true) return view(); if (!ai) throw new Refused('This isn\'t ready yet.');
+      const key = randomBytes(24).toString('hex'); fs.mkdirSync(keys, { recursive: true }); fs.rmSync(passFile, { force: true }); fs.writeFileSync(passFile, JSON.stringify({ url: `http://127.0.0.1:${server.address().port}`, key }), { mode: 0o600 }); pass = key; shared = project; return view();
+    },
+    takeback: (_, body) => { need(); return takeBack(Number(body.id)).view; },
+    render: (_, body) => { need(); if (body.rev != null && body.rev !== rev) throw new Refused('The trailer has changed since you checked it. Read it through again first.', 409); const { errors } = view(); if (errors.length) throw new Refused(errors[0]); const target = file(); return begin('render', (t) => { t.log('Opening the drawing board'); return narrator.run(process.execPath, [path.join(ENGINE, 'cli.mjs'), 'render', target], { onStart: t.onStart, onLine: (l) => { const p = l.match(/^\s*(\d+)%/); if (p) t.percent(p[1] * .95); else if (/^Check:/.test(l)) t.note(l.slice(7)); else if (!/^Done/.test(l)) t.log(l.trim()); } }); }); },
     reveal: () => { const f = path.join(need(), 'trailer.mp4'); if (!fs.existsSync(f)) throw new Refused('Make the trailer first.'); reveal(f); return {}; },
     stop: () => { if (job?.state === 'running') { job.state = 'stopped'; job.text = 'Stopped'; job.child?.kill(); } return status(); },
   };
@@ -173,13 +212,19 @@ export function studio({ out = path.resolve('trailer-output'), data = out, log =
     r.writeHead(head['content-range'] ? 206 : 200, { ...head, 'content-length': size ? b - a + 1 : 0 }); if (!size || q.method === 'HEAD') return r.end(); fs.createReadStream(f, { start: a, end: b }).on('error', () => r.destroy()).pipe(r);
   }
   const body = (q) => new Promise((ok, bad) => { const parts = []; let n = 0; q.on('data', (d) => { n += d.length; if (n > 60e6) { bad(new Refused('That file is too big. The limit is 60 MB.', 413)); q.pause(); } else parts.push(d); }); q.on('end', () => ok(Buffer.concat(parts))); q.on('error', bad); });
-  const same = (a) => { const x = Buffer.from(String(a ?? '')), y = Buffer.from(token); return x.length === y.length && timingSafeEqual(x, y); };
+  const same = (a, b = token) => { const x = Buffer.from(String(a ?? '')), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
   const server = http.createServer(async (q, r) => {
     const reply = (code, value) => { r.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }); r.end(JSON.stringify(value)); };
     try {
       const { port } = server.address(), url = new URL(q.url, `http://127.0.0.1:${port}`), p = decodeURIComponent(url.pathname), home = `http://127.0.0.1:${port}`;
       // Another site can't reach this by pointing its own name here, or by posting to it from a page.
       if (q.headers.host !== `127.0.0.1:${port}` || (q.headers.origin && q.headers.origin !== home)) return reply(403, { error: 'Not allowed.' });
+      // An AI's key opens this and nothing else, and the page's key doesn't open it.
+      if (p === '/ai') {
+        if (q.method !== 'POST' || q.headers.origin || !pass || !same(/^Bearer (\w+)$/.exec(q.headers.authorization ?? '')?.[1], pass) || shared !== project) return reply(403, { error: 'Not allowed.' });
+        let a; try { a = JSON.parse(await body(q)); } catch { throw new Refused('That request was garbled.'); } if (!pass || shared !== project) return reply(403, { error: 'Not allowed.' });
+        try { return reply(200, await answer(a?.name, a?.input, forAi)); } catch (e) { if (!(e instanceof Refused) && !(e instanceof NotAllowed)) { log(e); return reply(400, { error: 'Patron\'s Favour couldn\'t do that. Tell the GM, and try something simpler.' }); } return reply(400, { error: hush(e.message) }); }
+      }
       if (p === '/' && same(url.searchParams.get('key'))) { r.writeHead(302, { location: '/', 'set-cookie': `studio${port}=${token}; HttpOnly; SameSite=Strict; Path=/`, 'referrer-policy': 'no-referrer' }); return r.end(); }
       if (!same(new RegExp(`(?:^|; )studio${port}=([^;]*)`).exec(q.headers.cookie ?? '')?.[1])) { r.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' }); return r.end('Open Patron\'s Favour with the link shown in its window.'); }
       if (p === '/api/alive' && q.method === 'GET') { r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); r.write(':\n\n'); pages.add(r); present(pages.size); r.on('close', () => { pages.delete(r); present(pages.size); }); return; }
@@ -196,7 +241,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, log =
       if (!f) return reply(404, { error: 'There is nothing here.' }); send(q, r, f);
     } catch (e) { if (r.headersSent) return r.destroy(); if (!(e instanceof Refused) && !e.message) log(e); reply(e.status ?? 400, { error: e.message }); }
   });
-  return { server, token, watching: () => pages.size, stop: () => { POST.stop(); server.close(); server.closeAllConnections?.(); }, listen: (port = 0) => new Promise((ok, bad) => server.once('error', bad).listen(port, '127.0.0.1', () => ok(`http://127.0.0.1:${server.address().port}/?key=${token}`))) };
+  return { server, token, watching: () => pages.size, stop: () => { unshare(); POST.stop(); server.close(); server.closeAllConnections?.(); }, listen: (port = 0) => new Promise((ok, bad) => server.once('error', bad).listen(port, '127.0.0.1', () => ok(`http://127.0.0.1:${server.address().port}/?key=${token}`))) };
 }
 /** Show a file in the computer's own file browser. */
 function reveal(file) {

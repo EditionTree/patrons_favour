@@ -11,7 +11,7 @@ import { score } from '../engine/score.mjs';
 import { check, ENGINE, prepare } from '../engine/storyboard.mjs';
 import { studio } from '../engine/studio.mjs';
 import { FLOWS, FREE, loudness, FONTS, moodFor, PACES, STYLES, TRACKS, VOICES } from '../engine/styles.js';
-import { isLabel, timed } from '../engine/timing.js';
+import { isLabel, readAt, timed } from '../engine/timing.js';
 
 const VAULT = fileURLToPath(new URL('../examples/vault', import.meta.url)), tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 const SECRET = fs.readdirSync(VAULT, { recursive: true }).filter((f) => f.endsWith('.md')).flatMap((f) => { const t = fs.readFileSync(path.join(VAULT, f), 'utf8'); return [...t.matchAll(/%%([\s\S]*?)%%/g)].map((m) => m[1]).concat([...t.matchAll(/^## GM Only\n([\s\S]*?)(?=^## |(?![\s\S]))/gm)].map((m) => m[1])); }).flatMap((t) => t.split(/[\n.!?]+/)).map((t) => t.replace(/[*_[\]!>#-]/g, '').trim()).filter((t) => t.length > 18);
@@ -41,6 +41,9 @@ test('a note suggests its own mood and pace', () => {
 test('a scene grows to fit a recording, and words stay up long enough to read', () => {
   const s = { id: 'a', effect: 'mist', captions: [{ text: 'One two three four five.', voice: 'voice/x.wav' }, { text: 'Six.' }] };
   for (const pace of Object.keys(PACES)) { const a = timed(s, pace), b = timed(s, pace, (c) => c.voice ? 9 : 0); assert.ok(b.seconds > a.seconds + 3); assert.ok(b.captions[1].at >= b.captions[0].at + 9); assert.ok(a.captions[0].until - a.captions[0].at >= 1.9); assert.deepEqual(timed(a, pace), a, 'timing twice changes nothing'); }
+});
+test('eyes have time to open, and the still shows them open', () => {
+  for (const pace of Object.keys(PACES)) for (const text of ['Hush.', 'Nobody told the children what the scratching under the floorboards really was.']) { const s = timed({ id: 'a', effect: 'eyes', captions: [{ text }] }, pace), at = readAt(s); assert.ok(s.seconds >= 4.5); assert.ok(at > s.seconds * .5 + 1 && at < s.seconds - 1.05, `${pace} ${at} of ${s.seconds}`); assert.deepEqual(timed(s, pace), s); }
 });
 /** Where each piece of music is, in seconds from the start: [file, from, to, m]. */
 const laid = (b) => { const at = {}; let t = 0; for (const s of b.scenes) { at[s.id] = t; t += s.seconds; } return b.music.map((m) => [m.file.slice(8), at[m.scene] + m.at, at[m.scene] + m.at + m.seconds, m]); };

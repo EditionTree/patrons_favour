@@ -48,7 +48,8 @@ All of them share the same steps:
 | Local narrator and whisper | works; an optional download with its own Python |
 | Notes to storyboard, with four templates | works, tested on the example vault only |
 | Start page, vault setup and trailer Studio in the browser | works, tested on Linux and Windows |
-| Connecting your own AI, and a prompt for other chatbots | **missing**, planned for 0.4 |
+| Connecting your own AI | first two steps of [the plan](#plan-for-04-connect-your-own-ai) built, hidden until it's finished |
+| A prompt for other chatbots | **missing**, planned for 0.4 |
 | Windows installer | works, tested on GitHub's Windows machine |
 | Mac | **not tested**, no installer |
 | `/trailer` skill | still uses the old seven-beat, one-shot workflow |
@@ -81,7 +82,7 @@ The GM connects the Claude they already use to Patron's Favour, much as a plugin
 
 **What Claude can do:**
 
-- read the trailer: its scenes, words, mood, and the props, sounds and effects there are to choose from
+- read the trailer: its scenes, words, mood, and the props, sounds and effects there are to choose from. It isn't shown the GM's planning notes ("Trailer beats").
 - change it: write or tighten lines, reorder scenes, set the mood, and add props, sounds and transitions
 - draw an effect that isn't in the app, such as eyes, a creeping shadow or a rune that lights up
 - look at a still of a scene, to check its own work
@@ -97,8 +98,8 @@ The GM connects the Claude they already use to Patron's Favour, much as a plugin
 
 **Build order:**
 
-1. The connector, reading only: Claude can describe the trailer and suggest changes.
-2. Edits, shown live in the preview, each with its own undo.
+1. The connector, reading only: Claude can describe the trailer and suggest changes. **Built.**
+2. Edits, shown live in the preview, each with its own undo. **Built.** Both are hidden in the app until step 4, and have been tested with a stand-in for Claude Desktop, not Claude Desktop itself.
 3. Drawn effects. This is the largest part, and the one that gives everyone what used to need a programmer.
 4. The **Connect your AI** page, tested on Windows with a real Claude account.
 5. A prompt to copy into any other chatbot, with a box to paste its answer back, for people whose AI can't connect.

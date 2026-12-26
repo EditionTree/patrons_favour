@@ -35,11 +35,13 @@ function laid(scene, pace = 'slow', voiceSeconds = () => 0) {
   });
   const top = Math.min(...lines.map((c) => c.y ?? (low ? 850 : 510)), lines.length ? Infinity : 850);
   for (const c of all) if (isLabel(c)) { c.at = tenth(P.lead * .4); c.y = lines.length ? top - 115 : 850; if (page) { c.size = 58; delete c.colour; delete c.spacing; if (s.image) { c.x = 200; delete c.place; } else { c.place = 'centre'; delete c.x; } } else { c.size = 54; c.colour = 'brass'; c.spacing = 4; delete c.x; delete c.place; } if (slow) delete c.pace; else c.pace = P.word; }
-  if (!lines.length) at = P.lead + 2.5; s.seconds = tenth(at - P.gap + P.tail); return s;
+  if (!lines.length) at = P.lead + 2.5; s.seconds = tenth(at - P.gap + P.tail);
+  if (s.effect === 'eyes') s.seconds = Math.max(4.5, s.seconds); return s; // time for them to open, blink and stare
 }
-/** The moment a scene's last words have all appeared: the best one for a still picture. */
+/** The best moment of a scene for a still picture: once its last words have all appeared, or while its eyes are open. */
 export function readAt(s) {
   if (s.effect === 'title') return s.seconds * .72;
+  if (s.effect === 'eyes') { const a = s.openAt ?? s.seconds * .5, b = s.closeAt ?? s.seconds - 1; if (b > a) return a + (b - a) * .85; } // while they are open
   const done = Math.max(0, ...(s.captions ?? []).map((c) => c.at + (s.effect === 'ink' ? c.text.length * (c.perLetter ?? .1) + .4 : (count(c.text) - 1) * (c.pace ?? .34) + 1.6)));
   return done ? Math.max(0, Math.min(done, s.seconds - Math.max(.6, s.fadeOut ?? .8) - .05)) : s.seconds * .6;
 }
