@@ -1,5 +1,7 @@
 // Props and sounds for one scene of the trailer Studio.
 import { ARRIVALS, MOST, PROPS, shapes, SIZES, SPOTS, spotFor } from '/engine/props.js';
+import { LIMIT, nameOf } from '/engine/drawing.js';
+import { READY } from '/engine/ready.js';
 import { SOUNDS, WHEN } from '/engine/sounds.js';
 import { act, h } from './ui.js';
 
@@ -28,6 +30,17 @@ export function propsPanel({ scene: s, change, view, upload }) {
     h('div', { className: 'set' }, pick('Where', [...(where(p) ? [] : [['', 'Where you put it']]), ...Object.entries(SPOTS).map(([id, [l]]) => [id, l])], where(p), (v) => v && set((y) => { [, y.x, y.y] = SPOTS[v]; })), pick('Size', [...(big(p) ? [] : [['', 'As it is']]), ...Object.entries(SIZES).map(([id, [l]]) => [id, l])], big(p), (v) => v && set((y) => { y.size = SIZES[v][1]; })), pick('Appears', Object.entries(ARRIVALS).filter(([id]) => !p.image || id !== 'draw'), p.arrive ?? 'fade', (v) => set((y) => { y.arrive = v; })))); };
   return h('div', { className: 'kit' }, list.map(card), list.length > 0 && h('p', { className: 'small quiet' }, 'Drag a prop in the preview to move it.'),
     full ? h('p', { className: 'small quiet' }, `A scene can hold ${MOST} props.`) : [h('h3', {}, 'Add a prop'), h('div', { className: 'shelf' }, suited(PROPS, s).map(([id, p, suits]) => h('button', { className: suits ? 'suits' : '', title: suits ? 'Suits the words in this scene' : '', onclick: () => add({ name: id }) }, icon(p), p.label))), h('div', { className: 'row' }, fromFile('Add your own', 'image/png,image/webp,image/jpeg,image/gif', async (f) => add({ image: await upload('picture', f) }))), h('p', { className: 'small quiet', style: 'margin-top:8px' }, 'Your own works best as a PNG with a see-through background. Only use pictures you have the right to.')]);
+}
+
+/** Drawn effects: the ready-made ones, and any that the GM's own AI has drawn. */
+export function effectsPanel({ scene: s, change, play, ask }) {
+  const list = s.drawings ?? [], near = (v, all) => Object.keys(all).find((k) => all[k] === v) ?? '', WHERE = { left: -480, middle: 0, right: 480 }, BIG = { small: .6, normal: 1, large: 1.5 }, SOLID = { faint: .4, half: .7, full: 1 };
+  const card = (d, k) => { const name = nameOf(d), set = (key, all, none) => (v) => { if (v) change((x) => { if (all[v] === none) delete x.drawings[k][key]; else x.drawings[k][key] = all[v]; }); }, one = (label, key, all, names, none) => { const on = near(d[key] ?? none, all); return pick(label, [...(on ? [] : [['', 'As it is']]), ...Object.keys(all).map((id, i) => [id, names[i]])], on, set(key, all, none)); }; return h('div', { className: 'thing' },
+    h('div', { className: 'top' }, h('b', {}, name), h('button', { 'aria-label': `Remove ${name}`, onclick: () => change((x) => { x.drawings.splice(k, 1); if (!x.drawings.length) delete x.drawings; }) }, 'Remove')),
+    h('div', { className: 'set' }, one('Where', 'x', WHERE, ['Left', 'Middle', 'Right'], 0), one('Size', 'size', BIG, ['Small', 'Normal', 'Large'], 1), one('Strength', 'strength', SOLID, ['Faint', 'Half', 'Full'], 1))); };
+  return h('div', { className: 'kit' }, list.map(card), list.length >= LIMIT.drawings ? h('p', { className: 'small quiet' }, `A scene can hold ${LIMIT.drawings} effects.`) : [h('h3', {}, 'Add an effect'), h('p', { className: 'small quiet' }, 'These move, so the scene plays when you add one.'),
+    h('ul', { className: 'heard' }, suited(READY, s).filter(([id]) => !list.some((d) => d.ready === id)).map(([id, x, suits]) => h('li', { title: suits ? 'Suits the words in this scene' : '' }, h('span', { className: suits ? 'suits' : '' }, x.label, h('small', { className: 'quiet', style: 'display:block' }, x.about.replace(/^./, (c) => c.toUpperCase()))), h('button', { 'aria-label': `Add ${x.label}`, onclick: act(async () => { await change((y) => { (y.drawings ??= []).push({ ready: id }); }); play(); }) }, 'Add'))))],
+    h('h3', { style: 'margin-top:16px' }, 'Something else in mind?'), h('p', { className: 'small quiet' }, 'Your own AI can draw it from a description, such as “a claw scratching at the inside of the door”.'), h('button', { className: 'link', onclick: ask }, 'Ask your AI to draw it'));
 }
 
 export function soundsPanel({ scene: s, change, view, hear, upload }) {

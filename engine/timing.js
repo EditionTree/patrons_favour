@@ -15,7 +15,7 @@ export function inkRows(text) {
  * Set every time in a scene from its words, the pace and any recordings, and make the scene long enough for them.
  * voiceSeconds(caption) gives the length of its recording, or 0.
  */
-export const timed = (scene, pace, voiceSeconds) => placed(laid(scene, pace, voiceSeconds), isLabel);
+export const timed = (scene, pace, voiceSeconds) => { const s = laid(scene, pace, voiceSeconds); if (s.drawings?.length && s.effect !== 'title') s.seconds = Math.max(4.5, s.seconds); return placed(s, isLabel); }; // time for an effect to play out
 function laid(scene, pace = 'slow', voiceSeconds = () => 0) {
   const P = PACES[pace] ?? PACES.slow, s = { ...scene }, slow = P === PACES.slow;
   if (slow) { if (s.effect !== 'title') delete s.fadeOut; delete s.fadeIn; delete s.tempo; } else { s.fadeIn = P.fadeIn; if (s.effect !== 'title') s.fadeOut = P.fadeOut; }

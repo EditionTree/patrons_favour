@@ -50,7 +50,7 @@ To see one filled in, open [examples/vault](examples/vault/) in Obsidian.
 
    ![Choosing what players see: highlighted sentences in a note, with a list of everything players will see beside it](docs/images/players.webp)
 3. Pick the type, mood, pace, length and voice. Suggestions from your note are filled in.
-4. Edit the scenes and play them back. Each scene has a tab for its **Words**, **Picture**, **Props** and **Sounds**. Mood, voice, music, lettering and transitions are set below the preview.
+4. Edit the scenes and play them back. Each scene has a tab for its **Words**, **Picture**, **Props**, **Effects** and **Sounds**. Mood, voice, music, lettering and transitions are set below the preview.
 
    ![The scene editor: scenes on the left, the preview in the middle, and the tabs for one scene on the right](docs/images/scenes.webp)
 5. Check the words for spoilers, then make the video.
@@ -58,6 +58,7 @@ To see one filled in, open [examples/vault](examples/vault/) in Obsidian.
 You can add:
 
 - **Props:** 16 line drawings, such as a d20, a scroll or a lantern, or your own pictures.
+- **Effects:** 10 that move, such as a rune that lights up, a portal, lightning or watching eyes. A connected AI can draw new ones.
 - **Sounds:** 23, such as rain, swords and wolves, or your own.
 - **A voice:** record yourself, use a recording, or have the computer read the lines.
 - **Music:** each mood has its own tracks. Those by Kevin MacLeod need a credit, which is added to the title card for you. Each mood also has one that needs no credit. Or use your own file: choose where it starts, how loud it is, and any credit it needs.
@@ -123,7 +124,9 @@ Use Obsidian's official [Importer](https://obsidian.md/help/import/onenote) plug
 
 ## Connect your own AI
 
-Optional, and new in version 0.4. If you use Claude Desktop, it can help with a trailer while you watch: tighten words, reorder scenes, and add props and sounds. You need no API key.
+Optional, and new in version 0.4. If you use Claude Desktop, it can help with a trailer while you watch: tighten words, reorder scenes, add props and sounds, and draw effects the app doesn't have. You need no API key.
+
+A drawn effect is a description of shapes, light and movement. The app checks it, then draws it. It never runs code from an AI.
 
 1. On the start page, choose **Connect your AI**, then **Add to Claude**, and press Install in Claude.
 2. Open a trailer and press **Let my AI help** on the Scenes page. You do this for each trailer.
@@ -137,7 +140,7 @@ The code is under the [MIT licence](LICENSE). The rest has its own terms:
 
 | What | Terms |
 |---|---|
-| Sounds, props, and the music written for this project | [CC0](https://creativecommons.org/publicdomain/zero/1.0/): no credit needed |
+| Sounds, props, drawn effects, and the music written for this project | [CC0](https://creativecommons.org/publicdomain/zero/1.0/): no credit needed |
 | Music by Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): keep the credit. See the [list of tracks](engine/music/README.md) |
 | Fonts | [SIL Open Font License](engine/fonts/OFL.txt) |
 

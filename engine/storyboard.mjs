@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LIMIT, open } from './drawing.js';
 import { ARRIVALS, MOST, PROPS } from './props.js';
 import { FONTS, FREE, STYLES, TRANSITIONS } from './styles.js';
 import { WHEN } from './sounds.js';
@@ -9,7 +10,7 @@ import { guard } from './withheld.mjs';
 
 export const ENGINE = path.dirname(fileURLToPath(import.meta.url));
 export const SFX = path.join(ENGINE, '../skills/trailer/assets/sfx');
-export const NEEDS = { float: [], page: [], room: ['image'], flow: ['image'], shards: ['images'], figure: ['image'], shaft: [], corridor: [], mist: [], eyes: [], ink: [], title: ['title'] };
+export const NEEDS = { float: [], page: [], room: ['image'], flow: ['image'], shards: ['images'], figure: ['image'], shaft: [], corridor: [], mist: [], dark: [], eyes: [], ink: [], title: ['title'] };
 const VOICE_TYPES = ['.wav', '.mp3', '.m4a', '.ogg', '.flac', '.webm'];
 const PICTURES = ['image', 'backdrop', 'mask', 'emblem'];
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -62,6 +63,9 @@ export function check({ board, root }) {
       for (const k of ['x', 'y', 'size', 'at', 'turn']) if (p?.[k] != null && !num(p[k])) errors.push(`${at}: a prop's "${k}" must be a number.`); if (p?.size <= 0) errors.push(`${at}: a prop's "size" must be more than 0.`);
       if (p?.arrive != null && !Object.hasOwn(ARRIVALS, p.arrive)) errors.push(`${at}: a prop can't arrive by "${p.arrive}". Choose from: ${Object.keys(ARRIVALS).join(', ')}.`);
     }
+    if (s.ground != null && !(Array.isArray(s.ground) && s.ground.length === 2 && s.ground.every((c) => /^#[0-9a-f]{6}$/i.test(c)))) errors.push(`${at}: "ground" must be two colours, such as ["#0b0d13", "#040508"].`);
+    if (s.drawings != null && !Array.isArray(s.drawings)) errors.push(`${at}: "drawings" must be a list.`);
+    else { if (s.drawings?.length > LIMIT.drawings) errors.push(`${at}: a scene can have at most ${LIMIT.drawings} drawn effects.`); for (const d of s.drawings ?? []) for (const e of open(d).wrong.slice(0, 3)) errors.push(`${at}, effect "${String(d?.name ?? d?.ready ?? '').slice(0, 60)}": ${e}`); }
     if (s.sounds != null && !Array.isArray(s.sounds)) { errors.push(`${at}: "sounds" must be a list.`); continue; }
     if (s.effect === 'room' && s.lights?.some((l) => !num(l.x) || !num(l.y))) errors.push(`${at}: every light needs an x and a y.`);
     if (s.lights?.length > 16) errors.push(`${at}: a room can have at most 16 lights.`);

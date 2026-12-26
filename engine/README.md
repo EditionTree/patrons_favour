@@ -91,6 +91,7 @@ Times are seconds from the start of the scene. Positions are in pixels of your p
 | `shaft` | falling down a stone shaft | `vein` (`[r, g, b]`) |
 | `corridor` | walking through winding stone corridors | `speed`, `stone` (three numbers, 0 to 1) |
 | `mist` | mist over dark water, for when there is no picture | `tint` (three numbers, 0 to 1), `seed` (moves the light) |
+| `dark` | plain darkness, for words, props or drawn effects | `ground` (two colours, top and bottom) |
 | `eyes` | eyes open, blink, stare and vanish | `where` (`bed` or `dark`), `openAt`, `closeAt`, `colour`, `pupil` (`slit` or `round`) |
 | `title` | the last card | **`title`**, `subtitle`, `date`, `credit`, `emblem` (light on black), `spin`, `backdrop` |
 
@@ -107,6 +108,27 @@ Times are seconds from the start of the scene. Positions are in pixels of your p
 ```
 
 Line drawings that sit on top of the scene and behind the words, up to 6 at a time: `d20`, `dice`, `scroll`, `map`, `book`, `key`, `sword`, `shield`, `bag`, `potion`, `coins`, `candle`, `lantern`, `crown`, `skull` and `tankard`. Use `image` in place of `name` for a picture of your own. `x` and `y` are the middle, on a 1920 by 1080 frame. `arrive` is `fade`, `draw`, `tumble` or `rise`. `turn` is in degrees, and `colour` is optional.
+
+### Drawn effects
+
+```json
+"drawings": [
+  { "ready": "rune", "x": 0, "y": 0, "size": 1, "strength": 1 },
+  { "name": "Lamp", "layers": [
+    { "circle": [960, 400, 200], "fill": ["#ffcc66", "#ffcc6600"], "way": "out", "blend": "light",
+      "moves": [{ "change": "opacity", "from": 0, "to": 1, "at": 0.2, "takes": 1.5 }],
+      "sway": [{ "change": "opacity", "by": 0.1, "every": 0.8, "how": "flicker" }] }
+  ] }
+]
+```
+
+Up to 3 in a scene, over its look and behind its props and words. `ready` is one that comes with the app: `rune`, `portal`, `cracks`, `lightning`, `hand`, `watchers`, `bats`, `embers`, `snow` or `rain`. Otherwise give a `name` and `layers`, back to front. [ready.js](ready.js) has ten worked examples.
+
+- **A layer is one shape:** `path` (an SVG path), `circle`, `oval` or `specks` (many dots), with a `fill`, a `stroke` or both. It can have `blur`, `glow`, `blend`, and `repeat` for many copies.
+- **`moves` happen once, `sway` never stops.** Either can change `opacity`, `x`, `y`, `size`, `width`, `height`, `turn` or `shape` (from `path` to `becomes`). `moves` can also `draw` an outline bit by bit. `at` is a part of the scene from 0 to 1, and `takes` is in seconds.
+- **`with`** makes a layer follow an earlier one, and **`within`** shows only the part inside it, such as a pupil inside an eye.
+
+[drawing.js](drawing.js) lists every setting and limit. It refuses anything else, and says what is wrong. Nothing in a drawing is run as code.
 
 ### Captions
 
@@ -138,4 +160,4 @@ An AI app that supports MCP can work on the trailer that is open in the Studio. 
 
 ## Licences
 
-Code is MIT. The props are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The fonts are under the [SIL Open Font License](fonts/OFL.txt). Music and sounds have [their own](music/README.md) [terms](../skills/trailer/assets/README.md).
+Code is MIT. The props and drawn effects are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The fonts are under the [SIL Open Font License](fonts/OFL.txt). Music and sounds have [their own](music/README.md) [terms](../skills/trailer/assets/README.md).

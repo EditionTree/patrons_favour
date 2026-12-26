@@ -9,7 +9,8 @@ import { die, waiting as loading } from './die.js';
 import { $, act, api, fill, folderPicker, h, say, stars } from './ui.js';
 import { playersPage } from './players.js';
 import { trailersPanel } from './trailers.js';
-import { dragProps, fromFile, propName, propsPanel, soundName, soundSource, soundsPanel } from './toolkit.js';
+import { nameOf } from '/engine/drawing.js';
+import { dragProps, effectsPanel, fromFile, propName, propsPanel, soundName, soundSource, soundsPanel } from './toolkit.js';
 import { sortPage } from './sort.js';
 import { vaultPage } from './vault.js';
 
@@ -202,17 +203,17 @@ function editor() {
   const typing = (f) => (e) => { if (!typed) { keep(); typed = true; } f(mine(B()), e.target.value); clearTimeout(timer); flush = () => { clearTimeout(timer); flush = null; typed = false; save([me], false); }; timer = setTimeout(() => flush?.(), 600); version++; };
   const text = (label, value, f) => h('label', { style: 'margin-bottom:12px' }, h('span', {}, label), h('input', { type: 'text', value: value ?? '', oninput: typing(f) }));
   desk.length = h('p', { className: 'small quiet' });
-  const change = (f) => edit((b) => f(mine(b)), [me]), o = { scene: s, change, view: S.view, hear: (name, gain) => sound(soundSource(name), Math.min(1, .45 * 10 ** ((gain ?? 0) / 20))), upload: async (kind, f) => { const r = await api(kind, f, f.type || 'application/octet-stream'); S.view[`${kind}s`] = r[`${kind}s`]; return r[kind]; } };
+  const change = (f) => edit((b) => f(mine(b)), [me]), o = { scene: s, change, view: S.view, play: () => { if (S.step === 'scenes') player.start(S.scene, S.scene); }, ask: () => { if (S.view.ai.on) { say('Ask it in your AI\'s own window. The effect will appear here.'); return; } desk.ai.scrollIntoView({ block: 'center', behavior: 'smooth' }); desk.ai.querySelector('button')?.focus({ preventScroll: true }); }, hear: (name, gain) => sound(soundSource(name), Math.min(1, .45 * 10 ** ((gain ?? 0) / 20))), upload: async (kind, f) => { const r = await api(kind, f, f.type || 'application/octet-stream'); S.view[`${kind}s`] = r[`${kind}s`]; return r[kind]; } };
   const arrives = i > 0 && h('div', { className: 'pair' }, choose('How this scene arrives', [{ id: '', label: `Same as the rest (${S.start.transitions.find((t) => t.id === (B().transition ?? 'fade')).label})` }, ...S.start.transitions], s.transition ?? '', (v) => change((x) => { if (v) x.transition = v; else delete x.transition; }), false));
-  /** The scene's four tabs. The one that was open stays open when the scene changes. */
+  /** The scene's five tabs. The one that was open stays open when the scene changes. */
   const show = (title, wordsTab, pictureTab) => {
-    const tabs = [['words', 'Words', wordsTab], ['picture', 'Picture', pictureTab], ['props', 'Props', propsPanel(o)], ['sounds', 'Sounds', soundsPanel(o)]], bar = h('div', { className: 'tabs', role: 'tablist', 'aria-label': title }), panes = tabs.map(([id, , kids]) => h('div', { role: 'tabpanel', id: `pane-${id}`, 'aria-labelledby': `tab-${id}` }, kids));
+    const tabs = [['words', 'Words', wordsTab], ['picture', 'Picture', pictureTab], ['props', 'Props', propsPanel(o)], ['effects', 'Effects', effectsPanel(o)], ['sounds', 'Sounds', soundsPanel(o)]], bar = h('div', { className: 'tabs', role: 'tablist', 'aria-label': title }), panes = tabs.map(([id, , kids]) => h('div', { role: 'tabpanel', id: `pane-${id}`, 'aria-labelledby': `tab-${id}` }, kids));
     const open = (id, focus) => { S.tab = id; tabs.forEach(([t], k) => { const on = t === id, b = bar.children[k]; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; panes[k].hidden = !on; if (on && focus) b.focus(); }); };
-    bar.append(...tabs.map(([id, name], k) => h('button', { role: 'tab', id: `tab-${id}`, 'aria-controls': `pane-${id}`, onclick: () => open(id), onkeydown: (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); open(tabs[(k + d + 4) % 4][0], true); } } }, name))); open(S.tab);
+    bar.append(...tabs.map(([id, name], k) => h('button', { role: 'tab', id: `tab-${id}`, 'aria-controls': `pane-${id}`, onclick: () => open(id), onkeydown: (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); open(tabs[(k + d + tabs.length) % tabs.length][0], true); } } }, name))); open(S.tab);
     desk.editor.replaceChildren(h('section', { className: 'panel' }, h('h2', {}, title), bar, panes));
     const own = (s.captions ?? []).some((c) => c.voice && !/^voice\/auto-/.test(c.voice)), read = !own && B().voice !== 'none' && (s.captions ?? []).some((c) => c.voice), n = s.effect === 'room' ? s.lights?.length ?? 0 : 0;
-    const things = [own && ['Your recording', 'words'], read && ['Computer voice', 'words'], n > 0 && [n === 1 ? '1 lamp' : `${n} lamps`, 'picture'], ...(s.props ?? []).map((p) => [propName(p), 'props']), ...(s.sounds ?? []).map((x) => [soundName(x), 'sounds'])].filter(Boolean);
-    fill(desk.has, h('h3', {}, 'In this scene'), things.length ? things.map(([t, id]) => h('button', { className: 'chip', title: 'Show this on the right', onclick: () => open(id) }, t)) : h('span', { className: 'small quiet' }, 'No voice, props or sounds yet.'));
+    const things = [own && ['Your recording', 'words'], read && ['Computer voice', 'words'], n > 0 && [n === 1 ? '1 lamp' : `${n} lamps`, 'picture'], ...(s.props ?? []).map((p) => [propName(p), 'props']), ...(s.drawings ?? []).map((d) => [nameOf(d), 'effects']), ...(s.sounds ?? []).map((x) => [soundName(x), 'sounds'])].filter(Boolean);
+    fill(desk.has, h('h3', {}, 'In this scene'), things.length ? things.map(([t, id]) => h('button', { className: 'chip', title: 'Show this on the right', onclick: () => open(id) }, t)) : h('span', { className: 'small quiet' }, 'No voice, props, effects or sounds yet.'));
   };
   if (s.effect === 'title') { const put = (k) => (x, v) => { if (v.trim() || k === 'title') x[k] = v; else delete x[k]; }; show('Title card', [text('Title', s.title, put('title')), text('Line underneath', s.subtitle, put('subtitle')), text('Date', s.date, put('date')), s.credit && h('p', { className: 'small quiet' }, s.credit), arrives], [pictures('Picture behind the title', s.backdrop, (x, p) => { if (p) x.backdrop = p; else delete x.backdrop; }, true)]); return; }
   const isInk = s.effect === 'ink', lines = (s.captions ?? []).map((c, k) => [c, k]), label = lines.find(([c]) => isLabel(c)), clean = (v) => isInk ? inkRows(v.replace(/\n/g, ' ')) ?? v.replace(/\n/g, ' ') : v;

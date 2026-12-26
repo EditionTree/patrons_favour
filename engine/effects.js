@@ -113,6 +113,11 @@ function corridor(s, u, D) {
   shade('corridor', u, 1280, 720, { z0: 3 + u * 1.45 * (s.speed ?? 1), seen: ss(u, .1 * LOOK.dawn, 1.8 * LOOK.dawn) * (.9 + .12 * wander(u * 2.2, 3)), stone: s.stone ?? [.58, .47, .36] });
   if (s.captions?.length) floorShade(.9, 700); say(s, u, D, IT);
 }
+/** Nearly black, for a scene that is all words, props or drawn effects. */
+function dark(s, u, D) {
+  const [a, b] = s.ground ?? ['#0b0d13', '#040508'], q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, W, H);
+  motes(u, 40, LOOK.motes[0], .4, 6, .2); say(s, u, D, IT);
+}
 /** Eyes open in the dark, blink, look at the viewer and vanish. */
 function eyes(s, u, D) {
   const under = s.where !== 'dark', rgb = s.colour ?? [222, 158, 40], a = s.openAt ?? D * .5, gone = s.closeAt ?? D - 1;
@@ -167,4 +172,4 @@ function title(s, u, D, I) {
   if (s.date) caption({ text: s.date, at: 4.6 * tempo, x: W / 2, y: y + 208, size: 62, colour: 'gold', caps: true, spacing: 8, fade: 1.1 }, u, D);
   if (s.credit) caption({ text: s.credit, at: 3.6 * tempo, x: W / 2, y: 1026, size: 24, colour: 'dim', pace: .01, shadow: 10 }, u, D);
 }
-export const EFFECTS = { float, page, room, flow, shards, figure, shaft, corridor, mist, eyes, ink, title };
+export const EFFECTS = { float, page, room, flow, shards, figure, shaft, corridor, mist, dark, eyes, ink, title };

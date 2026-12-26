@@ -1,5 +1,6 @@
-// Draws the props of a scene. Like everything else, a prop's look depends only on the time, so any frame can be drawn on its own.
+// Draws the props of a scene, over any drawn effects. Like everything else, a prop's look depends only on the time, so any frame can be drawn on its own.
 import { g, cl, ss, wander, COLOURS } from './draw.js';
+import { drawDrawings } from './drawing-art.js';
 import { PROPS, shapes, spotFor, SPOTS } from './props.js';
 /** Pictures the GM added as props, by file name. */
 export const OWN = new Map();
@@ -12,6 +13,7 @@ function strokes(name) {
 /** Where a prop is in the frame: its middle, and the side of the square it fits. */
 export const box = (s, p) => { const [, x, y] = SPOTS[spotFor(s)]; return { x: p.x ?? x, y: p.y ?? y, size: p.size ?? 380 }; };
 export function drawProps(s, u) {
+  drawDrawings(s, u);
   (s.props ?? []).forEach((p, i) => {
     const { x, y, size } = box(s, p), t = u - (p.at ?? .5 + i * .35), how = p.arrive ?? 'fade', k = ss(t, 0, how === 'tumble' ? .35 : 1.1), paper = PAPER.includes(s.effect), own = p.image && OWN.get(p.image); if (t <= 0) return;
     let dy = Math.sin(u * .9 + i * 2) * size * .012, turn = Math.sin(u * .6 + i * 1.7) * .018, grow = 1 + u * .004;

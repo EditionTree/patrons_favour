@@ -94,7 +94,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
   /** Work out the timings, voices and music of an edited storyboard. Scenes named in changed get new timings; the music is laid again to fit. */
   function fit(b, changed = []) {
     if (!b || !Array.isArray(b.scenes) || !b.scenes.length) throw new Refused('That storyboard has no scenes.');
-    if (b.scenes.some((s) => !s || typeof s !== 'object' || !Object.hasOwn(NEEDS, s.effect) || (s.captions != null && (!Array.isArray(s.captions) || s.captions.some((c) => typeof c?.text !== 'string'))) || [s.props, s.sounds].some((x) => x != null && (!Array.isArray(x) || x.some((y) => !y || typeof y !== 'object'))))) throw new Refused('That storyboard has a scene the Studio can\'t read.');
+    if (b.scenes.some((s) => !s || typeof s !== 'object' || !Object.hasOwn(NEEDS, s.effect) || (s.captions != null && (!Array.isArray(s.captions) || s.captions.some((c) => typeof c?.text !== 'string'))) || [s.props, s.sounds, s.drawings].some((x) => x != null && (!Array.isArray(x) || x.some((y) => !y || typeof y !== 'object'))))) throw new Refused('That storyboard has a scene the Studio can\'t read.');
     for (const s of b.scenes) for (const c of s.captions ?? []) if (narrator.isSpoken(c.voice) && c.voice !== narrator.spokenFile(c, b)) delete c.voice; // read out in other words, or another voice
     if (b.tune) { const { file: f, label, level, gain, from, credit } = b.tune, long = OWN.test(f ?? '') ? seconds(project, f) : 0; if (long < SHORTEST) delete b.tune; else b.tune = { file: f, label: flat(label, 60) || 'Your music', seconds: +long.toFixed(2), level: within(level ?? 0, -20, 40), gain: within(gain ?? 0, -12, 12), from: +within(from ?? 0, 0, long - SHORTEST).toFixed(1), ...(flat(credit, 160) ? { credit: flat(credit, 160) } : {}) }; }
     if (b.flow === 'own' && !b.tune) delete b.flow;
@@ -259,7 +259,7 @@ need(); if (body.on !== true) { unshare(); leavePass(); return view(); } unshare
         if (q.method !== 'POST' || q.headers.origin || !pass || !same(/^Bearer (\w+)$/.exec(q.headers.authorization ?? '')?.[1], pass) ) return reply(403, { error: 'Not allowed.' });
         let a; try { a = JSON.parse(await body(q)); } catch { throw new Refused('That request was garbled.'); } if (!pass) return reply(403, { error: 'Not allowed.' });
         if (a?.name === 'hello') { const n = String(a.input?.client ?? '').replace(/[^\w .-]/g, '').slice(0, 40); greeted = { at: Date.now(), name: /claude/i.test(n) ? 'Claude' : n || 'Your AI app' }; return reply(200, {}); }
-        if (!project || shared !== project) return reply(403, { error: 'Not allowed.' });
+        if (!project || shared !== project) return reply(403, { error: 'Not allowed.' }); greeted = { at: Date.now(), name: greeted?.name ?? 'Your AI app' };
         try { return reply(200, await answer(a?.name, a?.input, forAi)); } catch (e) { if (!(e instanceof Refused) && !(e instanceof NotAllowed)) { log(e); return reply(400, { error: 'Patron\'s Favour couldn\'t do that. Tell the GM, and try something simpler.' }); } return reply(400, { error: hush(e.message) }); }
       }
       if (p === '/' && same(url.searchParams.get('key'))) { r.writeHead(302, { location: '/', 'set-cookie': `studio${port}=${token}; HttpOnly; SameSite=Strict; Path=/`, 'referrer-policy': 'no-referrer' }); return r.end(); }

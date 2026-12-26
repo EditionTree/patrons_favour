@@ -44,7 +44,8 @@ All of them share the same steps:
 | Sorting imported notes, with undo | works, tested on invented notes |
 | Campaign dashboard | works, checked in Obsidian 1.16.2 on Linux |
 | Props, sounds, transitions and music that needs no credit | works; nobody has judged how the new music and sounds feel |
-| Storyboard file, checker, 12 effects, sound mix, render | works, tested on Linux and Windows |
+| Drawn effects: ten ready-made, or drawn by a connected AI | works, tested on Linux; not yet tried with a real Claude account |
+| Storyboard file, checker, 13 looks, sound mix, render | works, tested on Linux and Windows |
 | Your own music; renaming, copying and deleting trailers | works, tested |
 | Local narrator and whisper | works; an optional download with its own Python |
 | Notes to storyboard, with four templates | works, tested on the example vault only |
@@ -101,7 +102,7 @@ The GM connects the Claude they already use to Patron's Favour, much as a plugin
 
 1. The connector, reading only: Claude can describe the trailer and suggest changes. **Built.**
 2. Edits, shown live in the preview, each with its own undo. **Built.**
-3. Drawn effects. This is the largest part, and the one that gives everyone what used to need a programmer.
+3. Drawn effects, with ten ready-made ones for people without an AI. **Built**, and tested with drawings made during development. How well an AI draws from a GM's own description still has to be tried.
 4. The **Connect your AI** page. **Built**, and tested with a stand-in for Claude Desktop. It still has to be tried on Windows with a real Claude account.
 5. A prompt to copy into any other chatbot, with a box to paste its answer back, for people whose AI can't connect.
 
@@ -115,7 +116,7 @@ The GM connects the Claude they already use to Patron's Favour, much as a plugin
 ## Known limits
 
 - Without AI, results depend on the template and the user's own words. It will look good, but won't be as tailored.
-- Effects are general. A scene unique to one story still needs new code, by a person or an AI.
+- The looks and ready-made effects are general. A connected AI can draw something unique to one story, out of simple shapes. It won't look like a painted picture.
 - Landscape 1920×1080 only for now.
 - One minute of video took about 3.5 minutes to draw on a 4-core machine with no graphics card. Not yet timed on an ordinary PC.
 - No AI here can judge how the voice and music feel. The GM has to listen.
