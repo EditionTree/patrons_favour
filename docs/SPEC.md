@@ -22,10 +22,11 @@ For version one, the user is a **D&D or tabletop GM** making something for their
 | | They need | How the storyboard gets written |
 |---|---|---|
 | **No AI** | the tool | a template and a form in the browser, filled from the player-safe notes |
-| **Any chat AI** (ChatGPT, Claude, Gemini, or a local model) | the tool and a chat window | the tool writes a prompt file; they paste it in, then save the reply |
+| **Any chat AI** (ChatGPT, Claude, Gemini, or a local model) | the tool and a chat window | the tool writes a prompt; they paste it in, then paste the reply back |
+| **Their own Claude, connected** | the tool and Claude Desktop | they ask in the chat, and it edits the trailer in front of them |
 | **An AI agent** (Claude Code, Codex and similar) | the tool and the agent | the agent interviews them, edits the file and runs the commands |
 
-All three share the same steps:
+All of them share the same steps:
 
 1. **Gather.** The filter reads the vault and writes the player-safe text. The GM checks it.
 2. **Interview.** What do the players already know? Which moment stayed with them? What is the mood? What must not even be hinted at?
@@ -47,7 +48,7 @@ All three share the same steps:
 | Local narrator and whisper | works; an optional download with its own Python |
 | Notes to storyboard, with four templates | works, tested on the example vault only |
 | Start page, vault setup and trailer Studio in the browser | works, tested on Linux and Windows |
-| Chat prompt | **missing** |
+| Connecting your own AI, and a prompt for other chatbots | **missing**, planned for 0.4 |
 | Windows installer | works, tested on GitHub's Windows machine |
 | Mac | **not tested**, no installer |
 | `/trailer` skill | still uses the old seven-beat, one-shot workflow |
@@ -60,8 +61,8 @@ Built so far: trailers without AI from the command line, the start page and Stud
 |---|---|---|
 | **1. Player view** (0.3), built | choose what players may see in your notes, inside the app | an imported note makes a full trailer without editing it in Obsidian |
 | **2. Scene toolkit** (0.3), built | 16 props, 14 new sounds and your own, four transitions, music that needs no credit beside the credited tracks | all can be added to a scene and previewed |
-| **3. Real campaign** (0.4) | the GM's own notes, then two or three other GMs, then fixes; timed on an ordinary PC | they finish a trailer without help |
-| **4. Optional AI help** (0.5) | a prompt to paste into any chatbot, `AGENTS.md`, and `/trailer` rewritten to use the same commands | two AIs from different companies each write a storyboard that passes the checker, and the app still works without one |
+| **3. Real campaign** (fixes go out as 0.3.x), under way | the GM's own notes, then two or three other GMs, then fixes; timed on an ordinary PC | they finish a trailer without help |
+| **4. Connect your own AI** (0.4), next | a connector so the GM's own Claude can help with a trailer, and effects drawn to order; see [the plan](#plan-for-04-connect-your-own-ai) | from a chat, Claude adds something like eyes opening under a bed to a scene, the GM sees it in the preview and can undo it, and everything still works with no AI |
 | **5. Restyle** (0.3.1), built early | the look and layout of the app | the GM is happy to show it off |
 | **6. Launch** (1.0) | signing, a showcase trailer, licences checked, the repository made public | a stranger installs it and makes a trailer |
 
@@ -71,6 +72,43 @@ Rules for every phase:
 - New pictures and sounds must be made here or CC0, so nobody has to credit them. The Kevin MacLeod music (CC BY 4.0) stays, with its credit added automatically.
 - No official D&D logos, art or monsters.
 - Mac has no phase yet. It is untested.
+
+## Plan for 0.4: connect your own AI
+
+The GM connects the Claude they already use to Patron's Favour, much as a plugin connects it to Obsidian, then asks for help in plain words. It is off until they turn it on. There is no API key, and no cost beyond a plan they already have.
+
+**What they do.** A page called **Connect your AI** gives them one file to open in Claude Desktop. After that they keep Patron's Favour open beside the chat and ask for things like "make the third scene more tense" or "make eyes open under the bed". Changes appear in the preview straight away.
+
+**What Claude can do:**
+
+- read the trailer: its scenes, words, mood, and the props, sounds and effects there are to choose from
+- change it: write or tighten lines, reorder scenes, set the mood, and add props, sounds and transitions
+- draw an effect that isn't in the app, such as eyes, a creeping shadow or a rune that lights up
+- look at a still of a scene, to check its own work
+
+**What it can't do.** These limits are in the program, not in the instructions to the AI:
+
+- see anything the GM didn't pick for this trailer. The vault, locked notes and the list of what was held back are never offered.
+- unlock a note, choose what players see, or tick the spoiler check. Only a person does those.
+- run code. A drawn effect is a description of shapes, light and movement, which the app checks and then draws.
+- make a change that can't be undone
+
+**How it works.** The connector is a local MCP server inside the program, using the same checks as the Studio. It adds no online service of ours.
+
+**Build order:**
+
+1. The connector, reading only: Claude can describe the trailer and suggest changes.
+2. Edits, shown live in the preview, each with its own undo.
+3. Drawn effects. This is the largest part, and the one that gives everyone what used to need a programmer.
+4. The **Connect your AI** page, tested on Windows with a real Claude account.
+5. A prompt to copy into any other chatbot, with a box to paste its answer back, for people whose AI can't connect.
+
+**Things to know:**
+
+- What the GM picked for the trailer is sent to the AI company they use. The page must say so before they connect, and the README's "uploads nothing" must change to match.
+- If their Claude can also read their vault another way, such as through an Obsidian plugin, it may already know the secrets. We can't prevent that, so the page must warn them.
+- Checked in December 2026: Claude Desktop on Windows opens extension files directly, though Anthropic now steers makers towards plugins, so choose the format when building. ChatGPT mostly accepts online connectors only, so it gets the prompt at first. LM Studio, which runs models on the user's own PC, can use the same connector, but small models may use it badly.
+- Still to check: whether a free Claude account can use it.
 
 ## Known limits
 
@@ -86,6 +124,7 @@ An Obsidian plugin, AI-generated pictures or video, hosting, accounts and paymen
 
 ## Decided
 
+- AI help comes from connecting the AI the GM already has. The app never needs one, and never asks for an API key.
 - A secret note can be unlocked for one trailer. Nothing in it is picked for the GM, its name stays hidden until allowed, and the note isn't changed.
 - The pages are designed for a PC: a monitor, mouse and keyboard. Phones are not a target.
 - One download, two tools on one start page: set up a vault, and make a trailer. Each works without the other. They share the note properties and the spoiler rules, so they stay in one repository.
