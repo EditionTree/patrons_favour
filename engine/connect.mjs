@@ -10,7 +10,7 @@ import { ABOUT, TOOLS } from './ai.mjs';
 
 /** Where the program keeps its own files. */
 export const dataFolder = ({ env, platform } = process) => env.DM_DATA || (platform === 'win32' && env.LOCALAPPDATA ? path.join(env.LOCALAPPDATA, 'Patrons Favour') : path.join(os.homedir(), '.patrons-favour'));
-/** Says where the open app is, and holds a key that opens nothing but the AI's own tools. It exists only while the GM is sharing a trailer. */
+/** Says where the open app is, and holds a key that opens nothing but the AI's own tools, and those only for a trailer the GM is sharing. The app makes it and removes it. */
 export const pass = (data) => path.join(data, 'ai.json');
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'], SHUT = 'Patron\'s Favour isn\'t sharing a trailer. Ask the GM to open Patron\'s Favour, open their trailer, and press "Let my AI help" on the Scenes page. Then try again.';
 
@@ -25,10 +25,12 @@ function ask(data, name, input) {
   });
 }
 /** Answer MCP messages until the AI app closes the connection. */
-export async function connect({ data = dataFolder(), input = process.stdin, output = process.stdout } = {}) {
+export async function connect({ data = dataFolder(), input = process.stdin, output = process.stdout, every = 5000 } = {}) {
   const send = (m) => output.write(`${JSON.stringify({ jsonrpc: '2.0', ...m })}\n`), { version } = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8')), busy = new Set();
+  // Now and then, tell the app this is here, so its page can say that the AI is connected.
+  let client = '', timer; const hello = () => ask(data, 'hello', { client }).catch(() => {});
   const METHODS = {
-    initialize: (p) => ({ protocolVersion: VERSIONS.includes(p?.protocolVersion) ? p.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: 'patrons-favour', title: 'Patron\'s Favour', version }, instructions: ABOUT }),
+    initialize: (p) => { client = String(p?.clientInfo?.name ?? ''); clearInterval(timer); timer = setInterval(hello, every); timer.unref?.(); hello(); return { protocolVersion: VERSIONS.includes(p?.protocolVersion) ? p.protocolVersion : VERSIONS[0], capabilities: { tools: {} }, serverInfo: { name: 'patrons-favour', title: 'Patron\'s Favour', version }, instructions: ABOUT }; },
     ping: () => ({}), 'tools/list': () => ({ tools: TOOLS }),
     // A refusal goes back as an answer the AI can read, so it can put things right or tell the GM.
     'tools/call': async (p) => { try { return await ask(data, String(p?.name), p?.arguments); } catch (e) { return { content: [{ type: 'text', text: e.message }], isError: true }; } },
@@ -39,5 +41,5 @@ export async function connect({ data = dataFolder(), input = process.stdin, outp
     if (m.id === undefined || m.method === undefined) return; // a notice, or an answer to nothing we asked
     if (!Object.hasOwn(METHODS, m.method)) return send({ id: m.id, error: { code: -32601, message: 'There is no such method.' } }); send({ id: m.id, result: await METHODS[m.method](m.params) });
   };
-  for await (const line of readline.createInterface({ input, crlfDelay: Infinity })) if (line.trim()) { const p = take(line).finally(() => busy.delete(p)); busy.add(p); } await Promise.all(busy);
+  for await (const line of readline.createInterface({ input, crlfDelay: Infinity })) if (line.trim()) { const p = take(line).finally(() => busy.delete(p)); busy.add(p); } clearInterval(timer); await Promise.all(busy);
 }

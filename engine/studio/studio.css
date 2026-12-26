@@ -170,3 +170,6 @@ kbd{font:12px ui-monospace,Consolas,monospace;border:1px solid currentColor;bord
 .lock{text-align:center;padding:36px 20px}.lock p{max-width:52ch;margin:0 auto 20px}.lock .padlock{width:60px;height:60px;stroke-width:1.1;stroke:var(--gold);margin-bottom:12px}
 .seen{border-top:1px solid var(--line);padding:10px 0}.seen p{margin:4px 0 0}
 @media(max-width:1150px){.players .cols{grid-template-columns:200px minmax(0,1fr) 220px;gap:12px}.players .panel{padding:14px}}
+/* Connecting an AI app. */
+.link-line{margin:14px 0;padding:10px 14px;border:1px solid var(--line);border-radius:4px;background:#0d070fb0;color:var(--quiet)}.link-line:empty{display:none}.link-line.good{color:var(--good);border-color:currentColor}
+.next ul{margin:6px 0}

@@ -6,6 +6,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { crc32 } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { notesFor, TOOLS } from '../engine/ai.mjs';
 import { merge } from '../engine/merge.mjs';
@@ -15,7 +16,7 @@ const VAULT = fileURLToPath(new URL('../examples/vault', import.meta.url)), CLI 
 const call = (url, p, body, headers) => new Promise((ok, bad) => { const q = http.request(new URL(p, url), { method: body === undefined ? 'GET' : 'POST', headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers } }, (r) => { let t = ''; r.on('data', (d) => t += d); r.on('end', () => { let json; try { json = JSON.parse(t); } catch { /* not JSON */ } ok({ status: r.statusCode, headers: r.headers, text: t, json }); }); }); q.on('error', bad); q.end(body === undefined ? undefined : JSON.stringify(body)); });
 /** A Studio with a trailer open, and the AI's side of it. */
 async function open(t, { note = 'Sessions/Session 12.md', share = true, ...more } = {}) {
-  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-')); t.after(() => fs.rmSync(out, { recursive: true, force: true })); const s = studio({ out, ai: true }), url = await s.listen(); t.after(() => s.stop());
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-')); t.after(() => fs.rmSync(out, { recursive: true, force: true })); const s = studio({ out }), url = await s.listen(); t.after(() => s.stop());
   const u = new URL(url), cookie = (await call(url, u.pathname + u.search)).headers['set-cookie'][0].split(';')[0], file = path.join(out, 'ai.json');
   const o = { out, url, file, s, cookie, get: (p) => call(url, p, undefined, { cookie }), post: (p, b) => call(url, p, b, { cookie }), pass: () => JSON.parse(fs.readFileSync(file, 'utf8')).key, raw: (name, input, key = o.pass()) => call(url, '/ai', { name, input }, { authorization: `Bearer ${key}` }) };
   o.ask = async (name, input) => { const r = await o.raw(name, input); if (r.status !== 200) return { status: r.status, error: r.json.error }; const { text } = r.json.content[0]; try { return JSON.parse(text); } catch { return text; } };
@@ -29,9 +30,22 @@ test('ai: it gets in only while the GM is sharing, and only to its own tools', a
   for (const p of ['/api/start', '/api/held', '/api/source', '/api/project', `/api/notes?vault=${encodeURIComponent(VAULT)}`, '/storyboard.json', '/']) for (const h of [{ authorization: `Bearer ${key}` }, { cookie: `studio${new URL(o.url).port}=${key}` }]) assert.equal((await call(o.url, p, undefined, h)).status, 403, p);
   assert.equal((await call(o.url, `/?key=${key}`)).status, 403); assert.equal((await call(o.url, '/ai', { name: 'read_trailer' }, { cookie: o.cookie })).status, 403); assert.equal((await call(o.url, '/ai', { name: 'read_trailer' }, { authorization: `Bearer ${key}`, origin: 'https://evil.example' })).status, 403); assert.equal((await call(o.url, '/ai', { name: 'read_trailer' }, { authorization: `Bearer ${key}`, host: 'evil.example' })).status, 403);
   for (const name of ['read_vault', 'held', 'share', 'render', 'constructor', '__proto__', undefined]) assert.equal((await o.raw(name, {})).status, 400, name);
-  await o.post('/api/share', { on: false }); assert.ok(!fs.existsSync(o.file)); assert.equal((await o.raw('read_trailer', {}, key)).status, 403, 'an old key stops working');
+  await o.post('/api/share', { on: false }); for (const k of [key, o.pass()]) for (const x of TOOLS) assert.equal((await o.raw(x.name, {}, k)).status, 403, 'an old key stops working, and the new one opens nothing');
   await o.post('/api/share', { on: true }); assert.notEqual(o.pass(), key); await o.post('/api/new', { vault: VAULT, note: path.join(VAULT, 'Campaign.md') }); assert.equal((await o.raw('read_trailer')).status, 403, 'sharing one trailer doesn\'t share the next');
   o.s.stop(); assert.ok(!fs.existsSync(o.file));
+});
+test('ai: before anything is shared, all it can do is say hello', async (t) => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-')); t.after(() => fs.rmSync(out, { recursive: true, force: true })); const s = studio({ out }), url = await s.listen(); t.after(() => s.stop()); const u = new URL(url), cookie = (await call(url, u.pathname + u.search)).headers['set-cookie'][0].split(';')[0], link = async () => (await call(url, '/api/link', undefined, { cookie })).json.client;
+  assert.equal((await call(url, '/ai', { name: 'hello' }, { authorization: 'Bearer null' })).status, 403); await call(url, '/api/ready', {}, { cookie }); const { key } = JSON.parse(fs.readFileSync(path.join(out, 'ai.json'))), h = { authorization: `Bearer ${key}` }; assert.equal(await link(), null);
+  for (const x of TOOLS) assert.equal((await call(url, '/ai', { name: x.name, input: {} }, h)).status, 403, `${x.name}, with no trailer open`); assert.equal((await call(url, '/ai', { name: 'hello', input: { client: '<b>claude-ai' } }, h)).status, 200); assert.equal(await link(), 'Claude'); await call(url, '/ai', { name: 'hello', input: { client: '<img src=x>LM Studio' } }, h); assert.equal(await link(), 'img srcxLM Studio');
+});
+test('ai: the file for Claude Desktop starts this copy of the program, and holds no key', async (t) => {
+  const o = await open(t), { file } = (await o.post('/api/extension', { quiet: true })).json, b = fs.readFileSync(file), got = {}; let at = 0;
+  while (b.readUInt32LE(at) === 0x04034b50) { const size = b.readUInt32LE(at + 18), n = b.readUInt16LE(at + 26), name = b.toString('utf8', at + 30, at + 30 + n), d = b.subarray(at + 30 + n, at + 30 + n + size); assert.equal(crc32(d), b.readUInt32LE(at + 14), name); got[name] = d; at += 30 + n + size; }
+  const m = JSON.parse(got['manifest.json']); assert.deepEqual(m.tools.map((x) => x.name), TOOLS.map((x) => x.name)); assert.equal(m.server.entry_point, 'server/index.js'); assert.ok(!b.includes(o.pass())); assert.ok(got['icon.png'].length > 1000);
+  const dir = path.join(o.out, 'as installed é'); fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, 'index.js'), got['server/index.js']); const p = spawn(process.execPath, [path.join(dir, 'index.js')], { stdio: ['pipe', 'pipe', 'inherit'], cwd: os.tmpdir() }); t.after(() => p.kill()); let out = ''; p.stdout.on('data', (d) => out += d);
+  for (const [i, x] of [[1, ['initialize', { protocolVersion: '2025-06-18', clientInfo: { name: 'claude-ai' } }]], [2, ['tools/call', { name: 'read_trailer', arguments: {} }]]]) p.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: i, method: x[0], params: x[1] })}\n`); for (let i = 0; i < 100 && out.split('\n').length < 3; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.ok(JSON.parse(JSON.parse(out.split('\n').find((l) => /"id":2/.test(l))).result.content[0].text).scenes.length); assert.equal((await o.get('/api/link')).json.client, 'Claude'); const { settings } = (await o.get('/api/link')).json; assert.deepEqual(settings.mcpServers['patrons-favour'].args, [CLI, 'connect']);
 });
 test('ai: nothing held back reaches it, nor that anything was', async (t) => {
   const o = await open(t), held = fs.readFileSync(path.join(o.made.folder, 'gm-report.md'), 'utf8'), secrets = fs.readdirSync(VAULT, { recursive: true }).filter((f) => f.endsWith('.md')).flatMap((f) => { const x = fs.readFileSync(path.join(VAULT, f), 'utf8'); return [...x.matchAll(/%%([\s\S]*?)%%/g), ...x.matchAll(/^## GM Only\n([\s\S]*?)(?=^## |(?![\s\S]))/gm)].map((m) => m[1]); }).flatMap((x) => x.split(/[\n.!?]+/)).map((x) => x.replace(/[*_[\]!>#-]/g, '').trim()).filter((x) => x.length > 18);

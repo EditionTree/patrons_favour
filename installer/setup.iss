@@ -55,6 +55,8 @@ Filename: "{app}\Patrons Favour.exe"; Description: "Open Patron's Favour"; Flags
 Type: filesandordirs; Name: "{localappdata}\Patrons Favour\window"
 Type: filesandordirs; Name: "{localappdata}\Patrons Favour\narrator"
 Type: files; Name: "{localappdata}\Patrons Favour\open.json"
+Type: files; Name: "{localappdata}\Patrons Favour\ai.json"
+Type: files; Name: "{localappdata}\Patrons Favour\Patrons Favour.mcpb"
 Type: dirifempty; Name: "{localappdata}\Patrons Favour"
 
 [Code]

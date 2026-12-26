@@ -5,7 +5,7 @@ Two tools for tabletop GMs who keep their notes in Obsidian. Each works without 
 - **Set up a vault:** folders, note templates and a campaign dashboard, for a new campaign or a vault you already have.
 - **Make a trailer:** turn a session or campaign note into a video for your players, without spoiling the story.
 
-It's free and open source, needs no account or AI, and uploads nothing. It's an early version that is still being tested, so expect changes.
+It's free and open source, needs no account or AI, and uploads nothing unless you [connect your own AI](#connect-your-own-ai). It's an early version that is still being tested, so expect changes.
 
 ![The start page, with a button for each tool](docs/images/start.webp)
 
@@ -26,7 +26,7 @@ npm install
 npm start
 ```
 
-The first line is only needed once. The second opens a page in your browser with both tools. No AI is needed, and nothing is uploaded.
+The first line is only needed once. The second opens a page in your browser with both tools. No AI is needed.
 
 ## Set up a vault
 
@@ -120,6 +120,16 @@ Use Obsidian's official [Importer](https://obsidian.md/help/import/onenote) plug
 | `tests/` | `node --test tests/*.test.mjs` |
 
 `trailer/slim.md` and the filter script are duplicated into `trailer-slim/`. After changing either, copy it across; a test fails if they differ.
+
+## Connect your own AI
+
+Optional, and new in version 0.4. If you use Claude Desktop, it can help with a trailer while you watch: tighten words, reorder scenes, and add props and sounds. You need no API key.
+
+1. On the start page, choose **Connect your AI**, then **Add to Claude**, and press Install in Claude.
+2. Open a trailer and press **Let my AI help** on the Scenes page. You do this for each trailer.
+3. Ask Claude, in its own window. Each change shows in your preview and can be undone.
+
+Claude sees the words and pictures in that trailer and the text you chose for players, which go to Anthropic. It can't see your vault, locked notes or what was held back. If your Claude can also read your vault another way, such as through an Obsidian plugin, it may already know your secrets, so check its words. Other apps that support MCP can connect too; the same page has the settings.
 
 ## Licence
 

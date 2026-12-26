@@ -12,6 +12,7 @@ import { prepare as filter, parseNote, secretReason } from '../skills/trailer/sc
 import { ffmpeg, hasFfmpeg } from './ffmpeg.mjs';
 import * as narrator from './narrator.mjs';
 import { answer, hush, NotAllowed } from './ai.mjs';
+import { extension, settings } from './extension.mjs';
 import { merge } from './merge.mjs';
 import { create, restyle, suggest, TEMPLATES } from './new.mjs';
 import { score } from './score.mjs';
@@ -61,12 +62,12 @@ const documents = () => [process.env.DM_DOCUMENTS, process.env.OneDrive && path.
 const EXAMPLE = path.join(ENGINE, '../examples/vault');
 
 /** present(n) is told how many pages are open each time that changes. */
-export function studio({ out = path.resolve('trailer-output'), data = out, keys = data, log = () => {}, present = () => {}, ai = process.env.DM_AI === '1' } = {}) {
+export function studio({ out = path.resolve('trailer-output'), data = out, keys = data, log = () => {}, present = () => {} } = {}) {
   const pages = new Set(), tellPages = (what, value) => { for (const r of pages) r.write(`event: ${what}\ndata: ${JSON.stringify(value)}\n\n`); };
   // Every saved storyboard gets a number, so a page that was open while an AI made a change can be caught up without losing either.
   let rev = 0; const past = new Map(), mark = (b) => { past.set(++rev, { project, text: JSON.stringify(b) }); if (past.size > 80) past.delete(past.keys().next().value); return rev; };
   // The trailer an AI may work on, the key it uses, and the changes it has made. All gone when the program closes.
-  let shared = null, pass = null, aiChanges = [];
+  let shared = null, pass = null, aiChanges = [], greeted = null;
   const token = randomBytes(24).toString('hex'), prefs = path.join(out, 'studio.json'); let project = null, job = null;
   const lengths = new Map();
   /** Seconds of sound in a recording. Browser recordings don't say, so it is decoded and counted. */
@@ -116,6 +117,10 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
     const m = merge(c.after, c.before, board()); fit(m.board, m.changed); writeJson(file(), m.board); mark(m.board); aiChanges.splice(i, 1); return { what: c.what, view: view() };
   }
   const passFile = path.join(keys, 'ai.json'), unshare = () => { if (pass) try { fs.rmSync(passFile, { force: true }); } catch { /* the key in it no longer works */ } shared = pass = null; };
+  /** Leave a key where the connector looks for it. By itself it lets an AI app say hello, and nothing more. */
+  const leavePass = () => { if (pass && fs.existsSync(passFile)) return; const key = randomBytes(24).toString('hex'); fs.mkdirSync(keys, { recursive: true }); fs.rmSync(passFile, { force: true }); fs.writeFileSync(passFile, JSON.stringify({ url: `http://127.0.0.1:${server.address().port}`, key }), { mode: 0o600 }); pass = key; };
+  /** The AI app that said hello in the last few seconds, by a name people know. */
+  const client = () => greeted && Date.now() - greeted.at < 14000 ? greeted.name : null;
   function begin(kind, work) {
     if (job?.state === 'running') throw new Refused('Something is already being made. Wait for it, or stop it.', 409);
     const j = job = { id: randomUUID(), kind, state: 'running', percent: 0, text: 'Starting', notes: [], child: null };
@@ -143,7 +148,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
 
   const opened = () => { mark(board()); };
   const GET = {
-    start: () => ({ templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: NAMES[id], about: t.about })), moods: options(STYLES).map((m) => ({ ...m, font: STYLES[m.id].font })), paces: options(PACES), voices: options(VOICES), fonts: options(FONTS), flows: options(FLOWS), transitions: options(TRANSITIONS), ends: options(ENDS), lengths: LENGTHS, needs: NEEDS, vaults: (readJson(prefs, {}).vaults ?? []).filter((v) => fs.existsSync(v)), projects: projects(), out, documents: documents(), example: fs.existsSync(EXAMPLE) ? EXAMPLE : null, slash: path.sep, ffmpeg: hasFfmpeg(), narrator: narrator.installed(), ai }),
+    start: () => ({ templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: NAMES[id], about: t.about })), moods: options(STYLES).map((m) => ({ ...m, font: STYLES[m.id].font })), paces: options(PACES), voices: options(VOICES), fonts: options(FONTS), flows: options(FLOWS), transitions: options(TRANSITIONS), ends: options(ENDS), lengths: LENGTHS, needs: NEEDS, vaults: (readJson(prefs, {}).vaults ?? []).filter((v) => fs.existsSync(v)), projects: projects(), out, documents: documents(), example: fs.existsSync(EXAMPLE) ? EXAMPLE : null, slash: path.sep, ffmpeg: hasFfmpeg(), narrator: narrator.installed() }),
     folder: (q) => { const f = folder(q.get('path')); const drives = process.platform === 'win32' && path.dirname(f) === f ? 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((d) => `${d}:\\`).filter((d) => fs.existsSync(d) && d !== f) : []; let list; try { list = fs.readdirSync(f, { withFileTypes: true }); } catch { throw new Refused(`This computer won't let me look in ${f}.`); } return { path: f, up: path.dirname(f) === f ? null : path.dirname(f), vault: fs.existsSync(path.join(f, '.obsidian')), folders: [...drives.map((d) => ({ name: d, path: d, vault: false })), ...list.filter((e) => e.isDirectory() && !/^[.$]/.test(e.name)).map((e) => ({ name: e.name, path: path.join(f, e.name), vault: fs.existsSync(path.join(f, e.name, '.obsidian')) }))].sort((a, b) => b.vault - a.vault || a.name.localeCompare(b.name)) }; },
     notes: (q) => { const v = vaultAt(q.get('vault')); if (path.relative(EXAMPLE, v)) remember(v); return { vault: v, notes: notesIn(v) }; },
     plan: (q) => { const v = vaultAt(q.get('vault')); return { vault: v, files: dashboard(v, { title: titled(q.get('title')), dry: true }) }; },
@@ -151,6 +156,8 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
     read: (q) => readNote(vaultAt(q.get('vault')), q.get('note')),
     people: (q) => { const v = vaultAt(q.get('vault')); return { notes: listNotes(v).map(({ note, name, folder: at, type }) => ({ note, name, folder: at, type })) }; },
     project: () => (need(), view()), job: status,
+    /** Whether an AI app is connected, and what one needs to know to connect. */
+    link: () => ({ client: client(), settings: settings(keys) }),
     source: () => ({ text: fs.readFileSync(path.join(need(), 'player-safe-source.md'), 'utf8') }),
     held: () => ({ text: fs.readFileSync(path.join(need(), 'gm-report.md'), 'utf8') }),
   };
@@ -195,9 +202,11 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
     speak: () => { need(); const b = board(); if (!narrator.toSpeak(b).length) throw new Refused('Choose a computer voice first.'); if (!narrator.installed()) throw new Refused('Set up the computer voice first.'); return begin('speak', async (t) => { t.log('Reading the lines'); await narrator.speak(b, project, t); save({ board: b, changed: 'all' }); }); },
     /** Let the GM's own AI work on this trailer, or stop it. Each time gives a new key. */
     share: (_, body) => {
-      need(); unshare(); if (body.on !== true) return view(); if (!ai) throw new Refused('This isn\'t ready yet.');
-      const key = randomBytes(24).toString('hex'); fs.mkdirSync(keys, { recursive: true }); fs.rmSync(passFile, { force: true }); fs.writeFileSync(passFile, JSON.stringify({ url: `http://127.0.0.1:${server.address().port}`, key }), { mode: 0o600 }); pass = key; shared = project; return view();
+need(); if (body.on !== true) { unshare(); leavePass(); return view(); } unshare(); leavePass(); shared = project; return view();
     },
+    /** Get ready for an AI app to connect. It shares nothing. */
+    ready: () => { leavePass(); return {}; },
+    extension: (_, body) => { const f = writing(keys, () => extension(keys)); if (body.quiet !== true) (body.show ? reveal : openFile)(f); return { file: f }; },
     takeback: (_, body) => { need(); return takeBack(Number(body.id)).view; },
     render: (_, body) => { need(); if (body.rev != null && body.rev !== rev) throw new Refused('The trailer has changed since you checked it. Read it through again first.', 409); const { errors } = view(); if (errors.length) throw new Refused(errors[0]); const target = file(); return begin('render', (t) => { t.log('Opening the drawing board'); return narrator.run(process.execPath, [path.join(ENGINE, 'cli.mjs'), 'render', target], { onStart: t.onStart, onLine: (l) => { const p = l.match(/^\s*(\d+)%/); if (p) t.percent(p[1] * .95); else if (/^Check:/.test(l)) t.note(l.slice(7)); else if (!/^Done/.test(l)) t.log(l.trim()); } }); }); },
     reveal: () => { const f = path.join(need(), 'trailer.mp4'); if (!fs.existsSync(f)) throw new Refused('Make the trailer first.'); reveal(f); return {}; },
@@ -221,8 +230,10 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
       if (q.headers.host !== `127.0.0.1:${port}` || (q.headers.origin && q.headers.origin !== home)) return reply(403, { error: 'Not allowed.' });
       // An AI's key opens this and nothing else, and the page's key doesn't open it.
       if (p === '/ai') {
-        if (q.method !== 'POST' || q.headers.origin || !pass || !same(/^Bearer (\w+)$/.exec(q.headers.authorization ?? '')?.[1], pass) || shared !== project) return reply(403, { error: 'Not allowed.' });
-        let a; try { a = JSON.parse(await body(q)); } catch { throw new Refused('That request was garbled.'); } if (!pass || shared !== project) return reply(403, { error: 'Not allowed.' });
+        if (q.method !== 'POST' || q.headers.origin || !pass || !same(/^Bearer (\w+)$/.exec(q.headers.authorization ?? '')?.[1], pass) ) return reply(403, { error: 'Not allowed.' });
+        let a; try { a = JSON.parse(await body(q)); } catch { throw new Refused('That request was garbled.'); } if (!pass) return reply(403, { error: 'Not allowed.' });
+        if (a?.name === 'hello') { const n = String(a.input?.client ?? '').replace(/[^\w .-]/g, '').slice(0, 40); greeted = { at: Date.now(), name: /claude/i.test(n) ? 'Claude' : n || 'Your AI app' }; return reply(200, {}); }
+        if (!project || shared !== project) return reply(403, { error: 'Not allowed.' });
         try { return reply(200, await answer(a?.name, a?.input, forAi)); } catch (e) { if (!(e instanceof Refused) && !(e instanceof NotAllowed)) { log(e); return reply(400, { error: 'Patron\'s Favour couldn\'t do that. Tell the GM, and try something simpler.' }); } return reply(400, { error: hush(e.message) }); }
       }
       if (p === '/' && same(url.searchParams.get('key'))) { r.writeHead(302, { location: '/', 'set-cookie': `studio${port}=${token}; HttpOnly; SameSite=Strict; Path=/`, 'referrer-policy': 'no-referrer' }); return r.end(); }
@@ -246,6 +257,11 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
 /** Show a file in the computer's own file browser. */
 function reveal(file) {
   const [cmd, args, o] = process.platform === 'win32' ? ['explorer.exe', [`/select,"${file}"`], { windowsVerbatimArguments: true }] : process.platform === 'darwin' ? ['open', ['-R', file]] : ['xdg-open', [path.dirname(file)]];
+  const p = spawn(cmd, args, { stdio: 'ignore', detached: true, ...o }); p.on('error', () => {}); p.unref();
+}
+/** Open a file in whichever program looks after its kind. */
+function openFile(file) {
+  const [cmd, args, o] = process.platform === 'win32' ? ['explorer.exe', [`"${file}"`], { windowsVerbatimArguments: true }] : [process.platform === 'darwin' ? 'open' : 'xdg-open', [file]];
   const p = spawn(cmd, args, { stdio: 'ignore', detached: true, ...o }); p.on('error', () => {}); p.unref();
 }
 /** Open a link in the usual browser. If that fails, the link is on screen to copy. */

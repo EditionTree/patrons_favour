@@ -4,6 +4,7 @@ import { FREE, loudness, STYLES, TRACKS, VOICES } from '/engine/styles.js';
 import { LOOKS, canInk, mist, setLook, setPicture } from '/engine/looks.js';
 import { inkRows, isLabel, readAt } from '/engine/timing.js';
 
+import { connectPage, linkLine, sees } from './connect.js';
 import { die, waiting as loading } from './die.js';
 import { $, act, api, fill, folderPicker, h, say, stars } from './ui.js';
 import { playersPage } from './players.js';
@@ -16,9 +17,9 @@ const S = { start: null, vault: null, notes: null, note: null, shown: null, choi
 const B = () => S.view.board, sceneNow = () => B().scenes[S.scene], minutes = (s) => s < 60 ? `${Math.round(s)} seconds` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
 const STEPS = [['note', 'Note'], ['players', 'What players see'], ['style', 'Style'], ['scenes', 'Scenes'], ['make', 'Video']];
 const trailer = async (v) => { await openVault(v); go('note'); };
-const PAGES = { home: homePage, vault: (at) => vaultPage({ start: S.start, refresh, trailer, at, sort: (v) => go('sort', v) }), sort: (at) => sortPage({ start: S.start, refresh, trailer, at, setup: (v) => go('vault', v) }), note: notePage, players: () => playersPage({ vault: S.vault, note: S.note, shown: S.shown, keep: (x) => { S.shown = x; }, next: () => go('style') }), style: stylePage, scenes: scenesPage, make: makePage };
+const PAGES = { home: homePage, vault: (at) => vaultPage({ start: S.start, refresh, trailer, at, sort: (v) => go('sort', v) }), sort: (at) => sortPage({ start: S.start, refresh, trailer, at, setup: (v) => go('vault', v) }), connect: () => { api('ready', {}).catch(() => {}); return connectPage({ make: () => go('note') }); }, note: notePage, players: () => playersPage({ vault: S.vault, note: S.note, shown: S.shown, keep: (x) => { S.shown = x; }, next: () => go('style') }), style: stylePage, scenes: scenesPage, make: makePage };
 function go(step, at) {
-  silence(); say(''); S.step = step; const trailer = STEPS.some(([id]) => id === step); $('#where').textContent = trailer ? '' : { vault: 'Set up a vault', sort: 'Sort your notes' }[step] ?? ''; $('#home').hidden = step === 'home';
+  silence(); say(''); S.step = step; const trailer = STEPS.some(([id]) => id === step); $('#where').textContent = trailer ? '' : { vault: 'Set up a vault', sort: 'Sort your notes', connect: 'Connect your AI' }[step] ?? ''; $('#home').hidden = step === 'home';
   fill($('#steps'), trailer && STEPS.map(([id, label], i) => h('li', {}, h('button', { disabled: id === 'players' ? !S.note : id === 'style' ? !S.note || !S.shown?.ready : id !== 'note' && !S.view, 'aria-current': id === step ? 'step' : null, onclick: act(async () => { await settle(); go(id); }) }, `${i + 1}. ${label}`))));
   document.body.classList.toggle('editing', step === 'scenes' || step === 'players'); main.replaceChildren(...PAGES[step](at)); window.scrollTo(0, 0);
 }
@@ -32,7 +33,7 @@ function homePage() {
   return [h('div', { className: 'home' }, h('div', { className: 'mark' }, h('img', { src: '/engine/studio/mark.webp', alt: '' })), h('div', { className: 'tools' }, h('p', { className: 'patron' }, 'Your patron grants two favours.'),
     tool('Make a trailer', 'Turn a session or campaign note into a video for your players.', ['Intros, recaps, promos and one-shot teasers', 'Your own words and pictures, with music and an optional voice', 'Keeps your GM secrets out'], true, 'note'),
     tool('Set up a vault', 'Get your campaign organised in Obsidian.', ['Folders, templates and a dashboard', 'For a new campaign or a vault you already have', 'Sorts notes you\'ve imported, such as from OneNote'], false, 'vault'),
-    h('p', { className: 'small quiet' }, `Each tool works without the other. Everything stays on this computer${S.start.ai ? ', unless you let your own AI help' : ''}.`)))];
+    h('p', { className: 'small quiet' }, 'Each tool works without the other. Everything stays on this computer, unless you let your own AI help. ', h('button', { className: 'link', onclick: () => go('connect') }, 'Connect your AI'))))];
 }
 
 // ------------------------------------------------------------------ 1. note
@@ -148,10 +149,10 @@ function styleBar() {
 }
 /** Letting the GM's own AI work on this trailer: what it will see, and what it has changed. */
 function helper() {
-  if (!S.start.ai) return; const { on, changes } = S.view.ai, share = (x) => act(async () => { await settle(); adopt(await api('share', { on: x })); helper(); });
+  const { on, changes } = S.view.ai, share = (x) => act(async () => { await settle(); adopt(await api('share', { on: x })); helper(); });
   fill(desk.ai, h('section', { className: 'panel' }, h('h3', {}, 'Help from your own AI'), on
-    ? [h('p', { className: 'small' }, 'Your AI can see and change this trailer until you stop it or close the app. Ask it in its own window. Each change appears here.'), changes.length > 0 && h('ul', { className: 'heard' }, [...changes].reverse().map((c) => h('li', {}, h('span', {}, c.what), h('button', { 'aria-label': `Undo: ${c.what}`, onclick: act(async () => { await settle(); keep(); adopt(await api('takeback', { id: c.id })); S.approved = false; go('scenes'); }) }, 'Undo')))), h('button', { onclick: share(false) }, 'Stop sharing')]
-    : [h('p', { className: 'small' }, 'If you use Claude Desktop, it can help with this trailer: tighten words, reorder scenes, and add props and sounds. You can undo anything it does.'), h('p', { className: 'small' }, h('b', {}, 'What it will see: '), 'the words and pictures in this trailer, and the text you chose for players. These go to the company that makes your AI. It can\'t see your vault, a locked note, or what was held back.'), h('p', { className: 'small quiet' }, 'If your AI can also open your vault another way, such as through an Obsidian plugin, it may already know your secrets. Check its words before you share the trailer.'), h('button', { onclick: share(true) }, 'Let my AI help')]));
+    ? [linkLine('Your AI app isn\'t connected. Open it, or add it on the Connect your AI page.'), h('p', { className: 'small' }, 'Your AI can see and change this trailer until you stop it or close the app. Ask it in its own window. Each change appears here.'), changes.length > 0 && h('ul', { className: 'heard' }, [...changes].reverse().map((c) => h('li', {}, h('span', {}, c.what), h('button', { 'aria-label': `Undo: ${c.what}`, onclick: act(async () => { await settle(); keep(); adopt(await api('takeback', { id: c.id })); S.approved = false; go('scenes'); }) }, 'Undo')))), h('button', { onclick: share(false) }, 'Stop sharing')]
+    : [h('p', { className: 'small' }, 'If you use Claude Desktop, it can help with this trailer: tighten words, reorder scenes, and add props and sounds. You can undo anything it does. Connect it once, then switch it on for each trailer.'), ...sees(), h('div', { className: 'row' }, h('button', { onclick: share(true) }, 'Let my AI help'), h('button', { className: 'link', onclick: act(async () => { await settle(); go('connect'); }) }, 'Connect your AI'))]));
 }
 const act2 = (f) => async (v) => { try { await f(v); } catch (e) { say(e.message, true); go('scenes'); } };
 function showScene(i) { player.stop(); S.scene = i; marks(); editor(); still(); }

@@ -128,14 +128,9 @@ Record each line and save it under the name `script` gives you, such as `voice/h
 - Build around one strong thing: a rhyme, a quote, a promise.
 - Check what pictures give away, not just words.
 
-## Your own AI (not finished)
+## Your own AI
 
-An AI app that supports MCP, such as Claude Desktop, can work on the trailer that is open in the Studio. The page for setting this up isn't built yet, so for now it's for trying out:
-
-1. Set `DM_AI` to `1`, start the Studio and open a trailer. On the Scenes page, press **Let my AI help**.
-2. Tell your AI app to run `node` with the full path to `engine/cli.mjs`, then `connect`.
-
-It can read and edit that trailer, and look at a still of a scene. Each change can be undone. It can't see your vault, locked notes or what was held back. What it does see goes to the company that makes your AI.
+An AI app that supports MCP can work on the trailer that is open in the Studio. The **Connect your AI** page, on the start page, adds it to Claude Desktop, and has the settings for other apps. The connector is `node engine/cli.mjs connect`. What an AI can do is in [ai.mjs](ai.mjs).
 
 ## Settings
 

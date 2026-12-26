@@ -48,7 +48,7 @@ All of them share the same steps:
 | Local narrator and whisper | works; an optional download with its own Python |
 | Notes to storyboard, with four templates | works, tested on the example vault only |
 | Start page, vault setup and trailer Studio in the browser | works, tested on Linux and Windows |
-| Connecting your own AI | first two steps of [the plan](#plan-for-04-connect-your-own-ai) built, hidden until it's finished |
+| Connecting your own AI | reading, editing and the page to connect it work; drawn effects are **missing**. Not yet tried in Claude Desktop itself |
 | A prompt for other chatbots | **missing**, planned for 0.4 |
 | Windows installer | works, tested on GitHub's Windows machine |
 | Mac | **not tested**, no installer |
@@ -99,9 +99,9 @@ The GM connects the Claude they already use to Patron's Favour, much as a plugin
 **Build order:**
 
 1. The connector, reading only: Claude can describe the trailer and suggest changes. **Built.**
-2. Edits, shown live in the preview, each with its own undo. **Built.** Both are hidden in the app until step 4, and have been tested with a stand-in for Claude Desktop, not Claude Desktop itself.
+2. Edits, shown live in the preview, each with its own undo. **Built.**
 3. Drawn effects. This is the largest part, and the one that gives everyone what used to need a programmer.
-4. The **Connect your AI** page, tested on Windows with a real Claude account.
+4. The **Connect your AI** page. **Built**, and tested with a stand-in for Claude Desktop. It still has to be tried on Windows with a real Claude account.
 5. A prompt to copy into any other chatbot, with a box to paste its answer back, for people whose AI can't connect.
 
 **Things to know:**
