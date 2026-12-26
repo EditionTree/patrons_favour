@@ -6,7 +6,7 @@ import { cues } from './sounds.js';
 import { loudness } from './styles.js';
 const SR = 48000, db = (d) => 10 ** (d / 20);
 const samples = (b) => new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length - b.length % 8));
-const read = (file, filter, from) => samples(ffmpeg([...(from ? ['-ss', String(from)] : []), '-i', file, ...(filter ? ['-af', filter] : []), '-ac', '2', '-ar', String(SR), '-f', 'f32le', '-']));
+const read = (file, filter, from, most) => samples(ffmpeg([...(from ? ['-ss', String(from)] : []), '-i', file, ...(filter ? ['-af', filter] : []), '-ac', '2', '-ar', String(SR), ...(most ? ['-t', String(most)] : []), '-f', 'f32le', '-']));
 function random(seed) { let s = seed; return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 2147483648 - 1; }; }
 function add(bus, x, at, gain) { const o = Math.max(0, Math.round(at * SR)) * 2, n = Math.min(x.length, bus.length - o); for (let i = 0; i < n; i++) bus[o + i] += x[i] * gain; }
 function fades(x, m) { const n = x.length / 2; for (let i = 0; i < n; i++) { const k = loudness(m, i / SR, n / SR); x[i * 2] *= k; x[i * 2 + 1] *= k; } return x; }
@@ -42,7 +42,7 @@ export function mix({ board, root, seconds }, out) {
   const n = Math.round(seconds * SR), bed = new Float32Array(n * 2), speech = new Float32Array(n * 2), start = Object.fromEntries(board.scenes.map((s) => [s.id, s]));
   for (const m of board.music ?? []) {
     const at = (m.scene ? start[m.scene].start : 0) + (m.at ?? 0), end = m.until ? start[m.until].start + start[m.until].frames / board.fps : seconds, len = m.seconds ?? end - at, sp = m.speed ?? 1;
-    if (len <= 0) continue; const x = read(musicFile(root, m.file), `aresample=${SR},asetrate=${Math.round(SR * sp)},aresample=${SR}${m.tone ? `,lowpass=f=${m.tone}` : ''}`, m.from);
+    if (len <= 0) continue; const x = read(musicFile(root, m.file), `aresample=${SR},asetrate=${Math.round(SR * sp)},aresample=${SR}${m.tone ? `,lowpass=f=${m.tone}` : ''}`, m.from, len);
     add(bed, fades(x.slice(0, Math.round(len * SR) * 2), m), at, .55 * db(m.gain ?? 0));
   }
   const loaded = new Map(), heard = (name) => { if (!loaded.has(name)) loaded.set(name, read(soundFile(root, name))); return loaded.get(name); };

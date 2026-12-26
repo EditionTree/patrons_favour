@@ -15,7 +15,7 @@ function icon(p) {
   return svg;
 }
 const pick = (label, list, value, onchange) => h('label', {}, h('span', {}, label), h('select', { onchange: (e) => onchange(e.target.value) }, list.map(([id, name]) => h('option', { value: id, selected: id === value }, name))));
-const fromFile = (label, accept, use) => { const file = h('input', { type: 'file', accept, hidden: true, onchange: act(async () => { const f = file.files[0]; file.value = ''; if (f) await use(f); }) }); return [h('button', { onclick: () => file.click() }, label), file]; };
+export const fromFile = (label, accept, use) => { const file = h('input', { type: 'file', accept, hidden: true, onchange: act(async () => { const f = file.files[0]; file.value = ''; if (f) await use(f); }) }); return [h('button', { onclick: () => file.click() }, label), file]; };
 /** What a prop or a sound is called on screen. */
 export const propName = (p) => p.image ? 'Your picture' : PROPS[p.name]?.label ?? p.name, soundName = (x) => SOUNDS[x.name]?.label ?? x.label ?? 'Your sound';
 

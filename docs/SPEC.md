@@ -45,6 +45,7 @@ All of them share the same steps:
 | Campaign dashboard | works, checked in Obsidian 1.16.2 on Linux |
 | Props, sounds, transitions and music that needs no credit | works; nobody has judged how the new music and sounds feel |
 | Storyboard file, checker, 12 effects, sound mix, render | works, tested on Linux and Windows |
+| Your own music; renaming, copying and deleting trailers | works, tested |
 | Local narrator and whisper | works; an optional download with its own Python |
 | Notes to storyboard, with four templates | works, tested on the example vault only |
 | Start page, vault setup and trailer Studio in the browser | works, tested on Linux and Windows |
