@@ -134,6 +134,15 @@ A drawn effect is a description of shapes, light and movement. The app checks it
 
 Claude sees the words and pictures in that trailer and the text you chose for players, which go to Anthropic. It can't see your vault, locked notes or what was held back. If your Claude can also read your vault another way, such as through an Obsidian plugin, it may already know your secrets, so check its words. Other apps that support MCP can connect too; the same page has the settings.
 
+### ChatGPT, Gemini and other chatbots
+
+If your AI can't connect, you can carry the messages yourself. On the Scenes page, open **Use ChatGPT, Gemini or another chatbot**.
+
+1. Say what you'd like, press **Copy the prompt**, and paste it into the chatbot. You can read the prompt first.
+2. Copy its whole answer, paste it into the box, and press **Use this answer**.
+
+Each change is checked like any other and can be undone. If one can't be used, the app says why and gives you a reply to send back. The prompt holds the trailer's words and the text you chose for players, never your vault or what was held back.
+
 ## Licence
 
 The code is under the [MIT licence](LICENSE). The rest has its own terms:

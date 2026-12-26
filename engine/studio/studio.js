@@ -4,6 +4,7 @@ import { FREE, loudness, STYLES, TRACKS, VOICES } from '/engine/styles.js';
 import { LOOKS, canInk, mist, setLook, setPicture } from '/engine/looks.js';
 import { inkRows, isLabel, readAt } from '/engine/timing.js';
 
+import { chatbotPanel } from './chatbot.js';
 import { connectPage, linkLine, sees } from './connect.js';
 import { die, waiting as loading } from './die.js';
 import { $, act, api, fill, folderPicker, h, say, stars } from './ui.js';
@@ -15,7 +16,7 @@ import { sortPage } from './sort.js';
 import { vaultPage } from './vault.js';
 
 const main = $('#main');
-const S = { start: null, vault: null, notes: null, note: null, shown: null, choice: null, view: null, scene: 0, step: 'home', undo: [], approved: false, job: null, told: [], tab: 'words', landed: false };
+const S = { start: null, vault: null, notes: null, note: null, shown: null, choice: null, view: null, scene: 0, step: 'home', undo: [], approved: false, job: null, told: [], tab: 'words', landed: false, chat: {} };
 const B = () => S.view.board, sceneNow = () => B().scenes[S.scene], minutes = (s) => s < 60 ? `${Math.round(s)} seconds` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
 const STEPS = [['note', 'Note'], ['players', 'What players see'], ['style', 'Style'], ['scenes', 'Scenes'], ['make', 'Video']];
 const trailer = async (v) => { await openVault(v); go('note'); };
@@ -78,7 +79,7 @@ function stylePage() {
 
 // ---------------------------------------------------------------- 3. scenes
 let stage, desk = {}, version = 0, saving = null;
-function adopt(v) { S.view = v; }
+function adopt(v) { if (S.view?.folder !== v.folder) S.chat = {}; S.view = v; } // what was typed for a chatbot belongs to one trailer
 const keep = () => { S.undo.push(JSON.stringify(B())); if (S.undo.length > 60) S.undo.shift(); if (desk.undo) desk.undo.disabled = false; };
 /** Send edits to be saved. Typing during a save starts another one, so an old answer never replaces newer words. */
 let waiting = new Set(), flush = null;
@@ -166,9 +167,12 @@ function ownMusic(t) {
 /** Letting the GM's own AI work on this trailer: what it will see, and what it has changed. */
 function helper() {
   const { on, changes } = S.view.ai, share = (x) => act(async () => { await settle(); adopt(await api('share', { on: x })); helper(); });
+  const undo = (c) => act(async () => { await settle(); keep(); adopt(await api('takeback', { id: c.id })); S.approved = false; go('scenes'); });
   fill(desk.ai, h('section', { className: 'panel' }, h('h3', {}, 'Help from your own AI'), on
-    ? [linkLine('Your AI app isn\'t connected. Open it, or add it on the Connect your AI page.'), h('p', { className: 'small' }, 'Your AI can see and change this trailer until you stop it or close the app. Ask it in its own window. Each change appears here.'), changes.length > 0 && h('ul', { className: 'heard' }, [...changes].reverse().map((c) => h('li', {}, h('span', {}, c.what), h('button', { 'aria-label': `Undo: ${c.what}`, onclick: act(async () => { await settle(); keep(); adopt(await api('takeback', { id: c.id })); S.approved = false; go('scenes'); }) }, 'Undo')))), h('button', { onclick: share(false) }, 'Stop sharing')]
-    : [h('p', { className: 'small' }, 'If you use Claude Desktop, it can help with this trailer: tighten words, reorder scenes, and add props and sounds. You can undo anything it does. Connect it once, then switch it on for each trailer.'), ...sees(), h('div', { className: 'row' }, h('button', { onclick: share(true) }, 'Let my AI help'), h('button', { className: 'link', onclick: act(async () => { await settle(); go('connect'); }) }, 'Connect your AI'))]));
+    ? [linkLine('Your AI app isn\'t connected. Open it, or add it on the Connect your AI page.'), h('p', { className: 'small' }, 'Your AI can see and change this trailer until you stop it or close the app. Ask it in its own window. Each change appears here.'), h('button', { onclick: share(false) }, 'Stop sharing')]
+    : [h('p', { className: 'small' }, 'If you use Claude Desktop, it can help with this trailer: tighten words, reorder scenes, and add props and sounds. You can undo anything it does. Connect it once, then switch it on for each trailer.'), ...sees(), h('div', { className: 'row' }, h('button', { onclick: share(true) }, 'Let my AI help'), h('button', { className: 'link', onclick: act(async () => { await settle(); go('connect'); }) }, 'Connect your AI'))],
+  chatbotPanel({ state: S.chat, settle, use: async (text) => { await settle(); player.stop(); keep(); let r; try { r = await api('paste', { text }); } finally { if (!r?.pasted.done.length) { S.undo.pop(); if (desk.undo) desk.undo.disabled = !S.undo.length; } } if (r.pasted.done.length) { adopt(r); S.approved = false; S.scene = Math.min(S.scene, B().scenes.length - 1); } return r.pasted; }, shown: () => { styleBar(); paint(); helper(); return fresh(); } }),
+  changes.length > 0 && h('div', { className: 'did' }, h('b', { className: 'small' }, 'What your AI changed'), h('ul', { className: 'heard' }, [...changes].reverse().map((c) => h('li', {}, h('span', {}, c.what), h('button', { 'aria-label': `Undo: ${c.what}`, onclick: undo(c) }, 'Undo')))))));
 }
 const act2 = (f) => async (v) => { try { await f(v); } catch (e) { say(e.message, true); go('scenes'); } };
 function showScene(i) { player.stop(); S.scene = i; marks(); editor(); still(); }

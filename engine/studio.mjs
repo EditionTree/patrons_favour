@@ -12,6 +12,7 @@ import { prepare as filter, parseNote, secretReason } from '../skills/trailer/sc
 import { ffmpeg, hasFfmpeg } from './ffmpeg.mjs';
 import * as narrator from './narrator.mjs';
 import { answer, hush, NotAllowed } from './ai.mjs';
+import { promptFor, useAnswer } from './chatbot.mjs';
 import { extension, settings } from './extension.mjs';
 import { merge } from './merge.mjs';
 import { create, restyle, suggest, TEMPLATES } from './new.mjs';
@@ -114,13 +115,15 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
   /** What the AI's tools can reach. Everything they do goes through the same checks as the GM's own edits. */
   const forAi = {
     view, idle: () => idle(), root: () => project, restyled,
-    edit(what, change) {
+    edit(what, change, tell = true) {
       idle(); const was = board(), b = structuredClone(was), changed = change(b); fit(b, changed); if (JSON.stringify(b) === JSON.stringify(was)) return { view: view() };
       const old = new Set(check(prepare(was, project)).errors), wrong = check(prepare(b, project)).errors.find((e) => !old.has(e)); if (wrong) throw new Refused(wrong);
-      writeJson(file(), b); mark(b); const id = (aiChanges.at(-1)?.id ?? 0) + 1; aiChanges.push({ id, what, before: was, after: b }); if (aiChanges.length > 40) aiChanges.shift(); tellPages('changed', { rev, what }); return { view: view(), change: id };
+      writeJson(file(), b); mark(b); const id = (aiChanges.at(-1)?.id ?? 0) + 1; aiChanges.push({ id, what, before: was, after: b }); if (aiChanges.length > 40) aiChanges.shift(); if (tell) tellPages('changed', { rev, what }); return { view: view(), change: id };
     },
     undo(id) { const r = takeBack(id); tellPages('changed', { rev, what: `Took back: ${r.what}` }); return r; },
   };
+  /** The same for an answer pasted from a chatbot. The page that pasted it shows the changes itself. */
+  const byHand = { ...forAi, edit: (what, change) => forAi.edit(what, change, false), expected: (e) => e instanceof Refused || e instanceof NotAllowed };
   /** Take back one of the AI's changes, and keep whatever the GM or the AI did to other scenes since. */
   function takeBack(id) {
     idle(); const i = id == null ? aiChanges.length - 1 : aiChanges.findIndex((c) => c.id === id), c = aiChanges[i]; if (!c) throw new Refused('That change isn\'t there to undo.');
@@ -233,6 +236,9 @@ need(); if (body.on !== true) { unshare(); leavePass(); return view(); } unshare
     /** Get ready for an AI app to connect. It shares nothing. */
     ready: () => { leavePass(); return {}; },
     extension: (_, body) => { const f = writing(keys, () => extension(keys)); if (body.quiet !== true) (body.show ? reveal : openFile)(f); return { file: f }; },
+    /** For a chatbot that can't connect: a prompt to copy, and its answer to use. */
+    prompt: async (_, body) => { need(); try { return { text: await promptFor(byHand, body) }; } catch (e) { throw e instanceof NotAllowed ? new Refused(e.message) : e; } },
+    paste: async (_, body) => { need(); try { const r = await useAnswer(byHand, body.text); return { ...view(), pasted: r }; } catch (e) { throw e instanceof NotAllowed ? new Refused(e.message) : e; } },
     takeback: (_, body) => { need(); return takeBack(Number(body.id)).view; },
     render: (_, body) => { need(); if (body.rev != null && body.rev !== rev) throw new Refused('The trailer has changed since you checked it. Read it through again first.', 409); const { errors } = view(); if (errors.length) throw new Refused(errors[0]); const target = file(); return begin('render', (t) => { t.log('Opening the drawing board'); return narrator.run(process.execPath, [path.join(ENGINE, 'cli.mjs'), 'render', target], { onStart: t.onStart, onLine: (l) => { const p = l.match(/^\s*(\d+)%/); if (p) t.percent(p[1] * .95); else if (/^Check:/.test(l)) t.note(l.slice(7)); else if (!/^Done/.test(l)) t.log(l.trim()); } }); }); },
     reveal: () => { const f = path.join(need(), 'trailer.mp4'); if (!fs.existsSync(f)) throw new Refused('Make the trailer first.'); reveal(f); return {}; },

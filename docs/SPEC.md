@@ -104,7 +104,7 @@ The GM connects the Claude they already use to Patron's Favour, much as a plugin
 2. Edits, shown live in the preview, each with its own undo. **Built.**
 3. Drawn effects, with ten ready-made ones for people without an AI. **Built**, and tested with drawings made during development. How well an AI draws from a GM's own description still has to be tried.
 4. The **Connect your AI** page. **Built**, and tested with a stand-in for Claude Desktop. It still has to be tried on Windows with a real Claude account.
-5. A prompt to copy into any other chatbot, with a box to paste its answer back, for people whose AI can't connect.
+5. A prompt to copy into any other chatbot, with a box to paste its answer back, for people whose AI can't connect. **Built**, and tested with answers written by hand. Real chatbots still have to be tried.
 
 **Things to know:**
 
