@@ -180,3 +180,13 @@ test('every picture and font the pages ask for is there', () => {
   const css = fs.readFileSync(path.join(ENGINE, 'studio/studio.css'), 'utf8'), js = fs.readFileSync(path.join(ENGINE, 'studio/studio.js'), 'utf8'), html = fs.readFileSync(path.join(ENGINE, 'studio/index.html'), 'utf8');
   const all = [...`${css}${js}${html}`.matchAll(/\/engine\/((?:studio|fonts)\/[\w.-]+\.(?:webp|png|ico|woff2|css|js))/g)].map((m) => m[1]); assert.ok(all.length > 8); for (const f of all) assert.ok(fs.existsSync(path.join(ENGINE, f)), f);
 });
+test('safety: a trailer folder from someone else can\'t bring a page or script with it', async (t) => {
+  const out = tmp(t), s = studio({ out }), url = await s.listen(); t.after(() => s.stop()); const get = (p, cookie = '', o = {}) => new Promise((ok, bad) => http.request(new URL(p, url), { headers: { cookie, 'content-type': 'application/json' }, ...o }, (r) => { let x = ''; r.on('data', (d) => x += d); r.on('end', () => ok({ status: r.statusCode, headers: r.headers, text: x })); }).on('error', bad).end(o.body)), u = new URL(url), cookie = (await get(u.pathname + u.search)).headers['set-cookie'][0].split(';')[0];
+  const made = JSON.parse((await get('/api/new', cookie, { method: 'POST', body: JSON.stringify({ vault: VAULT, note: path.join(VAULT, 'Campaign.md') }) })).text); for (const f of ['images/x.html', 'images/x.js', 'images/x.css', 'images/x.png']) fs.writeFileSync(path.join(made.folder, f), 'x');
+  for (const [f, code] of [['x.html', 404], ['x.js', 404], ['x.css', 404], ['x.png', 200]]) assert.equal((await get(`/project/images/${f}`, cookie)).status, code, f);
+});
+test('safety: a file that is really a list of web addresses is never fetched', { skip: !hasFfmpeg() && 'needs FFmpeg' }, async (t) => {
+  const dir = tmp(t), f = path.join(dir, 'song.m3u8'); let asked = 0; const s = http.createServer((q, r) => { asked++; r.end(); }); await new Promise((ok) => s.listen(0, '127.0.0.1', ok)); t.after(() => s.close());
+  fs.writeFileSync(f, `#EXTM3U\n#EXT-X-TARGETDURATION:1\n#EXTINF:1,\nhttp://127.0.0.1:${s.address().port}/a.ts\n#EXT-X-ENDLIST\n`); const { spawn } = await import('node:child_process'), code = `import { ffmpeg } from ${JSON.stringify(new URL('../engine/ffmpeg.mjs', import.meta.url).href)}; ffmpeg(['-i', ${JSON.stringify(f)}, '-f', 'null', '-']);`;
+  const end = (cmd, args) => new Promise((ok) => { const p = spawn(cmd, args, { stdio: 'ignore' }), k = setTimeout(() => p.kill(), 15000); p.on('close', (c) => { clearTimeout(k); ok(c); }); }); assert.notEqual(await end(process.execPath, ['--input-type=module', '-e', code]), 0); assert.equal(asked, 0);
+});

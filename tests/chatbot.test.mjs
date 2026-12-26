@@ -45,3 +45,7 @@ test('chatbot: answers are read the way people paste them', () => {
 test('chatbot: pasting the whole conversation uses the answer, not the example', async (t) => {
   const o = await open(t), { text } = await o.prompt(); assert.throws(() => changesIn(text), /That's the prompt itself/); assert.deepEqual(changesIn(`${text}\n\n${JSON.stringify({ changes: [one] })}`), [one]); assert.match((await o.paste(text)).error, /prompt itself/);
 });
+test('chatbot: a huge or hostile answer is turned down quickly', () => {
+  const t = Date.now(); assert.throws(() => changesIn('{"changes":['.repeat(30000)), /partway/); assert.throws(() => changesIn('{"changes":[]}'.repeat(28000)), /more than one/); assert.throws(() => changesIn(`{"changes":[${'['.repeat(300000)}`), /partway/); assert.ok(Date.now() - t < 3000, `${Date.now() - t} ms`);
+  assert.equal(changesIn('{"changes":[{"what":"{\\"changes\\": []}"}]}').length, 1, 'words that look like changes are only words');
+});

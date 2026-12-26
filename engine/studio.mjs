@@ -280,7 +280,8 @@ need(); if (body.on !== true) { unshare(); leavePass(); return view(); } unshare
       if (p === '/vault-picture') { const v = vaultAt(url.searchParams.get('vault')), f = inside(v, url.searchParams.get('file') ?? ''); if (!f || !/\.(png|jpe?g|webp|gif)$/i.test(f)) return reply(404, { error: 'There is no such picture.' }); return send(q, r, f); }
       if (p === '/storyboard.json') return reply(200, prepare(board(need()), project).board);
       if (p === '/trailer.mp4') { const f = inside(need(), 'trailer.mp4'); if (!f) return reply(404, { error: 'No video yet.' }); return send(q, r, f, { download: url.searchParams.has('save') }); }
-      const f = p === '/' ? path.join(ENGINE, 'studio/index.html') : p.startsWith('/engine/') ? inside(ENGINE, p.slice(8)) : p.startsWith('/sfx/') ? inside(SFX, p.slice(5)) : p.startsWith('/project/') && /^\/project\/(images|voice|sounds|music)\//.test(p) ? inside(need(), p.slice(9)) : null;
+      // A trailer folder may have come from someone else, so only its pictures and sounds are served, never a page or script.
+      const f = p === '/' ? path.join(ENGINE, 'studio/index.html') : p.startsWith('/engine/') ? inside(ENGINE, p.slice(8)) : p.startsWith('/sfx/') ? inside(SFX, p.slice(5)) : p.startsWith('/project/') && /^\/project\/(images|voice|sounds|music)\//.test(p) && /^(image|audio)\//.test(TYPES[path.extname(p).toLowerCase()] ?? '') ? inside(need(), p.slice(9)) : null;
       if (!f) return reply(404, { error: 'There is nothing here.' }); send(q, r, f);
     } catch (e) { if (r.headersSent) return r.destroy(); if (!(e instanceof Refused) && !e.message) log(e); reply(e.status ?? 400, { error: e.message }); }
   });

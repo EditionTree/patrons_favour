@@ -4,3 +4,7 @@ stills/
 trailer-output*/
 __pycache__/
 build/
+undefined/
+.env*
+.obsidian/workspace*
+.DS_Store
