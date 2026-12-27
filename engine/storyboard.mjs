@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { QUALITIES } from './frames.js';
 import { ENTRANCES, FIGURES, NEARNESS, STANDS } from './figures.js';
+import { LAMPS, LAND, PLAYS, PUPPETS } from './puppets.js';
 import { BEGINS, INKY } from './trace.js';
 import { LIGHTS, MOVES, PLACES, WEATHER } from './backdrops.js';
 import { flashes, LIMIT, open } from './drawing.js';
@@ -15,7 +16,7 @@ import { guard } from './withheld.mjs';
 
 export const ENGINE = path.dirname(fileURLToPath(import.meta.url));
 export const SFX = path.join(ENGINE, '../skills/trailer/assets/sfx');
-export const NEEDS = { backdrop: ['place'], float: [], page: [], room: ['image'], flow: ['image'], shards: ['images'], figure: ['image'], shaft: [], corridor: [], mist: [], dark: [], eyes: [], roll: [], ink: [], title: ['title'] };
+export const NEEDS = { backdrop: ['place'], float: [], page: [], room: ['image'], flow: ['image'], shards: ['images'], figure: ['image'], shaft: [], corridor: [], mist: [], dark: [], eyes: [], roll: [], ink: [], puppets: ['play', 'lead'], title: ['title'] };
 const VOICE_TYPES = ['.wav', '.mp3', '.m4a', '.ogg', '.flac', '.webm'];
 const PICTURES = ['image', 'backdrop', 'mask', 'emblem'];
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -63,7 +64,8 @@ export function check({ board, root }) {
     if (!num(s.seconds) || s.seconds < 1) errors.push(`${at}: "seconds" must be 1 or more.`);
     for (const k of NEEDS[s.effect]) if (!s[k]?.length) errors.push(`${at}: the ${s.effect} effect needs "${k}".`);
     if (s.effect === 'backdrop' && s.place && !Object.hasOwn(PLACES, s.place)) { errors.push(`${at}: there is no backdrop called "${s.place}". Choose from: ${Object.keys(PLACES).join(', ')}.`); continue; }
-    for (const [k, list, what] of [['light', LIGHTS, 'light'], ['weather', WEATHER, 'weather'], ['move', MOVES, 'camera move'], ['who', FIGURES, 'figure'], ['stand', STANDS, 'place to stand'], ['near', NEARNESS, 'distance'], ['arrive', ENTRANCES, 'way to arrive'], ['begins', BEGINS, 'way to begin']]) if (s[k] != null && !Object.hasOwn(list, s[k])) errors.push(`${at}: there is no ${what} called "${s[k]}". Choose from: ${Object.keys(list).join(', ')}.`);
+    for (const [k, list, what] of [['light', LIGHTS, 'light'], ['weather', WEATHER, 'weather'], ['move', MOVES, 'camera move'], ['who', FIGURES, 'figure'], ['stand', STANDS, 'place to stand'], ['near', NEARNESS, 'distance'], ['arrive', ENTRANCES, 'way to arrive'], ['begins', BEGINS, 'way to begin'], ['play', PLAYS, 'puppet play'], ['lead', PUPPETS, 'puppet'], ['other', PUPPETS, 'puppet'], ['behind', LAND, 'land for puppets'], ['lamp', LAMPS, 'lamp for puppets']]) if (s[k] != null && !Object.hasOwn(list, s[k])) errors.push(`${at}: there is no ${what} called "${s[k]}". Choose from: ${Object.keys(list).join(', ')}.`);
+    if (s.effect === 'puppets' && Object.hasOwn(PLAYS, s.play ?? '') && PLAYS[s.play].two && !s.other) errors.push(`${at}: "${s.play}" needs a second puppet, as "other".`);
     if (s.begins === 'ink' && Object.hasOwn(NEEDS, s.effect) && !INKY.includes(s.effect)) errors.push(`${at}: the ${s.effect} effect can't begin in ink. Use it with: ${INKY.join(', ')}.`);
     if (s.images != null && !Array.isArray(s.images)) errors.push(`${at}: "images" must be a list.`);
     for (const p of [...PICTURES.map((k) => s[k]).filter(Boolean), ...(Array.isArray(s.images) ? s.images : [])]) if (!inside(root, p)) errors.push(`${at}: can't find the picture "${p}" inside the project folder.`);

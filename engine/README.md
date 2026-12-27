@@ -91,6 +91,7 @@ Times are seconds from the start of the scene. Positions are in pixels of your p
 | `float` | a book, letter or relic hanging in space | `image`, `backdrop` |
 | `shards` | broken pieces of pictures | **`images`** |
 | `figure` | a bright drawing on black becomes a figure of light, turns cold, crumbles to dust | **`image`**, `backdrop`, `side`, `coldAt`, `dustAt` |
+| `puppets` | a shadow play on lamplit paper | `play`, `lead`, `other`, `behind`, `lamp` (see Shadow puppets) |
 | `shaft` | falling down a stone shaft | `vein` (`[r, g, b]`) |
 | `corridor` | walking through winding stone corridors | `speed`, `stone` (three numbers, 0 to 1) |
 | `mist` | mist over dark water, for when there is no picture | `tint` (three numbers, 0 to 1), `seed` (moves the light) |
@@ -119,6 +120,19 @@ A first draft never adds one, because a stranger in a scene can give something a
 ```
 
 With `"begins": "ink"`, a scene starts as a drawing. The pen draws it line by line, colour spreads through it, and then the picture starts to move. It works with `backdrop`, `room`, `float` and `flow`, so it can draw your own pictures too, and it draws anyone standing there. Clear shapes make better drawings than soft or blurry pictures. `"inkFor"` is how many seconds all of that takes: 5.4 if left out, or shorter in a short scene. Have the words start near the end of it.
+
+### Shadow puppets
+
+```json
+{ "effect": "puppets", "play": "attack", "lead": "knight", "other": "dragon", "behind": "castle", "lamp": "moon", "seconds": 8 }
+```
+
+- `"play"`: `journey`, `meeting`, `attack`, `fall` or `wakes`. A play fills its scene, however long that is, and needs about 6.5 seconds.
+- `"lead"` is the only puppet, or the first of two. `"other"` is the second, for `meeting` and `attack`, and it is the one that strikes. They are the same figures as in "Someone in the scene".
+- `"behind"`: `hills` (the default), `forest`, `castle` or `sea`. At sea, people stand in boats.
+- `"lamp"`: `amber` (the default), `moon` or `blood`.
+
+The puppets' joints are in `puppets.js`. Their pictures are the figures, pierced by `scripts/make_figures.py` so the lamp shines through.
 
 ### Light and weather
 

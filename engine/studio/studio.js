@@ -2,6 +2,7 @@
 import { cues, SOUNDS } from '/engine/sounds.js';
 import { FREE, loudness, paceFor, STYLES, TRACKS, VOICES } from '/engine/styles.js';
 import { ENTRANCES, FIGURES, NEARNESS, ROOMY, setWho, STANDS } from '/engine/figures.js';
+import { LAMPS, LAND, PLAYS, setPlay } from '/engine/puppets.js';
 import { BEGINS, INKY } from '/engine/trace.js';
 import { LIGHTS, MOVES, PLACES, PLAIN, placeFor, setPlace, WEATHER } from '/engine/backdrops.js';
 import { LOOKS, canInk, mist, setBegins, setLook, setPicture } from '/engine/looks.js';
@@ -263,6 +264,7 @@ function editor() {
   show(`Scene ${i + 1}`, [label && text('Name shown above', label[0].text, (x, v) => { x.captions[label[1]].text = v || ' '; }), lines.filter(([c]) => !isLabel(c)).map(line), (B().voice ?? 'none') === 'none' && h('p', { className: 'small quiet' }, 'To record these words or have them read out, choose a voice under "Whole trailer".'), !isInk && h('button', { onclick: () => edit((b) => { const x = mine(b); (x.captions ??= []).push({ text: 'More words', at: 1 }); }, [me]) }, 'Add more words'), desk.length, arrives],
     [choose('What we see', lookList, s.effect, swap, false), s.effect === 'backdrop' && places(s, change),
       s.effect === 'shards' ? pictures('Pictures', s.images, (x, p) => { const a = x.images ?? []; x.images = a.includes(p) ? a.filter((y) => y !== p) : [...a, p]; if (!x.images.length) x.images = [p]; }) : showsPicture ? pictures('Picture', s.image, setPicture, s.effect === 'page') : null, s.effect === 'room' && lamps(s, mine),
+      s.effect === 'puppets' && theatre(s, change),
       s.effect === 'roll' && choose('The die lands on', Array.from({ length: 20 }, (_, n) => ({ id: 20 - n, label: { 20: '20, and shines gold', 1: '1, and turns red' }[20 - n] ?? String(20 - n) })), s.roll ?? 20, (v) => change((x) => { x.roll = Number(v); }), false),
       INKY.includes(s.effect) && choose('How the picture begins', options(BEGINS), s.begins ?? 'shown', (v) => change((x) => setBegins(x, v))),
       ROOMY.includes(s.effect) && people(s, change),
@@ -275,6 +277,12 @@ const options = (o) => Object.entries(o).map(([id, { label }]) => ({ id, label }
 function places(s, change) {
   const [title, by, when] = PLACES[s.place].from;
   return h('div', { style: 'margin-top:16px' }, h('h3', {}, 'Place'), h('div', { className: 'pics places' }, Object.entries(PLACES).map(([id, p]) => h('button', { 'aria-pressed': String(s.place === id), onclick: () => change((x) => setPlace(x, id)) }, h('img', { src: `/engine/backdrops/${id}-small.webp`, alt: '', loading: 'lazy' }), h('span', {}, p.label)))), h('p', { className: 'small quiet', style: 'margin-top:8px' }, `From "${title}" by ${by}, ${when}. It is in the public domain, so no credit is needed.`));
+}
+/** A shadow play: what happens, who is in it, and where. */
+function theatre(s, change) {
+  const cast = (key, label) => h('div', { style: 'margin-top:16px' }, h('h3', {}, label), h('div', { className: 'pics places people' }, Object.entries(FIGURES).map(([id, f]) => h('button', { 'aria-pressed': String(s[key] === id), onclick: () => change((x) => setPlay(x, { [key]: id })) }, h('img', { src: `/engine/figures/${id}-small.webp`, alt: '', loading: 'lazy' }), h('span', {}, f.label))))), two = PLAYS[s.play].two;
+  return h('div', {}, choose('What happens', options(PLAYS), s.play, (v) => change((x) => setPlay(x, { play: v }))), h('p', { className: 'small quiet' }, `${PLAYS[s.play].about[0].toUpperCase()}${PLAYS[s.play].about.slice(1)}.`), cast('lead', two ? 'First puppet' : 'Puppet'), two && cast('other', s.play === 'attack' ? 'Second puppet, which strikes' : 'Second puppet'),
+    h('div', { className: 'pair', style: 'margin-top:16px' }, choose('Behind them', options(LAND), s.behind ?? 'hills', (v) => change((x) => { x.behind = v; }), false), choose('The lamp', options(LAMPS), s.lamp ?? 'amber', (v) => change((x) => { x.lamp = v; }), false)));
 }
 /** Somebody to stand in the scene, or nobody. */
 function people(s, change) {

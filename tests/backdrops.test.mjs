@@ -55,7 +55,7 @@ test('every place is drawn in every shape, fills the frame, and moves', { ...nee
   }));
 });
 test('every figure has its picture and a credit, and a look with no room for one loses it', () => {
-  assert.deepEqual(fs.readdirSync(path.join(ENGINE, 'figures')).filter((f) => f.endsWith('.webp')).sort(), Object.keys(FIGURES).flatMap((id) => [`${id}.webp`, `${id}-small.webp`]).sort());
+  assert.deepEqual(fs.readdirSync(path.join(ENGINE, 'figures')).filter((f) => f.endsWith('.webp')).sort(), Object.keys(FIGURES).flatMap((id) => [`${id}.webp`, `${id}-small.webp`, `${id}-puppet.webp`]).sort());
   for (const [id, f] of Object.entries(FIGURES)) assert.match(fs.readFileSync(path.join(ENGINE, 'figures/README.md'), 'utf8'), new RegExp(`/${f.from[3]}\\)`), id); for (const x of ROOMY) assert.ok(Object.hasOwn(NEEDS, x));
   const x = { effect: 'mist', who: 'knight', stand: 'left', near: 'far', captions: [] }; setLook({}, x, 0, 'dark', []); assert.equal(x.who, 'knight'); setLook({}, x, 0, 'page', []); assert.ok(!('who' in x) && !('stand' in x) && !('near' in x));
 });

@@ -3,13 +3,13 @@ Only needed to add or change a figure, not to use the app:
 
     uv run --with numpy --with scipy --with pillow --with opencv-python-headless scripts/make_figures.py [name ...]
 
-Each is one picture with nothing behind it, 1400 pixels high, and a small one to choose from.
+Each is one picture with nothing behind it, 1400 pixels high, a small one to choose from, and one as a shadow puppet.
 How each one stands and moves is in engine/figures.js.
 """
 import sys
 import cv2, numpy as np
 from PIL import Image
-from scipy.ndimage import binary_erosion, binary_fill_holes, gaussian_filter as blur, label
+from scipy.ndimage import binary_erosion, binary_fill_holes, binary_opening, gaussian_filter as blur, label
 from make_backdrops import OUT, picture
 
 FIGURES = OUT.parent / 'figures'
@@ -80,6 +80,14 @@ def make(name):
     print(name, p.size, (FIGURES / f'{name}.webp').stat().st_size // 1024, 'KB')
 
 
+def pierce(name):
+    """The figure as a shadow puppet: black, with its brightest details cut through to let the light in."""
+    p = np.asarray(Image.open(FIGURES / f'{name}.webp').convert('RGBA')).astype(float); g, a = p[..., :3].mean(2), p[..., 3] / 255; w = blur(a, 14) + 1e-3
+    d = blur(g, 1.6) - blur(g * a, 14) / w; d /= np.sqrt(blur(d * d * a, 40) / (blur(a, 40) + 1e-3)) + 4
+    m = binary_opening(d > {'dragon': 1.15, 'stranger': 1, 'keeper': 1.1, 'hydra': 1}.get(name, 1.35)) & binary_erosion(a > .5, iterations=9); parts, n = label(m); size = np.bincount(parts.ravel()); size[0] = 0; m = (size > 70)[parts]
+    out = np.zeros(p.shape, np.uint8); out[..., :3] = (26, 11, 8); out[..., 3] = a * (1 - .93 * np.clip(blur(m.astype(float), 1.1) * 1.5, 0, 1)) * 255; Image.fromarray(out).save(FIGURES / f'{name}-puppet.webp', quality=60, alpha_quality=80, method=6)
+
+
 if __name__ == '__main__':
     FIGURES.mkdir(exist_ok=True)
-    for n in sys.argv[1:] or RECIPES: make(n)
+    for n in sys.argv[1:] or RECIPES: make(n); pierce(n)

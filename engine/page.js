@@ -4,6 +4,7 @@ import { onrestore } from './shaders.js';
 import { cast, EFFECTS, forget, show, titleBlock } from './effects.js';
 import { ROOMY } from './figures.js';
 import { KINDS, PLACES } from './backdrops.js';
+import { skin } from './puppet-art.js';
 import { box, OWN, propAt } from './prop-art.js';
 import { joins, STYLES } from './styles.js';
 import { readAt } from './timing.js';
@@ -20,6 +21,7 @@ window.reload = () => window.ready = (async () => {
     if (s.images) I.images = await Promise.all(s.images.map((f) => load(f)));
     if (s.effect === 'backdrop') { const P = PLACES[s.place], [A, B, C, M] = await Promise.all(KINDS.map((k) => k === '' || k === '-map' || P.near ? load(`backdrops/${s.place}${k}.webp`, '/engine/') : null)); I.place = { A, B: B ?? A, C: C ?? A, M }; }
     if (s.who && ROOMY.includes(s.effect)) cast(s.who, await load(`figures/${s.who}.webp`, '/engine/'));
+    if (s.effect === 'puppets') await Promise.all([s.lead, s.other].filter(Boolean).map(async (w) => skin(w, await load(`figures/${w}-puppet.webp`, '/engine/'))));
     for (const p of s.props ?? []) if (p.image) OWN.set(p.image, await load(p.image)); return { s, I };
   }));
   forget(); scenes = next; board = b;
