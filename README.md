@@ -1,6 +1,6 @@
 <h1 align="center"><img src="docs/images/patrons-favour.png" alt="Patron's Favour" width="480"></h1>
 
-<p align="center"><a href="docs/promo.mp4"><img src="docs/images/promo.webp" alt="Play the 31-second promo: a dragon in a firelit palace, from a trailer made with the app" width="720"></a><br><a href="docs/promo.mp4">Watch the promo</a> (31 seconds, with music)</p>
+<p align="center"><a href="docs/promo.mp4"><img src="docs/images/promo.webp" alt="Play the 74-second promo: a pop-up storybook open at a stormy sea, from a trailer made with the app" width="720"></a><br><a href="docs/promo.mp4">Watch the promo</a> (74 seconds, with music)</p>
 
 Two tools for tabletop GMs. Each works without the other, and both run on your own computer.
 
