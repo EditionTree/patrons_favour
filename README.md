@@ -1,6 +1,6 @@
 <h1 align="center"><img src="docs/images/patrons-favour.png" alt="Patron's Favour" width="480"></h1>
 
-<p align="center"><a href="docs/promo.mp4"><img src="docs/images/promo.webp" alt="Play the 25-second promo: a d20 showing 20 above the words Patron's Favour" width="720"></a><br><a href="docs/promo.mp4">Watch the promo</a> (25 seconds, with music)</p>
+<p align="center"><a href="docs/promo.mp4"><img src="docs/images/promo.webp" alt="Play the 31-second promo: a dragon in a firelit palace, from a trailer made with the app" width="720"></a><br><a href="docs/promo.mp4">Watch the promo</a> (31 seconds, with music)</p>
 
 Two tools for tabletop GMs. Each works without the other, and both run on your own computer.
 
@@ -72,6 +72,9 @@ You can add:
 - **Figures:** a cloaked stranger, a knight, a robed scholar or a traveller, standing close, a few steps away or in the distance. They take on the light of the place.
 - **Creatures:** a dragon, a skeleton on horseback, a hydra, a three-headed fiend and a griffin, from old bronzes, carvings and engravings. They, or anyone else, can step out of the dark, open their eyes before you see them, or pass by as only a shadow.
 - **A dice roll:** a twenty-sided die tumbles in and lands on the number you choose. A 20 shines gold, and a 1 turns red.
+
+  ![A dragon by a mountain lake, a hydra on a stormy coast, a skeleton rider in a throne room, a three-headed fiend over a harbour, a griffin in ruins, and a die showing 20](docs/images/creatures.webp)
+
 - **Light and weather:** night, dusk, firelight, mist, rain, snow or embers, on these or on your own pictures.
 
   ![Painted places, some with a figure: a knight in a palace, a stranger in a forest, a scholar in a crypt and more](docs/images/places.webp)
