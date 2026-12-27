@@ -2,6 +2,7 @@
 // Deleting moves a trailer into its own folder first. Only "forget" removes anything for good.
 import fs from 'node:fs';
 import path from 'node:path';
+import { SHARED } from './share.mjs';
 
 const ABOUT = 'about.json', BUSY = ['EPERM', 'EACCES', 'EBUSY', 'ENOTEMPTY'];
 const read = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; } };
@@ -26,10 +27,10 @@ export function shelf(out, { main = 'trailer.json', deleted: BIN = 'Deleted trai
   return {
     list: () => list(out), deleted: () => list(bin), free: (name) => free(out, name), at: (id) => find(out, id).dir,
     rename(id, name) { label(find(out, id).dir, plain(name)); },
-    /** Everything but the finished video, which would only go out of date. */
+    /** Everything but the finished videos and poster, which would only go out of date. */
     copy(id) {
       const p = find(out, id), dir = free(out, `${p.id.replace(/-copy(-\d+)?$/, '')}-copy`), names = new Set(list(out).map((x) => x.title)), base = p.title.replace(/ \(copy( \d+)?\)$/, '').slice(0, 68); let name = `${base} (copy)`; for (let i = 2; names.has(name); i++) name = `${base} (copy ${i})`;
-      try { fs.cpSync(p.dir, dir, { recursive: true, errorOnExist: true, force: false, filter: (f) => path.dirname(f) !== p.dir || !['trailer.mp4', 'trailer.json'].includes(path.basename(f)) }); label(dir, name); fs.copyFileSync(path.join(p.dir, 'trailer.json'), path.join(dir, 'trailer.json')); } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); throw e; }
+      try { fs.cpSync(p.dir, dir, { recursive: true, errorOnExist: true, force: false, filter: (f) => path.dirname(f) !== p.dir || ![...Object.values(SHARED), 'trailer.json'].includes(path.basename(f)) }); label(dir, name); fs.copyFileSync(path.join(p.dir, 'trailer.json'), path.join(dir, 'trailer.json')); } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); throw e; }
       return path.basename(dir);
     },
     async remove(id) { const p = find(out, id); fs.mkdirSync(bin, { recursive: true }); const to = free(bin, p.id); await patient(() => fs.renameSync(p.dir, to)); return path.basename(to); },

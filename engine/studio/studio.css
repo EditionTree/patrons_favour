@@ -193,3 +193,8 @@ kbd{font:12px ui-monospace,Consolas,monospace;border:1px solid currentColor;bord
 /* A small window still shows the whole start page. */
 @media(max-height:800px){.home .tools{gap:12px}.home .tool{padding-top:14px;padding-bottom:14px}.home .tool h2{margin-bottom:4px}.home .tool p,.home .tool ul{margin-top:4px;margin-bottom:0}.home .tools>.small{margin:0}.news{padding:7px 14px}.home:has(.news:not([hidden])) .patron{display:none}}
 .version .check{align-items:center}.version .check span{margin:0}.version .check input{margin:0}.home:has(.news:not([hidden])) .version{margin-top:-4px}
+/* Sharing: three ways side by side, with a preview beside the choices for each picture. */
+.ships{display:grid;grid-template-columns:minmax(0,.85fr) repeat(2,minmax(0,1.2fr));gap:20px;align-items:start}.ship label{margin-bottom:12px}.beside{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.peek{position:relative;background:#000;border:1px solid #6d5438;border-radius:4px;overflow:hidden;max-height:62vh}.peek.phone{aspect-ratio:9/16}.peek.poster{aspect-ratio:2/3}.peek iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none}.peek canvas{position:absolute;inset:0;width:100%;height:100%}
+.turn{justify-content:space-between;margin-bottom:12px;flex-wrap:nowrap}.turn button{padding:4px 14px;font-size:20px;line-height:1.2}
+@media(max-width:1250px){.ships{grid-template-columns:1fr 1fr}.ships>:first-child{grid-column:1/-1}}

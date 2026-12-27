@@ -14,6 +14,7 @@ import * as narrator from './narrator.mjs';
 import { answer, hush, NotAllowed } from './ai.mjs';
 import { promptFor, useAnswer } from './chatbot.mjs';
 import { CantOpen, openDocument } from './document.mjs';
+import { DISCORD, SHARED, shared as copies, shrink } from './share.mjs';
 import { VERSION } from './updates.mjs';
 import { flashes } from './drawing.js';
 import { extension, settings } from './extension.mjs';
@@ -24,6 +25,7 @@ import { shelf } from './shelf.mjs';
 import { lastSort, listNotes, readNote, sortNotes, undoSort } from './sort.mjs';
 import { empty, stories, tidy } from './stories.mjs';
 import { check, ENGINE, inside, NEEDS, prepare, SFX } from './storyboard.mjs';
+import { guard } from './withheld.mjs';
 import { ENDS, FLOWS, FONTS, LENGTHS, PACES, STYLES, TRANSITIONS, VOICES } from './styles.js';
 import { timed } from './timing.js';
 
@@ -93,8 +95,8 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
   /** Sounds the GM added, with how long each one is. */
   const sounds = () => { const dir = path.join(project, 'sounds'); return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => Object.values(HEARD).includes(path.extname(f).toLowerCase())).sort().map((f) => ({ file: `sounds/${f}`, seconds: seconds(project, `sounds/${f}`) })) : []; };
   function view() {
-    const b = board(), p = prepare(b, project), { errors, warnings } = check(p), video = path.join(project, 'trailer.mp4');
-    return { board: b, rev, ai: { on: shared === project, changes: aiChanges.map(({ id, what }) => ({ id, what })) }, folder: project, seconds: p.seconds, starts: p.board.scenes.map((s) => s.start), flashing: p.board.scenes.some((s) => flashes(s, b.calm) > 0), errors, warnings, pictures: pictures(), sounds: sounds(), speak: narrator.toSpeak(b).filter((c) => c.voice !== narrator.spokenFile(c, b)).length, video: fs.existsSync(video) ? { made: fs.statSync(video).mtimeMs, stale: fs.statSync(video).mtimeMs < fs.statSync(file()).mtimeMs } : null };
+    const b = board(), p = prepare(b, project), { errors, warnings } = check(p), files = copies(project, p.board, fs.statSync(file()).mtimeMs);
+    return { board: b, rev, ai: { on: shared === project, changes: aiChanges.map(({ id, what }) => ({ id, what })) }, folder: project, seconds: p.seconds, starts: p.board.scenes.map((s) => s.start), flashing: p.board.scenes.some((s) => flashes(s, b.calm) > 0), errors, warnings, pictures: pictures(), sounds: sounds(), speak: narrator.toSpeak(b).filter((c) => c.voice !== narrator.spokenFile(c, b)).length, video: files.wide, shared: files, discord: DISCORD };
   }
   /** Work out the timings, voices and music of an edited storyboard. Scenes named in changed get new timings; the music is laid again to fit. */
   function fit(b, changed = []) {
@@ -145,6 +147,8 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
       .then(() => { if (j.state === 'running') Object.assign(j, { state: 'done', percent: 100, text: 'Done' }); }, (e) => { if (j.state === 'running') Object.assign(j, { state: 'failed', text: e.message }); }).finally(() => { j.child = null; });
     return status();
   }
+  /** Draw a video in a program of its own, and report how it is going. */
+  const drawing = (t, args) => narrator.run(process.execPath, [path.join(ENGINE, 'cli.mjs'), 'render', ...args], { onStart: t.onStart, onLine: (l) => { const p = l.match(/^\s*(\d+)%/); if (p) t.percent(p[1] * .95); else if (/^Check:/.test(l)) t.note(l.slice(7)); else if (!/^Done/.test(l)) t.log(l.trim()); } });
   const status = () => { if (!job) return null; const { child, ...j } = job; return j; };
   const projects = made.list;
   const remember = (vault) => { fs.mkdirSync(out, { recursive: true }); const had = readJson(prefs, {}), old = had.vaults ?? []; writeJson(prefs, { ...had, vaults: [vault, ...old.filter((v) => v !== vault)].slice(0, 6) }); };
@@ -263,15 +267,27 @@ need(); if (body.on !== true) { unshare(); leavePass(); return view(); } unshare
     prompt: async (_, body) => { need(); try { return { text: await promptFor(byHand, body) }; } catch (e) { throw e instanceof NotAllowed ? new Refused(e.message) : e; } },
     paste: async (_, body) => { need(); try { const r = await useAnswer(byHand, body.text); return { ...view(), pasted: r }; } catch (e) { throw e instanceof NotAllowed ? new Refused(e.message) : e; } },
     takeback: (_, body) => { need(); return takeBack(Number(body.id)).view; },
-    render: (_, body) => { need(); if (body.rev != null && body.rev !== rev) throw new Refused('The trailer has changed since you checked it. Read it through again first.', 409); const { errors } = view(); if (errors.length) throw new Refused(errors[0]); const target = file(); return begin('render', (t) => { t.log('Opening the drawing board'); return narrator.run(process.execPath, [path.join(ENGINE, 'cli.mjs'), 'render', target], { onStart: t.onStart, onLine: (l) => { const p = l.match(/^\s*(\d+)%/); if (p) t.percent(p[1] * .95); else if (/^Check:/.test(l)) t.note(l.slice(7)); else if (!/^Done/.test(l)) t.log(l.trim()); } }); }); },
-    reveal: () => { const f = path.join(need(), 'trailer.mp4'); if (!fs.existsSync(f)) throw new Refused('Make the trailer first.'); reveal(f); return {}; },
+    render: (_, body) => { need(); if (body.rev != null && body.rev !== rev) throw new Refused('The trailer has changed since you checked it. Read it through again first.', 409); const { errors } = view(); if (errors.length) throw new Refused(errors[0]); const target = file(); return begin('render', (t) => { t.log('Opening the drawing board'); return drawing(t, [target]); }); },
+    /** Another copy of the finished trailer: "small" for Discord, or "phone". Its words are the ones already checked, so the trailer must be up to date. */
+    version: (_, body) => {
+      need(); const v = view(); if (!['small', 'phone'].includes(body.what)) throw new Refused('There is no such version.'); if (!v.video || v.video.stale) throw new Refused('Make the trailer first, so its words have been checked.'); if (v.errors.length) throw new Refused(v.errors[0]); const root = project;
+      return begin(body.what, body.what === 'small' ? (t) => { t.log('Making a smaller copy'); return shrink(root, v.seconds, t); } : (t) => { t.log('Opening the drawing board'); return drawing(t, [path.join(root, 'trailer.json'), path.join(root, SHARED.phone), '--phone']); });
+    },
+    /** Which part of a scene's picture a phone shows. Nothing else about the trailer changes, so its video stays up to date. */
+    crop: (_, body) => { need(); idle(); const b = board(), s = b.scenes.find((x) => x.id === body.id); if (!s) throw new Refused('That scene isn\'t there any more.'); if (['left', 'middle', 'right'].includes(body.side)) s.phone = body.side; else delete s.phone; writeJson(file(), b); mark(b); return view(); },
+    /** A poster, drawn by the page just as the preview shows it. */
+    poster: (q, _, raw, type) => {
+      const root = need(), secret = guard(root), words = ['title', 'subtitle', 'date'].map((k) => q.get(k) ?? ''); if (words.some((w) => secret(w) || /\[REDACTED\]/i.test(w))) throw new Refused('Those words name something you marked secret. Change them.');
+      if (type !== 'image/jpeg' || !raw || !pictureSize(raw)?.every((n) => n > 500)) throw new Refused('The poster didn\'t come through. Try again.'); fs.writeFileSync(path.join(root, SHARED.poster), raw); return view();
+    },
+    reveal: (_, body) => { const name = Object.hasOwn(SHARED, body.what ?? 'wide') ? SHARED[body.what ?? 'wide'] : null, f = name && path.join(need(), name); if (!f || !fs.existsSync(f)) throw new Refused('Make the trailer first.'); reveal(f); return {}; },
     stop: () => { if (job?.state === 'running') { job.state = 'stopped'; job.text = 'Stopped'; job.child?.kill(); } return status(); },
   };
   const idle = () => { if (job?.state === 'running' && job.kind !== 'install') throw new Refused('Wait until the trailer has finished being made, or stop it.', 409); };
 
   function send(q, r, f, { download } = {}) {
     const type = TYPES[path.extname(f).toLowerCase()]; if (!type) { r.writeHead(404); return r.end(); }
-    const { size } = fs.statSync(f), m = /^bytes=(\d*)-(\d*)$/.exec(q.headers.range ?? ''), head = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(type.startsWith('text/html') ? { 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'self'; form-action 'none'; base-uri 'none'", 'referrer-policy': 'no-referrer' } : {}), ...(download ? { 'content-disposition': 'attachment; filename="trailer.mp4"' } : {}) };
+    const { size } = fs.statSync(f), m = /^bytes=(\d*)-(\d*)$/.exec(q.headers.range ?? ''), head = { 'content-type': type, 'accept-ranges': 'bytes', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...(type.startsWith('text/html') ? { 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; frame-ancestors 'self'; form-action 'none'; base-uri 'none'", 'referrer-policy': 'no-referrer' } : {}), ...(download ? { 'content-disposition': 'attachment; filename="' + path.basename(f) + '"' } : {}) };
     let a = 0, b = size - 1; if (m && (m[1] || m[2])) { if (m[1]) { a = +m[1]; if (m[2]) b = Math.min(b, +m[2]); } else a = Math.max(0, size - +m[2]); if (a > b) { r.writeHead(416, { 'content-range': `bytes */${size}` }); return r.end(); } head['content-range'] = `bytes ${a}-${b}/${size}`; }
     r.writeHead(head['content-range'] ? 206 : 200, { ...head, 'content-length': size ? b - a + 1 : 0 }); if (!size || q.method === 'HEAD') return r.end(); const x = fs.createReadStream(f, { start: a, end: b }), kept = [f, x]; sending.add(kept); x.on('close', () => sending.delete(kept)).on('error', () => r.destroy()).pipe(r); r.on('close', () => x.destroy());
   }
@@ -303,6 +319,7 @@ need(); if (body.on !== true) { unshare(); leavePass(); return view(); } unshare
       if (p === '/vault-picture') { const v = vaultAt(url.searchParams.get('vault')), f = inside(v, url.searchParams.get('file') ?? ''); if (!f || !/\.(png|jpe?g|webp|gif)$/i.test(f)) return reply(404, { error: 'There is no such picture.' }); return send(q, r, f); }
       if (p === '/storyboard.json') return reply(200, prepare(board(need()), project).board);
       if (p === '/trailer.mp4') { const f = inside(need(), 'trailer.mp4'); if (!f) return reply(404, { error: 'No video yet.' }); return send(q, r, f, { download: url.searchParams.has('save') }); }
+      if (p.startsWith('/share/') && Object.hasOwn(SHARED, p.slice(7))) { const f = inside(need(), SHARED[p.slice(7)]); if (!f) return reply(404, { error: 'It hasn\'t been made yet.' }); return send(q, r, f, { download: url.searchParams.has('save') }); }
       // A trailer folder may have come from someone else, so only its pictures and sounds are served, never a page or script.
       const f = p === '/' ? path.join(ENGINE, 'studio/index.html') : p.startsWith('/engine/') ? inside(ENGINE, p.slice(8)) : p.startsWith('/sfx/') ? inside(SFX, p.slice(5)) : p.startsWith('/project/') && /^\/project\/(images|voice|sounds|music)\//.test(p) && /^(image|audio)\//.test(TYPES[path.extname(p).toLowerCase()] ?? '') ? inside(need(), p.slice(9)) : null;
       if (!f) return reply(404, { error: 'There is nothing here.' }); send(q, r, f);

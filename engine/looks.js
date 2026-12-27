@@ -4,7 +4,7 @@ import { inkRows, isLabel } from './timing.js';
 /** Each look: its name, and whether it needs a picture. */
 export const LOOKS = { room: ['Picture, slow camera move', 1], float: ['Picture floating in the dark', 1], page: ['Old page', 0], flow: ['Picture that swirls (sea, sky, magic)', 1], figure: ['Figure of light (needs a drawing on black)', 1], shards: ['Broken pieces of pictures', 1], mist: ['Mist over dark water', 0], dark: ['Plain darkness, for words, props or effects', 0], corridor: ['Winding stone corridor', 0], shaft: ['Falling down a shaft', 0], eyes: ['Eyes in the dark', 0], ink: ['Written by hand as you watch', 0] };
 /** Settings that belong to one look, and make no sense in the next. */
-const EXTRA = ['image', 'images', 'backdrop', 'lights', 'camera', 'mask', 'opening', 'centre', 'speed', 'swirl', 'flashes', 'flashAt', 'clockwise', 'side', 'scale', 'coldAt', 'dustAt', 'vein', 'stone', 'tint', 'seed', 'where', 'openAt', 'closeAt', 'colour', 'pupil', 'ground'];
+const EXTRA = ['image', 'images', 'backdrop', 'lights', 'camera', 'mask', 'opening', 'centre', 'speed', 'swirl', 'flashes', 'flashAt', 'clockwise', 'side', 'scale', 'coldAt', 'dustAt', 'vein', 'stone', 'tint', 'seed', 'where', 'openAt', 'closeAt', 'colour', 'pupil', 'ground', 'phone'];
 /** The colour of a new misty scene: the mood's, in turn. */
 export const mist = (board, n) => { const L = STYLES[board.style] ?? STYLES.mysterious; return { tint: L.tints[n % L.tints.length], seed: n }; };
 /** The words of a scene, without the name above them. */
@@ -18,4 +18,4 @@ export function setLook(board, x, n, look, pictures) {
   if (look === 'ink') x.captions = linesOf(x).map((c) => ({ text: inkRows(c.text.replace(/\n/g, ' ')) ?? c.text, at: 1, ...(c.voice ? { voice: c.voice, recorded: c.recorded } : {}) })); else if (was === 'ink') for (const c of x.captions ?? []) { c.text = c.text.replace(/\n/g, ' '); delete c.perLetter; }
 }
 /** Give a scene another picture, or none. Lamps and camera moves were placed for the old one. */
-export function setPicture(x, p) { for (const k of ['lights', 'camera', 'opening', 'mask', 'centre', 'flashAt']) delete x[k]; if (p) x.image = p; else delete x.image; }
+export function setPicture(x, p) { for (const k of ['lights', 'camera', 'opening', 'mask', 'centre', 'flashAt', 'phone']) delete x[k]; if (p) x.image = p; else delete x.image; }

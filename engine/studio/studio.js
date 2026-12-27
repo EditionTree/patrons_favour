@@ -12,6 +12,7 @@ import { playersPage } from './players.js';
 import { trailersPanel } from './trailers.js';
 import { nameOf } from '/engine/drawing.js';
 import { dragProps, effectsPanel, fromFile, propName, propsPanel, soundName, soundSource, soundsPanel } from './toolkit.js';
+import { sharePage } from './share.js';
 import { sortPage } from './sort.js';
 import { carry, storyList, storyPage } from './story.js';
 import { vaultPage } from './vault.js';
@@ -19,12 +20,13 @@ import { vaultPage } from './vault.js';
 const main = $('#main');
 const S = { start: null, vault: null, notes: null, note: null, shown: null, choice: null, view: null, scene: 0, step: 'home', undo: [], approved: false, job: null, told: [], tab: 'words', landed: false, chat: {}, way: null, story: null, writing: null };
 const B = () => S.view.board, sceneNow = () => B().scenes[S.scene], minutes = (s) => s < 60 ? `${Math.round(s)} seconds` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
-const STEPS = [['note', 'Story'], ['players', 'What players see'], ['style', 'Style'], ['scenes', 'Scenes'], ['make', 'Video']];
+const STEPS = [['note', 'Story'], ['players', 'What players see'], ['style', 'Style'], ['scenes', 'Scenes'], ['make', 'Video'], ['share', 'Share']];
 const trailer = async (v) => { await openVault(v); go('note'); };
-const PAGES = { home: homePage, vault: (at) => vaultPage({ start: S.start, refresh, trailer, at, sort: (v) => go('sort', v) }), sort: (at) => sortPage({ start: S.start, refresh, trailer, at, setup: (v) => go('vault', v) }), connect: () => { api('ready', {}).catch(() => {}); return connectPage({ make: () => go('note') }); }, note: notePage, players: () => playersPage({ vault: S.vault, note: S.note, shown: S.shown, keep: (x) => { S.shown = x; }, typed: Boolean(S.story), next: () => go('style') }), style: stylePage, scenes: scenesPage, make: makePage };
+const PAGES = { home: homePage, vault: (at) => vaultPage({ start: S.start, refresh, trailer, at, sort: (v) => go('sort', v) }), sort: (at) => sortPage({ start: S.start, refresh, trailer, at, setup: (v) => go('vault', v) }), connect: () => { api('ready', {}).catch(() => {}); return connectPage({ make: () => go('note') }); }, note: notePage, players: () => playersPage({ vault: S.vault, note: S.note, shown: S.shown, keep: (x) => { S.shown = x; }, typed: Boolean(S.story), next: () => go('style') }), style: stylePage, scenes: scenesPage, make: makePage, share: () => { const p = sharePage({ view: () => S.view, make: async (what) => { const go = api('version', { what }); try { await job(await go, () => p.draw()); } finally { S.view = await api('project'); } }, progress: () => progress(false), running: () => S.job?.state === 'running' ? S.job.kind : null, crop: async (id, side) => adopt(await api('crop', { id, side })), words: async (blob, w) => { S.view = await api(`poster?${new URLSearchParams(w)}`, blob, 'image/jpeg'); } }); return p.nodes; } };
 function go(step, at) {
-  silence(); if (step !== 'note') S.writing = null; say(''); S.step = step; const trailer = STEPS.some(([id]) => id === step); $('#where').textContent = trailer ? '' : { vault: 'Set up a vault', sort: 'Sort your notes', connect: 'Connect your AI' }[step] ?? ''; $('#home').hidden = step === 'home';
-  fill($('#steps'), trailer && STEPS.map(([id, label], i) => h('li', {}, h('button', { disabled: id === 'players' ? !S.note : id === 'style' ? !S.note || !S.shown?.ready : id !== 'note' && !S.view, 'aria-current': id === step ? 'step' : null, onclick: act(async () => { if (S.writing) { if (id !== 'note') await S.writing.finish(id); return; } await settle(); if (id === 'note' && S.story) write(await api(`story?id=${encodeURIComponent(S.story.id)}`)); else go(id); }) }, `${i + 1}. ${label}`))));
+  const early = step === 'share' && (!S.view?.video || S.view.video.stale); if (early) step = 'make';
+  silence(); if (step !== 'note') S.writing = null; say(early ? 'You have changed the trailer. Make it again first.' : ''); S.step = step; const trailer = STEPS.some(([id]) => id === step); $('#where').textContent = trailer ? '' : { vault: 'Set up a vault', sort: 'Sort your notes', connect: 'Connect your AI' }[step] ?? ''; $('#home').hidden = step === 'home';
+  fill($('#steps'), trailer && STEPS.map(([id, label], i) => h('li', {}, h('button', { disabled: id === 'players' ? !S.note : id === 'style' ? !S.note || !S.shown?.ready : id === 'share' ? !S.view?.video || S.view.video.stale : id !== 'note' && !S.view, 'aria-current': id === step ? 'step' : null, onclick: act(async () => { if (S.writing) { if (id !== 'note') await S.writing.finish(id); return; } await settle(); if (id === 'note' && S.story) write(await api(`story?id=${encodeURIComponent(S.story.id)}`)); else go(id); }) }, `${i + 1}. ${label}`))));
   const page = PAGES[step](at); document.body.classList.toggle('editing', step === 'scenes' || step === 'players' || (step === 'note' && Boolean(S.writing))); main.replaceChildren(...page); window.scrollTo(0, 0);
 }
 const refresh = async () => { S.start = await api('start'); };
@@ -112,7 +114,7 @@ async function changed({ rev, what }) {
   if (!S.view) return; let r; do { await settle(); r = await api('project'); } while (flush || saving);
   const typing = desk.editor?.contains(document.activeElement) && document.activeElement, boxes = () => [...desk.editor.querySelectorAll('input, textarea, select, button')], n = typing ? boxes().indexOf(typing) : -1, scene = sceneNow()?.id, caret = typing && 'selectionStart' in typing ? typing.selectionStart : null;
   if (S.view.rev < rev) keep(); adopt(r); S.approved = false; const at = B().scenes.findIndex((s) => s.id === scene); S.scene = at < 0 ? Math.min(S.scene, B().scenes.length - 1) : at;
-  if (S.step === 'make') go('make'); if (S.step === 'scenes') { player.stop(); paint(); if (n >= 0 && at >= 0) { const box = boxes()[n]; box?.focus(); if (caret != null) try { box.setSelectionRange(caret, caret); } catch { /* not a text box */ } } styleBar(); helper(); await fresh(); }
+  if (S.step === 'make' || S.step === 'share') go('make'); if (S.step === 'scenes') { player.stop(); paint(); if (n >= 0 && at >= 0) { const box = boxes()[n]; box?.focus(); if (caret != null) try { box.setSelectionRange(caret, caret); } catch { /* not a text box */ } } styleBar(); helper(); await fresh(); }
   say(`Your AI: ${what}`);
 }
 const edit = (f, changed, redraw = true) => { flush?.(); keep(); f(B()); return save(changed, redraw); };
@@ -278,8 +280,8 @@ function voiceBar() {
 /** How far along a job is, with a die that rolls until it's done. */
 const progress = (big) => h('div', { className: big ? 'job big' : 'job' }, die(big ? 190 : 56), h('div', {}, big && h('h2', {}, 'Making your trailer'), h('p', { className: big ? 'quiet' : 'small', 'aria-live': 'polite' }, S.job?.text ?? ''), h('div', { className: 'meter', style: `--at:${S.job?.percent ?? 0}%` }, h('progress', { max: 100, value: S.job?.percent ?? 0 })), h('button', { onclick: act(() => api('stop', {})) }, 'Stop')));
 /** Follow a long job until it ends. */
-async function job(j) {
-  S.job = j; const show = () => { const box = document.querySelector('.job'); if (box) { box.querySelector('p').textContent = `${S.job.text} · ${S.job.percent}%`; box.querySelector('progress').value = S.job.percent; box.querySelector('.meter').style.setProperty('--at', `${S.job.percent}%`); } }; if (S.step === 'scenes') voiceBar(); if (S.step === 'make') making();
+async function job(j, begun) {
+  S.job = j; const show = () => { const box = document.querySelector('.job'); if (box) { box.querySelector('p').textContent = `${S.job.text} · ${S.job.percent}%`; box.querySelector('progress').value = S.job.percent; box.querySelector('.meter').style.setProperty('--at', `${S.job.percent}%`); } }; if (S.step === 'scenes') voiceBar(); if (S.step === 'make') making(); begun?.();
   while (S.job.state === 'running') { await new Promise((r) => setTimeout(r, 700)); S.job = await api('job'); show(); } if (S.job.state === 'failed') throw new Error(S.job.text); if (S.job.state === 'stopped') throw new Error('Stopped. Nothing was lost.');
 }
 
@@ -299,7 +301,7 @@ function making() {
     v.flashing && h('div', { className: 'link-line' }, h('p', { className: 'small', style: 'margin:0 0 8px' }, 'This trailer has flashing light, which can trigger seizures in people with photosensitive epilepsy. Warn your players before they watch, or make the flashes slow and soft.'), h('button', { disabled: busy, onclick: act(async () => { await look({ calm: true }); go('make'); }) }, 'Reduce flashing')),
     h('label', { className: 'check' }, h('input', { type: 'checkbox', checked: S.approved, disabled: busy, onchange: (e) => { S.approved = e.target.checked; making(); } }), h('span', {}, 'I\'ve read the words and looked at the pictures, and nothing here spoils the story.')),
     h('div', { className: 'row' }, go1, h('span', { className: 'quiet small' }, `${minutes(v.seconds)} long. The first time takes a few minutes; later changes are quicker.`)), ...(S.job?.kind === 'render' && !busy ? S.job.notes ?? [] : []).map((t) => h('p', { className: 'small' }, `Check: ${t}`)),
-    v.video && !busy && h('div', { style: 'margin-top:20px' }, v.video.stale && h('p', { className: 'bad' }, 'You have changed the scenes since this video was made.'), h('video', { controls: true, src: `/trailer.mp4?at=${v.video.made}` }), h('div', { className: 'row' }, h('a', { href: '/trailer.mp4?save', download: 'trailer.mp4' }, h('button', { className: 'main', tabIndex: -1 }, 'Save the video')), h('button', { onclick: act(() => api('reveal', {})) }, 'Show in folder'), h('span', { className: 'small quiet' }, `Also in ${v.folder}`))), h('p', { className: 'small quiet', style: 'margin:16px 0 0' }, 'Share only the video. The other files in that folder contain spoilers.'));
+    v.video && !busy && h('div', { style: 'margin-top:20px' }, v.video.stale && h('p', { className: 'bad' }, 'You have changed the scenes since this video was made.'), h('video', { controls: true, src: `/trailer.mp4?at=${v.video.made}` }), h('div', { className: 'row' }, h('a', { href: '/trailer.mp4?save', download: 'trailer.mp4' }, h('button', { className: 'main', tabIndex: -1 }, 'Save the video')), h('button', { onclick: act(() => api('reveal', {})) }, 'Show in folder'), !v.video.stale && h('button', { onclick: () => go('share') }, 'Discord, phones and poster →'))), h('p', { className: 'small quiet', style: 'margin:16px 0 0' }, 'Share only the video. The other files in that folder contain spoilers.'));
 }
 window.addEventListener('beforeunload', (e) => { if (saving || S.writing?.dirty() || S.job?.state === 'running') e.preventDefault(); });
 const alive = new EventSource('/api/alive'); // tells the program that its window is still open

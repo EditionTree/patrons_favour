@@ -1,5 +1,5 @@
 // Puts drawn effects on the canvas. What they hold is checked in drawing.js first, and one with a mistake in it isn't drawn.
-import { W, H, g, canvas, floorShade, LOOK } from './draw.js';
+import { W, H, TALL, g, canvas, floorShade, LOOK } from './draw.js';
 import { open, placed, shaped, specks, times } from './drawing.js';
 
 const still = new WeakMap(), pads = [];
@@ -38,12 +38,21 @@ function softly(l, t, D, base, amounts) {
   const [c, x] = pad(0, w, h); x.setTransform(k, 0, 0, k, -rx * k, -ry * k); x.save(); x.transform(...base); layer(x, l, t, D); x.restore(); g.imageSmoothingQuality = 'medium';
   for (const b of amounts) { const [c2, y] = pad(1, w, h); if (b) y.filter = `blur(${b * k}px)`; y.drawImage(c, 0, 0, w, h, 0, 0, w, h); y.filter = 'none'; g.drawImage(c2, 0, 0, w, h, rx, ry, w / k, h / k); }
 }
+/** Effects are drawn for a wide frame. On a tall one, a layer that filled the wide frame fills this one, and everything else is moved and sized to fit, all together. */
+const wash = (l) => !l.stroke && !l.with && !l.mask && l.box[2] - l.box[0] >= 1700 && l.box[3] - l.box[1] >= 400 && l.copies === 1;
+function fitted(d, layers) {
+  const k = d.size ?? 1, dx = d.x ?? 0, dy = d.y ?? 0; if (!TALL) { const b = [k, 0, 0, k, W / 2 * (1 - k) + dx, H / 2 * (1 - k) + dy]; return () => b; }
+  const main = layers.filter((l) => !wash(l) && !(l.blend === 'light' && l.fill && !l.stroke)), of = main.length ? main : layers, b = of.reduce((a, { box: q }) => [Math.min(a[0], q[0]), Math.min(a[1], q[1]), Math.max(a[2], q[2]), Math.max(a[3], q[3])], [1920, 1080, 0, 0]);
+  const half = Math.max(200, Math.min(960, Math.max(960 - b[0], b[2] - 960))), down = b[1] < -10, up = !down && b[3] > 1090, s = Math.max(down ? 1.1 : .68, Math.min(1.25, W * .47 / half)), n = s * k, focus = [n, 0, 0, n, W / 2 - 960 * n + dx * W / 1920, down ? 540 * (s - n) + dy : up ? H - 1080 * n + dy : H * .37 - 400 * n + dy];
+  const whole = [W / 1920, 0, 0, H / 1080, 0, 0], big = Math.max(W / 1920, H / 1080), specked = [big, 0, 0, big, W / 2 - 960 * big, 0]; return (l) => wash(l) ? l.specks ? specked : whole : focus;
+}
 const BLEND = { light: 'screen', shade: 'multiply' }, BARE = ['page', 'ink', 'shards', 'title', 'eyes'];
 export function drawDrawings(s, u) {
   let any = false;
   for (const d of Array.isArray(s.drawings) ? s.drawings : []) {
-    const { layers } = open(d), k = d.size ?? 1; if (!layers.length) continue; any = true; const base = [k, 0, 0, k, W / 2 * (1 - k) + (d.x ?? 0), H / 2 * (1 - k) + (d.y ?? 0)];
+    const { layers } = open(d), k = d.size ?? 1; if (!layers.length) continue; any = true; const place = fitted(d, layers);
     for (const l of layers) {
+      const base = place(l);
       const soft = (l.blur ?? 0) * k, glow = (l.glow ?? 0) * k, strength = d.strength ?? 1; g.save(); g.globalAlpha = strength;
       if (glow) { g.globalCompositeOperation = 'screen'; softly(l, u, s.seconds, base, glow > 12 ? [glow, glow / 3] : [glow]); }
       g.globalCompositeOperation = BLEND[l.blend] ?? 'source-over';

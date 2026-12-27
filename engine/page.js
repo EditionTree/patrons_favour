@@ -1,9 +1,10 @@
 // Runs in the browser. Exposes ready (a promise) and shot(sceneIndex, seconds) for render.mjs.
-import { W, H, g, cv, canvas, ss, wash, finish, fog, LOOK, setLook } from './draw.js';
+import { W, H, SHARP, g, cv, canvas, ss, wash, finish, fog, LOOK, setLook } from './draw.js';
 import { onrestore } from './shaders.js';
-import { EFFECTS, forget } from './effects.js';
+import { EFFECTS, forget, titleBlock } from './effects.js';
 import { box, OWN, propAt } from './prop-art.js';
 import { joins, STYLES } from './styles.js';
+import { readAt } from './timing.js';
 const pictures = new Map();
 const load = (src) => { if (!pictures.has(src)) pictures.set(src, new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error(`Can't open picture: ${src}`)); i.src = '/project/' + src.split('/').map(encodeURIComponent).join('/'); })); return pictures.get(src); };
 let scenes, board; onrestore(() => window.redraw?.());
@@ -21,7 +22,7 @@ window.reload().catch(() => {});
 let under;
 function paint(n, u) {
   const { s, I } = scenes[n], { enter, leave, seconds } = joins(board, n); LOOK.dawn = enter === 'fade' ? 1 : .02; LOOK.off = leave === 'blend' ? Math.min(.6, seconds) : 0;
-  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); EFFECTS[s.effect](s, u, s.seconds, I);
+  g.setTransform(SHARP, 0, 0, SHARP, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); EFFECTS[s.effect](s, u, s.seconds, I);
 }
 window.draw = (n, u) => {
   const { s } = scenes[n], { enter, leave, seconds: T } = joins(board, n);
@@ -29,11 +30,21 @@ window.draw = (n, u) => {
   const a = enter === 'fade' ? s.fadeIn ?? .9 : 0, b = leave === 'fade' ? s.fadeOut ?? .8 : 0; if (a) wash(1 - ss(u, 0, a)); if (b) wash(ss(u, s.seconds - b, s.seconds));
   const tint = (STYLES[board.style] ?? STYLES.mysterious).tints[0]; if (enter === 'mist') fog(u, 1 - ss(u, 0, T), tint); if (leave === 'mist') fog(u - s.seconds, ss(u, s.seconds - T, s.seconds), tint); finish(u);
 };
+/** A poster: one scene without its words, with the title across the bottom. words is { title, subtitle, date }. */
+window.poster = (n, words) => {
+  const { s, I } = scenes[n], bare = s.effect === 'ink' ? 'page' : s.effect, { coldAt, dustAt, ...kept } = s, x = { ...kept, effect: bare, bare: true, captions: [], lights: s.lights?.map(({ outAt, ...l }) => l), props: s.props?.map((p) => ({ ...p, at: 0, arrive: 'fade' })) }, u = readAt(s); LOOK.dawn = .02; LOOK.off = 0;
+  g.setTransform(SHARP, 0, 0, SHARP, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); EFFECTS[bare](x, u, s.seconds, I); finish(u);
+  const said = { title: String(words.title ?? '').trim() || ' ', subtitle: String(words.subtitle ?? '').trim(), date: String(words.date ?? '').trim() }, tall = titleBlock(said, -1, 1e6, 0, 1, 126), top = Math.max(H * .3, H - 110 - tall);
+  const q = g.createLinearGradient(0, top - 340, 0, H); q.addColorStop(0, 'rgba(4,2,6,0)'); q.addColorStop(Math.min(.9, 340 / (H - top + 340)), 'rgba(4,2,6,.72)'); q.addColorStop(1, 'rgba(4,2,6,.95)'); g.fillStyle = q; g.fillRect(0, 0, W, H); titleBlock(said, 1e5, 1e6, top, 1, 126);
+};
 /** For dragging props in the Studio: which one is at a point, and moving it without saving. */
 window.propAt = (n, x, y) => scenes ? propAt(scenes[n].s, x, y) : -1;
 window.propPlace = (n, i) => { const s = scenes[n].s, b = box(s, s.props[i]); return [b.x, b.y]; };
 window.nudge = (n, i, x, y) => { Object.assign(scenes[n].s.props[i], { x, y }); };
-window.shot = async (n, u) => {
-  window.draw(n, u);
-  const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', .93)), d = new Uint8Array(await blob.arrayBuffer()); let o = ''; for (let i = 0; i < d.length; i += 32768) o += String.fromCharCode(...d.subarray(i, i + 32768)); return btoa(o);
+/** A scene at its best moment. */
+window.still = (n) => window.draw(n, readAt(scenes[n].s));
+window.picture = () => new Promise((r) => cv.toBlob(r, 'image/jpeg', .93));
+window.shot = async (n, u, words) => {
+  if (words) window.poster(n, words); else window.draw(n, u);
+  const blob = await window.picture(), d = new Uint8Array(await blob.arrayBuffer()); let o = ''; for (let i = 0; i < d.length; i += 32768) o += String.fromCharCode(...d.subarray(i, i + 32768)); return btoa(o);
 };

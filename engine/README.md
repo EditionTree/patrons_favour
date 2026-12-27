@@ -12,6 +12,8 @@ node engine/cli.mjs check  my-trailer/trailer.json   # finds mistakes
 node engine/cli.mjs stills my-trailer/trailer.json   # one picture per scene, in stills/
 node engine/cli.mjs script my-trailer/trailer.json   # lines to record, and what to call each file
 node engine/cli.mjs render my-trailer/trailer.json   # makes trailer.mp4
+node engine/cli.mjs render my-trailer/trailer.json --phone   # makes trailer-phone.mp4, a tall one
+node engine/cli.mjs discord my-trailer/trailer.json   # makes trailer-discord.mp4 from the finished video, under 20 MB
 ```
 
 Scenes you haven't changed are reused from `.trailer-cache/`, which is safe to delete.

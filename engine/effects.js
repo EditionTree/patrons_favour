@@ -1,15 +1,23 @@
 // One function per effect: draw(scene, u, seconds, images). u is seconds since the scene began.
 // Options are described in engine/README.md. Defaults must always give a usable picture.
-import { W, H, g, cl, lin, ss, mix, rng, canvas, noiseTile, flicker, wander, cover, wash, floorShade, motes, parchmentBg, lightPool, caption, COLOURS, LOOK, type } from './draw.js';
+import { W, H, TALL, X, Y, stacked, evenly, g, cl, lin, ss, mix, rng, canvas, noiseTile, flicker, wander, cover, wash, floorShade, motes, parchmentBg, lightPool, caption, COLOURS, LOOK, type } from './draw.js';
 import { drawProps } from './prop-art.js';
 import { shade, forget as forgetTextures } from './shaders.js';
 export const memo = new Map(), forget = () => { memo.clear(); forgetTextures(); }, once = (key, f) => { if (!memo.has(key)) memo.set(key, f()); return memo.get(key); };
 /** Props, then the words on top of them. */
-const say = (s, u, D, base) => { drawProps(s, u); (s.captions ?? []).forEach((c) => caption(c, u, D, base)); };
+const BAND = { page: 'page', centre: 'centre', high: 'high' };
+const say = (s, u, D, base) => { drawProps(s, u); words(s, u, D, base); };
+function words(s, u, D, base) {
+  if (!TALL) { (s.captions ?? []).forEach((c) => caption(c, u, D, base)); return; }
+  once(s.captions ?? s, () => stacked(s.captions ?? [], base ?? {}, D, BAND[s.effect === 'page' ? s.image ? 'page' : 'centre' : base?.place] ?? 'low')).forEach((c) => caption(c, u, D, base));
+}
 const IT = { italic: true };
+/** Which part of a wide picture a tall frame shows, when the GM has chosen. */
+const SIDES = { left: .22, middle: .5, right: .78 };
 /** Camera move as [x, y, zoom] in picture pixels, where zoom 1 just fills the frame. */
 function camera(s, img, u, D) {
-  const mid = [img.width / 2, img.height / 2, 1.06], a = s.camera?.from ?? mid, b = s.camera?.to ?? [a[0], a[1], a[2] + .14], k = lin(u, 0, D), fill = Math.max(W / img.width, H / img.height);
+  const mid = [img.width / 2, img.height / 2, 1.06], a = s.camera?.from ?? mid, b = s.camera?.to ?? [a[0], a[1], a[2] + .14], k = lin(u, 0, D), fill = Math.max(W / img.width, H / img.height), side = TALL && SIDES[s.phone];
+  if (side) return [cl(img.width * side, W / 2 / fill / 1.1, img.width - W / 2 / fill / 1.1), img.height / 2, fill * mix(1.02, 1.1, k)];
   const z = Math.max(1, mix(a[2], b[2], k)) * fill, hw = W / 2 / z, hh = H / 2 / z;
   return [cl(mix(a[0], b[0], k), hw, img.width - hw), cl(mix(a[1], b[1], k), hh, img.height - hh), z];
 }
@@ -18,7 +26,7 @@ function camera(s, img, u, D) {
 function float(s, u, D, I) {
   if (I.backdrop) { g.save(); g.globalAlpha = .42; cover(I.backdrop, 1.12 + u * .012); g.restore(); }
   motes(u, 60, '#cfd6e6', .5, 4, .3);
-  if (I.image) { const h = 680 * (1 + u * .025), w = h * I.image.width / I.image.height; g.save(); g.shadowColor = 'rgba(0,0,0,.9)'; g.shadowBlur = 80; g.translate(W / 2, H / 2 - 6 * Math.sin(u * .6)); g.rotate(-.012 + u * .003); const k = Math.min(1, 1500 / w); g.drawImage(I.image, -w * k / 2, -h * k / 2, w * k, h * k); g.restore(); }
+  if (I.image) { const h = (TALL ? 900 : 680) * (1 + u * .025), w = h * I.image.width / I.image.height; g.save(); g.shadowColor = 'rgba(0,0,0,.9)'; g.shadowBlur = 80; g.translate(W / 2, (TALL ? H * .37 : H / 2) - 6 * Math.sin(u * .6)); g.rotate(-.012 + u * .003); const k = Math.min(1, (TALL ? 960 : 1500) / w); g.drawImage(I.image, -w * k / 2, -h * k / 2, w * k, h * k); g.restore(); }
   if (s.captions?.length) floorShade(.9, 700); say(s, u, D, IT);
 }
 /** A candlelit parchment page with an engraving on one side. */
@@ -26,7 +34,7 @@ function page(s, u, D, I) {
   parchmentBg(u); const left = s.side === 'left';
   if (I.image) {
     const e = once(I.image, () => { const k = 1000 / Math.max(I.image.width, I.image.height), w = I.image.width * k | 0, h = I.image.height * k | 0; return canvas(w, h, (x) => { x.drawImage(I.image, 0, 0, w, h); x.globalCompositeOperation = 'destination-in'; x.translate(w / 2, h / 2); x.scale(w / 2, h / 2); const q = x.createRadialGradient(0, 0, .6, 0, 0, 1); q.addColorStop(0, '#000'); q.addColorStop(1, 'transparent'); x.fillStyle = q; x.fillRect(-1, -1, 2, 2); }); });
-    const z = (.92 + u * .008) * (s.scale ?? 1); g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(e, (left ? 500 : 1425) - e.width * z / 2, 545 - e.height * z / 2 + Math.sin(u * .7) * 8, e.width * z, e.height * z); g.restore();
+    const z = (.92 + u * .008) * (s.scale ?? 1); g.save(); g.globalCompositeOperation = 'multiply'; g.drawImage(e, (TALL ? W / 2 : left ? 500 : 1425) - e.width * z / 2, (TALL ? H * .31 : 545) - e.height * z / 2 + Math.sin(u * .7) * 8, e.width * z, e.height * z); g.restore();
   }
   lightPool(u); say(s, u, D, { place: left ? 'right' : 'left', width: 780, colour: 'ink', size: 72, shadow: 0, italic: true });
 }
@@ -57,14 +65,14 @@ function flow(s, u, D, I) {
 /** Broken pieces of several pictures drift apart in the dark. */
 function shards(s, u, D, I) {
   g.fillStyle = '#0a0705'; g.fillRect(0, 0, W, H); const im = I.images ?? [];
-  const list = once(s, () => { const r = rng(21); return Array.from({ length: 13 }, (_, i) => { const n = 3 + (r() * 3 | 0), pg = [], R = 150 + r() * 170, a0 = r() * 6.3; for (let k = 0; k < n; k++) { const a = a0 + (k + r() * .55) / n * 6.283; pg.push([Math.cos(a) * R * (.65 + r() * .5), Math.sin(a) * R * (.65 + r() * .5)]); } return { pg, x: [.12, .32, .52, .72, .9, .2, .42, .64, .84, .1, .36, .6, .88][i] * W, y: (i < 5 ? .2 : i < 9 ? .5 : .8) * H + (r() - .5) * 120, rot: (r() - .5) * .5, sx: r(), sy: r(), z: .6 + r() * .7, d: r() }; }); });
+  const list = once(s, () => { const r = rng(21); return Array.from({ length: 13 }, (_, i) => { const n = 3 + (r() * 3 | 0), pg = [], R = 150 + r() * 170, a0 = r() * 6.3; for (let k = 0; k < n; k++) { const a = a0 + (k + r() * .55) / n * 6.283; pg.push([Math.cos(a) * R * (.65 + r() * .5), Math.sin(a) * R * (.65 + r() * .5)]); } return { pg, x: [.12, .32, .52, .72, .9, .2, .42, .64, .84, .1, .36, .6, .88][i] * W, y: (i < 5 ? .2 : i < 9 ? .5 : .8) * H + (r() - .5) * Y(120), rot: (r() - .5) * .5, sx: r(), sy: r(), z: .6 + r() * .7, d: r() }; }); });
   list.forEach((p, i) => {
     const a = ss(u, p.d * 2.2, p.d * 2.2 + .9), m = im[i % im.length]; if (!a || !m) return;
     g.save(); g.globalAlpha = a; g.translate(p.x + (p.x - W / 2) * .028 * u, p.y + (p.y - H / 2) * .028 * u + Math.sin(u * .35 + p.d * 9) * 10); g.rotate(p.rot + u * .02 * (p.d - .5)); g.scale(p.z, p.z); g.beginPath(); p.pg.forEach((q, k) => k ? g.lineTo(...q) : g.moveTo(...q)); g.closePath();
     g.save(); g.clip(); const q = Math.max(900 / m.width, 900 / m.height), w = m.width * q, h = m.height * q; g.drawImage(m, -w * (.3 + .4 * p.sx), -h * (.3 + .4 * p.sy), w, h); g.restore();
     g.strokeStyle = 'rgba(255,226,160,.75)'; g.lineWidth = 2; g.shadowColor = '#ffb84d'; g.shadowBlur = 14; g.stroke(); g.restore();
   });
-  const q = g.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, 900); q.addColorStop(0, 'rgba(8,5,3,.88)'); q.addColorStop(.5, 'rgba(8,5,3,.5)'); q.addColorStop(1, 'rgba(8,5,3,.1)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
+  const q = g.createRadialGradient(W / 2, H / 2, 60, W / 2, H / 2, TALL ? 800 : 900); q.addColorStop(0, 'rgba(8,5,3,.88)'); q.addColorStop(.5, 'rgba(8,5,3,.5)'); q.addColorStop(1, 'rgba(8,5,3,.1)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
   say(s, u, D, { place: 'centre', size: 84 });
 }
 /** A bright drawing on black becomes a figure of light, can turn cold, and can crumble to dust. */
@@ -78,12 +86,12 @@ function figure(s, u, D, I) {
     return { warm, blue, pts };
   });
   if (I.backdrop) { g.save(); cover(I.backdrop, 1.2 + u * .014, -u * 5); g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${mix(84, 5, cold)},${mix(82, 6, cold)},${mix(118, 12, cold)})`; g.fillRect(0, 0, W, H); g.restore(); } else motes(u, 90, '#cfd6e6', .4, 4, .4 * (1 - .8 * cold));
-  const z = 1 + u * .012 + .2 * cold, hh = Math.min(940, 900 * im.height / im.width) * z, ww = hh * im.width / im.height, x0 = (s.side === 'left' ? 560 : s.side === 'centre' ? 960 : 1310) - ww / 2, y0 = 560 - hh * .48;
+  const z = 1 + u * .012 + .2 * cold, hh = Math.min(TALL ? 1150 : 940, (TALL ? 1000 : 900) * im.height / im.width) * z, ww = hh * im.width / im.height, x0 = (TALL ? W / 2 : s.side === 'left' ? 560 : s.side === 'centre' ? 960 : 1310) - ww / 2, y0 = TALL ? H * .36 - hh * .48 : 560 - hh * .48;
   const v = ss(u, .1, 2) * (1 - ss(die, 0, .8)); g.save(); g.globalCompositeOperation = 'screen';
   if (v > 0) { const d = (m, a) => { if (a > .005) { g.globalAlpha = a; g.drawImage(m, x0, y0, ww, hh); } }; d(warm, v * (1 - cold) * .85); d(blue, v * cold * .62); g.filter = 'blur(20px)'; d(warm, v * (1 - cold) * .3); d(blue, v * cold * .22); } g.restore();
   if (die > -.1) { g.save(); g.globalCompositeOperation = 'lighter'; for (const p of pts) { const k = cl((die - p[3] * 1.1 - (1 - p[1]) * .4 + .35) / 4), a = (1 - k) * ss(die, -.1, .3) * Math.min(1, p[2] * 1.2); if (a < .01) continue; const e = k * k, q = 1.8 + p[5] * 3; g.globalAlpha = a; g.fillStyle = cold > .5 ? (p[4] > .5 ? '#c9d6ea' : '#8fa3c4') : (p[4] > .5 ? '#ffd98a' : '#d08a34'); g.fillRect(x0 + p[0] * ww + e * (p[4] - .35) * 420 + Math.sin(p[3] * 30 + k * 4) * 26 * k, y0 + p[1] * hh + e * (300 + p[5] * 700), q, q); } g.restore(); }
-  if (s.side !== 'left' && s.side !== 'centre') { const q = g.createLinearGradient(0, 0, 1100, 0); q.addColorStop(0, 'rgba(2,2,8,.85)'); q.addColorStop(1, 'rgba(2,2,8,0)'); g.fillStyle = q; g.fillRect(0, 0, 1100, H); }
-  if (s.side === 'centre') floorShade();
+  if (!TALL && s.side !== 'left' && s.side !== 'centre') { const q = g.createLinearGradient(0, 0, 1100, 0); q.addColorStop(0, 'rgba(2,2,8,.85)'); q.addColorStop(1, 'rgba(2,2,8,0)'); g.fillStyle = q; g.fillRect(0, 0, 1100, H); }
+  if (TALL || s.side === 'centre') floorShade();
   say(s, u, D, { place: s.side === 'left' ? 'right' : s.side === 'centre' ? 'low' : 'left', width: 800, size: 84 });
 }
 /** Falling down a stone shaft with glowing veins. */
@@ -105,12 +113,12 @@ function shaft(s, u, D) {
 }
 /** Mist over dark water, for when there is no picture. */
 function mist(s, u, D) {
-  shade('mist', u, 1280, 720, { tint: s.tint ?? [.50, .62, .74], seen: ss(u, 0, 1.6 * LOOK.dawn), seed: s.seed ?? 0 }); motes(u, LOOK.motes[1], LOOK.motes[0], LOOK.motes[2], 7, .35);
+  shade('mist', u, TALL ? 720 : 1280, TALL ? 1280 : 720, { tint: s.tint ?? [.50, .62, .74], seen: ss(u, 0, 1.6 * LOOK.dawn), seed: s.seed ?? 0 }); motes(u, LOOK.motes[1], LOOK.motes[0], LOOK.motes[2], 7, .35);
   if (s.captions?.length) floorShade(.8, 700); say(s, u, D, IT);
 }
 /** Walking through winding stone corridors, with nothing at the end to give the way. */
 function corridor(s, u, D) {
-  shade('corridor', u, 1280, 720, { z0: 3 + u * 1.45 * (s.speed ?? 1), seen: ss(u, .1 * LOOK.dawn, 1.8 * LOOK.dawn) * (.9 + .12 * wander(u * 2.2, 3)), stone: s.stone ?? [.58, .47, .36] });
+  shade('corridor', u, TALL ? 720 : 1280, TALL ? 1280 : 720, { z0: 3 + u * 1.45 * (s.speed ?? 1), seen: ss(u, .1 * LOOK.dawn, 1.8 * LOOK.dawn) * (.9 + .12 * wander(u * 2.2, 3)), stone: s.stone ?? [.58, .47, .36] });
   if (s.captions?.length) floorShade(.9, 700); say(s, u, D, IT);
 }
 /** Nearly black, for a scene that is all words, props or drawn effects. */
@@ -121,8 +129,9 @@ function dark(s, u, D) {
 /** Eyes open in the dark, blink, look at the viewer and vanish. */
 function eyes(s, u, D) {
   const under = s.where !== 'dark', rgb = s.colour ?? [222, 158, 40], a = s.openAt ?? D * .5, gone = s.closeAt ?? D - 1;
-  g.save(); const z = 1 + u * .012; g.translate(W / 2, 740); g.scale(z, z); g.translate(-W / 2, -740);
+  g.save(); const z = 1 + u * .012, deep = H / 1080; g.translate(W / 2, 740 * deep); g.scale(z, z); g.translate(-W / 2, -740 * deep);
   if (under) g.drawImage(once('bed', bed), 0, 0); else { g.fillStyle = '#020203'; g.fillRect(-99, -99, W + 200, H + 200); motes(u, 40, '#8fa3c4', .3, 6, .25); }
+  if (TALL) { g.translate(W / 2, s.bare ? -H * .24 : 0); g.scale(deep, deep); g.translate(-W / 2, 0); } // everything under the bed is closer
   const b = a + (gone - a) * .5; let o = ss(u, a, a + 1) * .8; if (u > b) o = u < b + .08 ? .8 * (1 - lin(u, b, b + .08)) : ss(u, b + .15, b + .29); if (u > gone) o = 1 - ss(u, gone, gone + .09);
   const look = mix(-.75, 0, ss(u, b + .05, b + .15)), y = (under ? 748 : 620) + Math.sin(u * 1.6) * 2.5; for (const sd of [-1, 1]) eye(W / 2 + sd * 118, y, 50, o, look, .8 + .2 * ss(u, b, b + .3), -sd, rgb, s.pupil ?? 'slit');
   g.restore(); say(s, u, D, { place: 'high', size: 92, italic: true });
@@ -136,35 +145,52 @@ function eye(x, y, s, open, look, br, sd, [r, gr, b], pupil) {
   const lid = g.createLinearGradient(0, -o, 0, o); lid.addColorStop(0, 'rgba(0,0,0,.75)'); lid.addColorStop(.45, 'rgba(0,0,0,0)'); g.fillStyle = lid; g.fillRect(-s * 2, -o * 1.1, s * 4, o * 2.2); g.restore();
 }
 const bed = () => canvas(W, H, (x) => {
-  x.fillStyle = '#050608'; x.fillRect(0, 0, W, H); const r = rng(4), fl = x.createLinearGradient(0, 800, 0, H); fl.addColorStop(0, '#0a0c10'); fl.addColorStop(1, '#1d232c'); x.fillStyle = fl; x.fillRect(0, 800, W, 280);
-  for (let i = -14; i <= 14; i++) for (const [d, c, w] of [[0, 'rgba(0,0,0,.75)', 5], [5, 'rgba(120,140,165,.10)', 2]]) { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(960 + d + i * 88, 800); x.lineTo(960 + d + i * 158, H); x.stroke(); }
-  x.globalAlpha = .2; x.globalCompositeOperation = 'overlay'; x.drawImage(noiseTile(40, 64), 0, 800, W, 900); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
-  const gp = x.createLinearGradient(0, 560, 0, 905); gp.addColorStop(.75, '#000'); gp.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gp; x.fillRect(0, 560, W, 345);
+  const k = H / 1080; x.setTransform(k, 0, 0, k, W / 2 - 960 * k, 0); // drawn wide, and a tall frame shows the middle
+  x.fillStyle = '#050608'; x.fillRect(0, 0, 1920, 1080); const r = rng(4), fl = x.createLinearGradient(0, 800, 0, 1080); fl.addColorStop(0, '#0a0c10'); fl.addColorStop(1, '#1d232c'); x.fillStyle = fl; x.fillRect(0, 800, 1920, 280);
+  for (let i = -14; i <= 14; i++) for (const [d, c, w] of [[0, 'rgba(0,0,0,.75)', 5], [5, 'rgba(120,140,165,.10)', 2]]) { x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(960 + d + i * 88, 800); x.lineTo(960 + d + i * 158, 1080); x.stroke(); }
+  x.globalAlpha = .2; x.globalCompositeOperation = 'overlay'; x.drawImage(noiseTile(40, 64), 0, 800, 1920, 900); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  const gp = x.createLinearGradient(0, 560, 0, 905); gp.addColorStop(.75, '#000'); gp.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gp; x.fillRect(0, 560, 1920, 345);
   const hem = Array.from({ length: 193 }, (_, i) => [i * 10, 604 + 9 * Math.sin(i * .043 + 1) + 5 * Math.abs(Math.sin(i * .125 + .4)) + 3 * Math.abs(Math.sin(i * .31))]), trace = (dy = 0) => hem.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p[0], p[1] + dy));
-  x.save(); x.beginPath(); trace(); x.lineTo(W, 0); x.lineTo(0, 0); x.clip(); x.fillStyle = '#10141b'; x.fillRect(0, 0, W, 700);
-  for (let i = 0; i < 46; i++) { const X = r() * W, w = 26 + r() * 80, q = x.createLinearGradient(X - w, 0, X + w, 0); q.addColorStop(0, 'transparent'); q.addColorStop(.5, r() > .5 ? 'rgba(96,114,142,.17)' : 'rgba(0,0,0,.42)'); q.addColorStop(1, 'transparent'); x.save(); x.transform(1, 0, (r() - .5) * .09, 1, 0, 0); x.fillStyle = q; x.fillRect(X - w, 0, w * 2, 700); x.restore(); }
-  const tp = x.createLinearGradient(0, 0, 0, 640); tp.addColorStop(0, 'rgba(2,3,5,.96)'); tp.addColorStop(.6, 'rgba(2,3,5,.62)'); tp.addColorStop(1, 'rgba(2,3,5,.12)'); x.fillStyle = tp; x.fillRect(0, 0, W, 700); x.restore();
+  x.save(); x.beginPath(); trace(); x.lineTo(1920, 0); x.lineTo(0, 0); x.clip(); x.fillStyle = '#10141b'; x.fillRect(0, 0, 1920, 700);
+  for (let i = 0; i < 46; i++) { const X = r() * 1920, w = 26 + r() * 80, q = x.createLinearGradient(X - w, 0, X + w, 0); q.addColorStop(0, 'transparent'); q.addColorStop(.5, r() > .5 ? 'rgba(96,114,142,.17)' : 'rgba(0,0,0,.42)'); q.addColorStop(1, 'transparent'); x.save(); x.transform(1, 0, (r() - .5) * .09, 1, 0, 0); x.fillStyle = q; x.fillRect(X - w, 0, w * 2, 700); x.restore(); }
+  const tp = x.createLinearGradient(0, 0, 0, 640); tp.addColorStop(0, 'rgba(2,3,5,.96)'); tp.addColorStop(.6, 'rgba(2,3,5,.62)'); tp.addColorStop(1, 'rgba(2,3,5,.12)'); x.fillStyle = tp; x.fillRect(0, 0, 1920, 700); x.restore();
   x.setLineDash([9, 7]); x.strokeStyle = 'rgba(120,140,170,.16)'; x.lineWidth = 1.5; for (const d of [-26, -34]) { x.beginPath(); trace(d); x.stroke(); } x.setLineDash([]); x.strokeStyle = 'rgba(130,152,184,.22)'; x.lineWidth = 2; x.beginPath(); trace(); x.stroke();
-  const v = x.createRadialGradient(960, 720, 300, 960, 720, 1150); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.93)'); x.fillStyle = v; x.fillRect(0, 0, W, H);
+  const v = x.createRadialGradient(960, 720, 300, 960, 720, 1150); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.93)'); x.fillStyle = v; x.fillRect(0, 0, 1920, 1080);
 });
 /** Words written on a page as you watch. */
 function ink(s, u, D) {
   parchmentBg(u, .85); lightPool(u, 860, 580, 1.35); drawProps(s, u);
   for (const c of s.captions ?? []) {
-    const rows = c.text.split('\n'), size = c.size ?? 118; let at = c.at;
+    const rows = c.text.split('\n'), size = c.size ?? 118, step = TALL ? 40 : 200, left = TALL ? 90 : 300; let at = c.at;
     rows.forEach((row, i) => {
-      g.save(); g.font = type(size, 'body', true); const fit = Math.min(1, (1500 - i * 200) / g.measureText(row).width); g.font = type(size * fit, 'body', true); const w = g.measureText(row).width, need = row.length * (c.perLetter ?? .1), k = lin(u, at, at + need), x = 300 + i * 240, y = (rows.length > 1 ? 500 : 570) + i * size * 1.36;
+      g.save(); g.font = type(size, 'body', true); const fit = Math.min(1, ((TALL ? W - 160 : 1500) - i * step) / g.measureText(row).width); g.font = type(size * fit, 'body', true); const w = g.measureText(row).width, need = row.length * (c.perLetter ?? .1), k = lin(u, at, at + need), x = left + i * (TALL ? step : 240), y = (TALL ? H * .47 - (rows.length - 1) * size * .68 : rows.length > 1 ? 500 : 570) + i * size * 1.36;
       if (u >= at) { g.save(); g.beginPath(); g.rect(x - 30, y - size * 1.2, w * k + 30 + (k === 1 ? 60 : 0), size * 1.9); g.clip(); g.fillStyle = '#1c0d05'; g.fillText(row, x, y); g.restore(); if (k < 1) { g.fillStyle = '#120803'; g.beginPath(); g.arc(x + w * k, y - 24 + Math.sin(k * 70) * 26, 6, 0, 7); g.fill(); } }
       g.restore(); at += need + .15;
     });
   }
 }
+/** An emblem in gold, on nothing. */
+const gilded = (m) => once(m, () => canvas(m.width, m.height, (x, w, h) => { x.drawImage(m, 0, 0); const d = x.getImageData(0, 0, w, h); for (let i = 0; i < d.data.length; i += 4) { d.data[i + 3] = Math.max(d.data[i], d.data[i + 1], d.data[i + 2]) * d.data[i + 3] / 255; d.data[i] = 236; d.data[i + 1] = 200; d.data[i + 2] = 128; } x.putImageData(d, 0, 0); }));
+/** Title, subtitle and date, one under another, on a tall frame. from is where they start, and still draws them all at once. Returns where they end. */
+export function titleBlock(s, u, D, from, tempo = 1, big = 168) {
+  g.save(); g.letterSpacing = '6px'; const room = W - 130; g.font = type(big, 'caps'); const list = s.title.split(/\s+/), wide = Math.max(...list.map((w) => g.measureText(w).width)); let size = big * Math.min(1, room / wide);
+  let rows; for (;;) { g.font = type(size, 'caps'); rows = evenly(s.title, room); if (rows.length <= 4 || size < 50) break; size *= .92; }
+  g.globalAlpha = ss(u, .1, 1.6 * tempo); g.textAlign = 'center'; g.shadowColor = 'rgba(0,0,0,.95)'; g.shadowBlur = 30; g.fillStyle = COLOURS.gold; let y = from + size * .8; rows.forEach((r, i) => g.fillText(r, W / 2 + 3, y + i * size * 1.06)); y += (rows.length - 1) * size * 1.06; g.restore();
+  const under = (text, o) => { const [c] = stacked([{ text, ...o }], {}, D, 'low'), n = c.text.split('\n').length; y += (o.gap ?? 60) + c.size * .9; caption({ ...c, y }, u, D); y += (n - 1) * c.size * 1.28; };
+  if (s.subtitle) under(s.subtitle, { at: 2.6 * tempo, size: 58, colour: 'brass', spacing: 2, pace: .12, gap: 74 }); if (s.date) under(s.date, { at: 4.6 * tempo, size: 66, colour: 'gold', caps: true, spacing: 5, fade: 1.1, gap: 66 }); return y;
+}
+function tallTitle(s, u, D, I, tempo) {
+  let y = H * .36;
+  if (I.emblem) { const e = gilded(I.emblem), k = 560 / Math.max(e.width, e.height) * (1.1 - .1 * ss(u, 0, 2.4) + u * .004); g.save(); g.translate(W / 2, H * .27); g.rotate(s.spin ? -.4 * (1 - ss(u, 0, 3.4)) : 0); g.shadowColor = '#ff9d33'; g.shadowBlur = 46 + 14 * Math.sin(u * 2); g.drawImage(e, -e.width * k / 2, -e.height * k / 2, e.width * k, e.height * k); g.restore(); y = H * .46; }
+  if (s.bare) return; const end = titleBlock(s, u, D, y, tempo);
+  if (s.credit) { const [c] = stacked([{ text: s.credit, at: 3.6 * tempo, size: 30, colour: 'dim', pace: .01, shadow: 10 }], {}, D, 'low'); caption({ ...c, y: Math.max(H * .85, end + 100) }, u, D); }
+}
 /** The last card: emblem, title, subtitle, date and credit. */
 function title(s, u, D, I) {
   if (I.backdrop) { g.save(); g.globalAlpha = .3; cover(I.backdrop, 1.15 + u * .012); g.restore(); } motes(u, 120, LOOK.motes[1] === 30 ? '#ffb45a' : LOOK.motes[0], 1.2, 31, .9);
-  drawProps(s, u); const tempo = s.tempo ?? 1; let y = 560;
+  drawProps(s, u); const tempo = s.tempo ?? 1; if (TALL) { tallTitle(s, u, D, I, tempo); return; } let y = 560;
   if (I.emblem) {
-    const e = once(I.emblem, () => canvas(I.emblem.width, I.emblem.height, (x, w, h) => { x.drawImage(I.emblem, 0, 0); const d = x.getImageData(0, 0, w, h); for (let i = 0; i < d.data.length; i += 4) { d.data[i + 3] = Math.max(d.data[i], d.data[i + 1], d.data[i + 2]) * d.data[i + 3] / 255; d.data[i] = 236; d.data[i + 1] = 200; d.data[i + 2] = 128; } x.putImageData(d, 0, 0); }));
+    const e = gilded(I.emblem);
     const k = 470 / Math.max(e.width, e.height) * (1.1 - .1 * ss(u, 0, 2.4) + u * .004); g.save(); g.translate(W / 2, 320); g.rotate(s.spin ? -.4 * (1 - ss(u, 0, 3.4)) : 0); g.shadowColor = '#ff9d33'; g.shadowBlur = 46 + 14 * Math.sin(u * 2); g.drawImage(e, -e.width * k / 2, -e.height * k / 2, e.width * k, e.height * k); g.restore(); y = 735;
   }
   g.save(); g.globalAlpha = ss(u, .1, 1.6 * tempo); g.textAlign = 'center'; g.letterSpacing = '10px'; g.font = type(150, 'caps'); g.font = type(150 * Math.min(1, 1660 / g.measureText(s.title).width), 'caps'); g.shadowColor = 'rgba(0,0,0,.95)'; g.shadowBlur = 30; g.fillStyle = COLOURS.gold; g.fillText(s.title, W / 2 + 5, y); g.restore();

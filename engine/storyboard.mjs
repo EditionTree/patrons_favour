@@ -1,4 +1,5 @@
 // Loads a storyboard and checks it in plain language, before any time is spent rendering.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,6 +40,8 @@ export function prepare(input, root) {
   });
   return { board, root, frames: frame, seconds: frame / fps };
 }
+/** A short mark that changes when anything that shows or sounds does. frame is "wide" or "phone"; how a picture is cut for a phone doesn't matter to a wide one. */
+export const fingerprint = (board, frame) => createHash('sha256').update(JSON.stringify(frame === 'phone' ? board : { ...board, scenes: board.scenes.map(({ phone, ...s }) => s) })).digest('hex').slice(0, 20);
 export function check({ board, root }) {
   const errors = [], warnings = [], ids = new Set(), known = Object.keys(NEEDS).join(', '), secret = guard(root);
   if (!board.scenes.length) errors.push('There are no scenes.');

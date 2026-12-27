@@ -56,6 +56,12 @@ To see one filled in, open [examples/vault](examples/vault/) in Obsidian.
 
    ![The scene editor: scenes on the left, the preview in the middle, and the tabs for one scene on the right](docs/images/scenes.webp)
 5. Check the words for spoilers, then make the video.
+6. Share it. The app can also make:
+   - **a copy for Discord**, which takes files of up to 20 MB from people without a paid plan
+   - **a tall version for phones**, with every scene laid out again rather than cropped. You can choose which part of each picture shows.
+   - **a poster**, from any scene, with your title and date
+
+   ![The Share page: a copy for Discord, a preview of the phone version, and a preview of the poster](docs/images/share.webp)
 
 You can add:
 
@@ -66,7 +72,7 @@ You can add:
 - **A voice:** record yourself, use a recording, or have the computer read the lines.
 - **Music:** each mood has its own tracks. Those by Kevin MacLeod need a credit, which is added to the title card for you. Each mood also has one that needs no credit. Or use your own file: choose where it starts, how loud it is, and any credit it needs.
 
-Making a trailer never changes your vault. Trailers are kept in `Videos\Patrons Favour`, or in `trailer-output/` if you run it from this folder. Stories you write in the app are kept there too, in `Stories`. Share only `trailer.mp4`, because the other files there contain spoilers. You can rename, copy or delete a trailer from the list where you choose a note. A deleted one can be put back until you delete it for good.
+Making a trailer never changes your vault. Trailers are kept in `Videos\Patrons Favour`, or in `trailer-output/` if you run it from this folder. Stories you write in the app are kept there too, in `Stories`. Share only `trailer.mp4`, `trailer-discord.mp4`, `trailer-phone.mp4` and `poster.jpg`, because the other files there contain spoilers. You can rename, copy or delete a trailer from the list where you choose a note. A deleted one can be put back until you delete it for good.
 
 The computer voice is optional. The Studio offers to download it (about 420 MB), and it then runs on your computer. It brings its own private copy of Python and doesn't touch any other. On a Mac, which is untested, it may also need Apple's command line tools.
 
