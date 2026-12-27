@@ -198,3 +198,12 @@ kbd{font:12px ui-monospace,Consolas,monospace;border:1px solid currentColor;bord
 .peek{position:relative;background:#000;border:1px solid #6d5438;border-radius:4px;overflow:hidden;max-height:62vh}.peek.phone{aspect-ratio:9/16}.peek.poster{aspect-ratio:2/3}.peek iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;pointer-events:none}.peek canvas{position:absolute;inset:0;width:100%;height:100%}
 .turn{justify-content:space-between;margin-bottom:12px;flex-wrap:nowrap}.turn button{padding:4px 14px;font-size:20px;line-height:1.2}
 @media(max-width:1250px){.ships{grid-template-columns:1fr 1fr}.ships>:first-child{grid-column:1/-1}}
+/* The start page has a nameplate in place of the slim bar. --plate shrinks it for a short window. */
+.front{--plate:1}.front header{height:calc(62px*var(--plate));padding:0;margin-bottom:calc(30px*var(--plate));z-index:2;background:linear-gradient(#1c0d1f,#2b1530)}.front header>nav,.front h1 img{display:none}
+.front header::after{height:2px;background:linear-gradient(90deg,transparent,#a87a38 8%,var(--gold) 35%,var(--gold) 65%,#a87a38 92%,transparent)}
+.front header::before{content:"";position:absolute;z-index:1;left:50%;top:calc(50px*var(--plate));width:calc(640px*var(--plate));aspect-ratio:640/68;transform:translateX(-50%);background:url(/engine/studio/plate.webp) 0 0/100% 100%;filter:drop-shadow(0 8px 10px #0007);clip-path:inset(0 -30px -40px)}
+.front h1{position:absolute;z-index:2;left:50%;top:calc(21px*var(--plate));transform:translateX(-50%);font-size:calc(50px*var(--plate));white-space:nowrap}
+.front h1 span{padding:.05em .06em;background:linear-gradient(#fff3d6 12%,#f0ca74 48%,#b98438 88%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 1px #000a) drop-shadow(0 0 16px #eac26840)}
+.front .home{min-height:calc(100vh - 154px)}
+@media(max-height:760px){.front{--plate:.84}.front .home{min-height:calc(100vh - 140px)}.home:has(.news:not([hidden])) .tools{gap:8px}.home:has(.news:not([hidden])) .tool{padding-top:11px;padding-bottom:11px}}
+@media(forced-colors:active){.front h1 span{background:none;color:CanvasText}}
