@@ -1,6 +1,7 @@
 // When each caption comes and goes, and where it sits. Shared by the draft, the renderer and the Studio.
 import { placed } from './sounds.js';
 import { PACES } from './styles.js';
+import { INKY } from './trace.js';
 /** When the die in a dice roll comes to rest, in seconds. */
 export const LANDS = 1.8;
 export const count = (t) => t.trim().split(/\s+/).length;
@@ -19,7 +20,8 @@ export function inkRows(text) {
  */
 export const timed = (scene, pace, voiceSeconds) => { const s = laid(scene, pace, voiceSeconds); if (s.drawings?.length && s.effect !== 'title') s.seconds = Math.max(4.5, s.seconds); return placed(s, isLabel); }; // time for an effect to play out
 function laid(scene, pace = 'slow', voiceSeconds = () => 0) {
-  const P = PACES[pace] ?? PACES.slow, s = { ...scene }, slow = P === PACES.slow;
+  let P = PACES[pace] ?? PACES.slow; const s = { ...scene }, slow = P === PACES.slow;
+  if (s.begins === 'ink' && INKY.includes(s.effect)) { s.inkFor = P.ink; P = { ...P, lead: P.ink * .9 }; } else delete s.inkFor; // the words wait for the picture
   if (slow) { if (s.effect !== 'title') delete s.fadeOut; delete s.fadeIn; delete s.tempo; } else { s.fadeIn = P.fadeIn; if (s.effect !== 'title') s.fadeOut = P.fadeOut; }
   if (s.effect === 'title') { s.seconds = P.title; if (!slow) s.tempo = P.title / PACES.slow.title; s.fadeOut = slow ? 2 : 1; return s; }
   const all = (s.captions ?? []).map((c) => ({ ...c })), lines = all.filter((c) => !isLabel(c)); s.captions = all;
@@ -36,7 +38,7 @@ function laid(scene, pace = 'slow', voiceSeconds = () => 0) {
     const end = c.at + hold; if (i < lines.length - 1) c.until = tenth(end); else delete c.until; at = end + P.gap;
   });
   const top = Math.min(...lines.map((c) => c.y ?? (low ? 850 : 510)), lines.length ? Infinity : 850);
-  for (const c of all) if (isLabel(c)) { c.at = tenth(s.effect === 'roll' ? LANDS : P.lead * .4); c.y = lines.length ? top - 115 : 850; if (page) { c.size = 58; delete c.colour; delete c.spacing; if (s.image) { c.x = 200; delete c.place; } else { c.place = 'centre'; delete c.x; } } else { c.size = 54; c.colour = 'brass'; c.spacing = 4; delete c.x; delete c.place; } if (slow) delete c.pace; else c.pace = P.word; }
+  for (const c of all) if (isLabel(c)) { c.at = tenth(s.effect === 'roll' ? LANDS : s.inkFor ? P.lead - .2 : P.lead * .4); c.y = lines.length ? top - 115 : 850; if (page) { c.size = 58; delete c.colour; delete c.spacing; if (s.image) { c.x = 200; delete c.place; } else { c.place = 'centre'; delete c.x; } } else { c.size = 54; c.colour = 'brass'; c.spacing = 4; delete c.x; delete c.place; } if (slow) delete c.pace; else c.pace = P.word; }
   if (!lines.length) at = Math.max(P.lead, s.effect === 'roll' ? LANDS : 0) + 2.5; s.seconds = tenth(at - P.gap + P.tail);
   if (s.effect === 'eyes') s.seconds = Math.max(4.5, s.seconds); return s; // time for them to open, blink and stare
 }

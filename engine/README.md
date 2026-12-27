@@ -112,6 +112,14 @@ A figure can stand in a `backdrop`, `room`, `flow`, `mist`, `dark` or `corridor`
 
 A first draft never adds one, because a stranger in a scene can give something away.
 
+### Drawn in ink
+
+```json
+{ "effect": "backdrop", "place": "ruins", "begins": "ink", "seconds": 11 }
+```
+
+With `"begins": "ink"`, a scene starts as a drawing. The pen draws it line by line, colour spreads through it, and then the picture starts to move. It works with `backdrop`, `room`, `float` and `flow`, so it can draw your own pictures too, and it draws anyone standing there. Clear shapes make better drawings than soft or blurry pictures. `"inkFor"` is how many seconds all of that takes: 5.4 if left out, or shorter in a short scene. Have the words start near the end of it.
+
 ### Light and weather
 
 These work on any look except `page`, `ink` and `title`, so they suit your own pictures too. Both are in [backdrops.js](backdrops.js).

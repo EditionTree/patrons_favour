@@ -75,6 +75,7 @@ You can add:
 
   ![A dragon by a mountain lake, a hydra on a stormy coast, a skeleton rider in a throne room, a three-headed fiend over a harbour, a griffin in ruins, and a die showing 20](docs/images/creatures.webp)
 
+- **Drawn in ink:** a scene can begin as a pen drawing that appears line by line, fills with colour and then comes alive. It works on the painted places and on your own pictures.
 - **Light and weather:** night, dusk, firelight, mist, rain, snow or embers, on these or on your own pictures.
 
   ![Painted places, some with a figure: a knight in a palace, a stranger in a forest, a scholar in a crypt and more](docs/images/places.webp)

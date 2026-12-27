@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { QUALITIES } from './frames.js';
 import { ENTRANCES, FIGURES, NEARNESS, STANDS } from './figures.js';
+import { BEGINS, INKY } from './trace.js';
 import { LIGHTS, MOVES, PLACES, WEATHER } from './backdrops.js';
 import { flashes, LIMIT, open } from './drawing.js';
 import { ARRIVALS, MOST, PROPS } from './props.js';
@@ -38,7 +39,7 @@ export function prepare(input, root) {
   const board = structuredClone(input), fps = board.fps ??= 30; let frame = 0;
   if (!Array.isArray(board.scenes)) board.scenes = [];
   board.scenes.forEach((s, i) => {
-    s.id ??= `scene-${i + 1}`; s.frames = Math.max(1, Math.round((num(s.seconds) ? s.seconds : 0) * fps)); s.firstFrame = frame; s.start = frame / fps; frame += s.frames;
+    s.id ??= `scene-${i + 1}`; if (s.begins === 'ink' && !num(s.inkFor)) s.inkFor = Math.min(5.4, (num(s.seconds) ? s.seconds : 0) * .6); s.frames = Math.max(1, Math.round((num(s.seconds) ? s.seconds : 0) * fps)); s.firstFrame = frame; s.start = frame / fps; frame += s.frames;
     (Array.isArray(s.captions) ? s.captions : []).forEach((c, k) => { c.at ??= .8; c.voice ??= VOICE_TYPES.map((x) => `voice/${s.id}-${k + 1}${x}`).find((f) => inside(root, f)); });
   });
   return { board, root, frames: frame, seconds: frame / fps };
@@ -62,7 +63,8 @@ export function check({ board, root }) {
     if (!num(s.seconds) || s.seconds < 1) errors.push(`${at}: "seconds" must be 1 or more.`);
     for (const k of NEEDS[s.effect]) if (!s[k]?.length) errors.push(`${at}: the ${s.effect} effect needs "${k}".`);
     if (s.effect === 'backdrop' && s.place && !Object.hasOwn(PLACES, s.place)) { errors.push(`${at}: there is no backdrop called "${s.place}". Choose from: ${Object.keys(PLACES).join(', ')}.`); continue; }
-    for (const [k, list, what] of [['light', LIGHTS, 'light'], ['weather', WEATHER, 'weather'], ['move', MOVES, 'camera move'], ['who', FIGURES, 'figure'], ['stand', STANDS, 'place to stand'], ['near', NEARNESS, 'distance'], ['arrive', ENTRANCES, 'way to arrive']]) if (s[k] != null && !Object.hasOwn(list, s[k])) errors.push(`${at}: there is no ${what} called "${s[k]}". Choose from: ${Object.keys(list).join(', ')}.`);
+    for (const [k, list, what] of [['light', LIGHTS, 'light'], ['weather', WEATHER, 'weather'], ['move', MOVES, 'camera move'], ['who', FIGURES, 'figure'], ['stand', STANDS, 'place to stand'], ['near', NEARNESS, 'distance'], ['arrive', ENTRANCES, 'way to arrive'], ['begins', BEGINS, 'way to begin']]) if (s[k] != null && !Object.hasOwn(list, s[k])) errors.push(`${at}: there is no ${what} called "${s[k]}". Choose from: ${Object.keys(list).join(', ')}.`);
+    if (s.begins === 'ink' && Object.hasOwn(NEEDS, s.effect) && !INKY.includes(s.effect)) errors.push(`${at}: the ${s.effect} effect can't begin in ink. Use it with: ${INKY.join(', ')}.`);
     if (s.images != null && !Array.isArray(s.images)) errors.push(`${at}: "images" must be a list.`);
     for (const p of [...PICTURES.map((k) => s[k]).filter(Boolean), ...(Array.isArray(s.images) ? s.images : [])]) if (!inside(root, p)) errors.push(`${at}: can't find the picture "${p}" inside the project folder.`);
     if (s.transition != null && !Object.hasOwn(TRANSITIONS, s.transition)) errors.push(`${at}: there is no transition called "${s.transition}". Choose from: ${Object.keys(TRANSITIONS).join(', ')}.`);

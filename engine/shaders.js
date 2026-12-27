@@ -9,6 +9,15 @@ float no(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i)
 float fb(vec2 p){return .5*no(p)+.25*no(p*2.1+7.)+.125*no(p*4.3+3.)+.06*no(p*8.7);}
 `;
 const SOURCES = {
+  // A drawing appears line by line on paper, colour spreads through it from drops of water, and then the real picture shows through.
+  ink: COMMON + `uniform sampler2D A,B;uniform vec2 pen,wet;uniform float alive;
+float drop(vec2 p,vec2 at,float late){return length(p-at*R)/length(R)/.52*.62+late;}
+void main(){vec2 f=vec2(FC.x,R.y-FC.y),q=f/R;vec2 l=texture2D(B,q).rg;float at=pen.x+l.g*pen.y,a=l.r*clamp((t-at)/.07,0.,1.);a*=.86+.2*exp(-max(t-at,0.)/.45);
+float d=min(min(drop(f,vec2(.64,.4),0.),drop(f,vec2(.32,.27),.08)),min(min(drop(f,vec2(.78,.76),.1),drop(f,vec2(.17,.62),.14)),min(drop(f,vec2(.5,.86),.1),drop(f,vec2(.95,.15),.24))));
+d+=(fb(f*.006+4.)-.47)*.5+(fb(f*.03)-.47)*.12;float c=(t-wet.x)/wet.y*1.25-d,k=smoothstep(0.,.13,c),rim=exp(-pow((c-.03)/.035,2.))*.22*(1.-alive);
+vec3 paper=vec3(.945,.894,.792)*(1.+(fb(f*.0042)-.47)*.07+(h1(floor(f))-.5)*.025)*(1.-.16*pow(length((f-R*.5)/R)*1.35,3.));
+vec3 w=texture2D(A,q).rgb;float m=dot(w,vec3(.3333));w=pow(clamp(m+(w-m)*1.35,0.,1.),vec3(mix(.62,1.,alive)));
+vec3 col=mix(paper,(paper*.35+.65)*w,k)*(1.-rim);col=mix(col,vec3(.15,.09,.075),clamp(a,0.,1.));float o=1.-alive;gl_FragColor=vec4(col*o,o);}`,
   // Each light owns the pixels nearest to it, so putting one out darkens its part of the room.
   room: COMMON + `uniform sampler2D A;uniform vec3 cam;uniform vec4 L[16];uniform vec2 dim;uniform float k0;
 void main(){vec2 f=vec2(FC.x,R.y-FC.y);vec2 p=cam.xy+(f-R*.5)/cam.z;float w=0.,b=0.;vec3 glow=vec3(0);vec2 q=p;

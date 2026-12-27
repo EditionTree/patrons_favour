@@ -4,7 +4,7 @@
 
 > Music: "Magistar" by Kevin MacLeod (incompetech.com), CC BY 4.0, edited
 
-**Seven sounds** in `sfx/` were made by `scripts/make_creatures.py` from recordings that their makers released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) on Freesound, collected in [FSD50K](https://zenodo.org/records/4060432). They are slowed, layered and given an echo, and the results are CC0 too. No credit is needed, but thank you to:
+**Eight sounds** in `sfx/` were made by `scripts/make_creatures.py` from recordings that their makers released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) on Freesound, collected in [FSD50K](https://zenodo.org/records/4060432). They are slowed, layered and given an echo, and the results are CC0 too. No credit is needed, but thank you to:
 
 | Sound | Recording | By |
 |---|---|---|
@@ -12,6 +12,8 @@
 | `chains` | [Steel - Chain drop](https://freesound.org/s/386213/) | ldezem |
 | `growl` | [dragonroar](https://freesound.org/s/185069/) | juryduty |
 | `growl` | [growl1](https://freesound.org/s/20208/) | ubecareful |
+| `pen` | [pen-and-paper.aif](https://freesound.org/s/211397/) | arseniiv |
+| `pen` | [pen stroke.mp3](https://freesound.org/s/278193/) | sirrealist2 |
 | `roar` | [Dino Hiss Dragon Roar](https://freesound.org/s/320345/) | syrvive |
 | `roar` | [Roar](https://freesound.org/s/410343/) | waxsocks |
 | `roar` | [Beast Roar from raw to finish](https://freesound.org/s/326743/) | cylon8472 |

@@ -1,4 +1,4 @@
-"""Make the creature, magic and tavern sounds from CC0 recordings. Maintainer tool: users never run it.
+"""Make the creature, magic, tavern and pen sounds from CC0 recordings. Maintainer tool: users never run it.
 
     uv run --with numpy --with scipy python scripts/make_creatures.py <folder of recordings> [name ...]
 
@@ -32,6 +32,8 @@ CLIPS = {  # id: (title, who recorded it)
     338254: ("theater_audience_mincing", "leo153"),
     360702: ("Large_crowd_far_away_stereo", "eguobyte"),
     349691: ("clink glasses", "DrMaysta"),
+    211397: ("pen-and-paper.aif", "arseniiv"),
+    278193: ("pen stroke.mp3", "sirrealist2"),
 }
 
 
@@ -127,7 +129,14 @@ def tavern():
     return reverb(out, 0.9, 0.25, 3000)[: 14 * SR]
 
 
-SOUNDS = {"roar": roar, "growl": growl, "wingbeats": wingbeats, "whispers": whispers, "chains": chains, "spell": spell, "tavern": tavern}
+def pen():
+    out = blank(3.0)
+    put(out, pan(clip(211397, 0, 2.5, 1.05, high=300), -0.25), 0, 0.8)
+    put(out, pan(clip(278193, 3.9, 5.9, 0.9, high=300), 0.3), 0.5, 0.7)
+    return reverb(out * env(len(out), 0.02, 1.0)[:, None], 0.5, 0.12, 6000)
+
+
+SOUNDS = {"roar": roar, "growl": growl, "wingbeats": wingbeats, "whispers": whispers, "chains": chains, "spell": spell, "tavern": tavern, "pen": pen}
 
 if __name__ == "__main__":
     FOLDER = Path(sys.argv[1])

@@ -1,19 +1,20 @@
 // One function per effect: draw(scene, u, seconds, images). u is seconds since the scene began.
 // Options are described in engine/README.md. Defaults must always give a usable picture.
-import { W, H, SHARP, TALL, X, Y, stacked, evenly, g, cl, lin, ss, mix, rng, canvas, noiseTile, flicker, wander, cover, wash, floorShade, motes, parchmentBg, lightPool, caption, COLOURS, LOOK, type } from './draw.js';
+import { cv, W, H, SHARP, TALL, X, Y, stacked, evenly, g, cl, lin, ss, mix, rng, canvas, noiseTile, flicker, wander, cover, wash, floorShade, motes, parchmentBg, lightPool, caption, COLOURS, LOOK, type } from './draw.js';
 import { drawProps } from './prop-art.js';
 import { LIGHTS, PLACES, PLAIN, WEATHER } from './backdrops.js';
 import { FIGURES, NEARNESS, ROOMY, STANDS } from './figures.js';
 import { drawDie, unit } from './d20.js';
 import { LANDS } from './timing.js';
+import { heldAt, inked, PARTS, pictureTime, trace } from './trace.js';
 import { shade, forget as forgetTextures } from './shaders.js';
 export const memo = new Map(), forget = () => { memo.clear(); forgetTextures(); }, once = (key, f) => { if (!memo.has(key)) memo.set(key, f()); return memo.get(key); };
 /** Props, then the words on top of them. */
 const BAND = { page: 'page', centre: 'centre', high: 'high' };
-const say = (s, u, D, base) => { if (s.who && s.effect !== 'backdrop' && ROOMY.includes(s.effect)) { person(s, u, D); if (s.captions?.length) floorShade(.6, 620); } if (!PLAIN.includes(s.effect)) { light(s); weather(s, u); } drawProps(s, u); words(s, u, D, base); };
+const say = (s, u, D, base) => { if (s.who && s.effect !== 'backdrop' && ROOMY.includes(s.effect)) { person(s, u, D); if (s.captions?.length) floorShade(.6, 620); } if (!PLAIN.includes(s.effect)) { light(s); weather(s, u); } drawProps(s, u); if (inked(s)) drawing(s, clock); words(s, inked(s) ? clock : u, D, base); };
 function words(s, u, D, base) {
   if (!TALL) { (s.captions ?? []).forEach((c) => caption(c, u, D, base)); return; }
-  once(s.captions ?? s, () => stacked(s.captions ?? [], base ?? {}, D, BAND[s.effect === 'page' ? s.image ? 'page' : 'centre' : base?.place] ?? 'low')).forEach((c) => caption(c, u, D, base));
+  if (s.captions) once(s.captions, () => stacked(s.captions, base ?? {}, D, BAND[s.effect === 'page' ? s.image ? 'page' : 'centre' : base?.place] ?? 'low')).forEach((c) => caption(c, u, D, base));
 }
 const IT = { italic: true };
 /** Which part of a wide picture a tall frame shows, when the GM has chosen. */
@@ -44,9 +45,27 @@ function weather(s, u) {
   if (m) shade('air', u + 4, W / 4, H / 4, { air: [m, 0, 0, 0], tint, dust: 0 }); // mist has no fine detail, and is slow to draw
   if (bits.some(Boolean)) shade('air', u + 4, W, H, { air: [0, ...bits.slice(0, 3)], tint, dust: bits[3] }); g.restore();
 }
+let clock = 0, tracing = null;
+/** Draw a scene's picture and words, u seconds in. One that begins as an ink drawing is first looked at as it will be when it comes alive, to find its lines. */
+export function show(s, u, I) {
+  if (!inked(s)) return EFFECTS[s.effect](s, u, s.seconds, I);
+  if (u < s.inkFor) once(`ink ${s.id}`, () => { tracing = {}; EFFECTS[s.effect]({ ...s, captions: [] }, heldAt(s), s.seconds, I); const made = tracing; tracing = null; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); return made; });
+  clock = u; EFFECTS[s.effect](s, pictureTime(s, u), s.seconds, I);
+}
+/** Finding the lines takes about a second, so the last few are kept while a scene's words are being edited. */
+const kept = new Map(), traced = (px, w, h, k) => { let id = w; for (let i = 0; i < px.length; i += 4) id = Math.imul(id ^ (px[i] | px[i + 1] << 8 | px[i + 2] << 16), 16777619) + i | 0; if (!kept.has(id)) { if (kept.size > 5) kept.delete(kept.keys().next().value); kept.set(id, trace(px, w, h, k)); } return kept.get(id); };
+/** The ink drawing, over the picture it was made from. */
+function drawing(s, u) {
+  if (tracing) {
+    const k = 1600 / Math.max(W, H), w = Math.round(W * k), h = Math.round(H * k); tracing.pic = canvas(cv.width, cv.height, (x) => x.drawImage(cv, 0, 0));
+    tracing.lines = canvas(w, h, (x) => { x.imageSmoothingQuality = 'high'; x.drawImage(cv, 0, 0, w, h); const d = x.getImageData(0, 0, w, h); d.data.set(traced(d.data, w, h, k)); x.putImageData(d, 0, 0); }); return;
+  }
+  if (u >= s.inkFor) return; const T = s.inkFor, part = ([a, b]) => [a * T, (b - a) * T]; shade('ink', u, W, H, { pen: part(PARTS.pen), wet: part(PARTS.colour), alive: ss(u, PARTS.alive[0] * T, T) }, { A: once(`ink ${s.id}`).pic, B: once(`ink ${s.id}`).lines });
+}
 const PEOPLE = new Map();
 /** Somebody standing in the scene. seen, in a painted place, moves them with the camera. */
 function person(s, u, D, seen) {
+  const late = s.arrive ? heldAt(s) : 0; // in a drawing, someone who arrives does so once it comes alive
   const im = PEOPLE.get(s.who), F = FIGURES[s.who], N = NEARNESS[s.near ?? 'middle'], close = s.near === 'near', [tall, ground] = N[TALL ? 'tall' : 'wide'], full = tall * H * (close ? 1 : F.size ?? 1), h = Math.min(full, W * { near: TALL ? 1.9 : 1.1, middle: .74, far: .4 }[s.near ?? 'middle'] * im.height / im.width), floor = close ? ground - (full - h) / H : ground, foot = !TALL && s.effect === 'backdrop' && PLACES[s.place].flow[0] > 2 ? Math.max(floor, 1.05) : floor, [, a, b] = STANDS[s.stand ?? 'right'], mist = air(s), w = h * im.width / im.height, turn = (s.stand ?? 'right') === 'left';
   const body = once(`${s.who} ${h | 0} ${turn} ${mist} ${s.light} ${s.place}`, () => canvas(Math.ceil(w * SHARP) + 40, Math.ceil(h * SHARP) + 20, (x, cw, ch) => {
     const put = (c) => { c.save(); if (turn) { c.translate(cw, 0); c.scale(-1, 1); } c.imageSmoothingQuality = 'high'; c.drawImage(im, 20, 10, w * SHARP, h * SHARP); c.restore(); }; put(x);
@@ -59,9 +78,9 @@ function person(s, u, D, seen) {
     x.globalCompositeOperation = 'lighter'; x.globalAlpha = day ? .42 : .6; x.drawImage(rim, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; put(x);
   }));
   // As the camera moves in, their head stays in the picture and their feet leave it.
-  const push = 1 + (seen ? 0 : .05 * N.move * u / D); let [X, Y, z] = seen ? seen(TALL ? b : a, foot, N.move) : [W * (TALL ? b : a), H * foot, push]; if (TALL && close && w > W * 1.1) X = W * .5 + (turn ? -1 : 1) * (.5 - F.eyes[0][0]) * w * z * .8; Y = Math.max(Y, H * .03 + body.height / SHARP * z); const cw0 = body.width / SHARP * z, ch0 = body.height / SHARP * z, step = F.cloth ? Math.max(4, Math.round(body.height / 70)) : body.height, breath = 1 + (F.beast ? .0045 : .0022) * Math.sin(u * 1.5), pace = cl(D / 4.4, .55, 1), t = u / pace;
-  if (s.arrive === 'shadow') return passing(s, t, D / pace, body, mist);
-  const shown = s.arrive === 'dark' ? ss(t, 1, 3) : s.arrive === 'eyes' ? ss(t, 2.1, 3.6) : ss(u, -.2, .9), shape = s.arrive === 'dark' ? ss(t, .1, 1) : 0, stepUp = s.arrive === 'dark' ? .93 + .07 * ss(t, 0, 3) : 1;
+  const push = 1 + (seen ? 0 : .05 * N.move * u / D); let [X, Y, z] = seen ? seen(TALL ? b : a, foot, N.move) : [W * (TALL ? b : a), H * foot, push]; if (TALL && close && w > W * 1.1) X = W * .5 + (turn ? -1 : 1) * (.5 - F.eyes[0][0]) * w * z * .8; Y = Math.max(Y, H * .03 + body.height / SHARP * z); const cw0 = body.width / SHARP * z, ch0 = body.height / SHARP * z, step = F.cloth ? Math.max(4, Math.round(body.height / 70)) : body.height, breath = 1 + (F.beast ? .0045 : .0022) * Math.sin(u * 1.5), pace = cl((D - late) / 4.4, .55, 1), t = (u - late) / pace;
+  if (s.arrive === 'shadow') return passing(s, t, (D - late) / pace, body, mist);
+  const shown = s.arrive === 'dark' ? ss(t, 1, 3) : s.arrive === 'eyes' ? ss(t, 2.1, 3.6) : ss(u - late, -.2, .9), shape = s.arrive === 'dark' ? ss(t, .1, 1) : 0, stepUp = s.arrive === 'dark' ? .93 + .07 * ss(t, 0, 3) : 1;
   if (s.arrive === 'eyes') { g.fillStyle = `rgba(3,3,6,${.9 * (1 - ss(t, 2.1, 3.9))})`; g.fillRect(0, 0, W, H); for (const l of lit) l[3] *= .08 + .92 * ss(t, 2.1, 3.9); }
   const cw = cw0 * stepUp, ch = ch0 * stepUp, black = shape && shown < 1 && once(`${s.who} black ${body.width}`, () => canvas(body.width, body.height, (x, a, b) => { x.drawImage(body, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#050409'; x.fillRect(0, 0, a, b); }));
   if (foot < 1) { g.save(); g.globalAlpha = Math.max(shown, shape); g.translate(X, Y - 6 * z); g.scale(1, .16); const q = g.createRadialGradient(0, 0, 0, 0, 0, w * z * .8); q.addColorStop(0, 'rgba(0,0,0,.7)'); q.addColorStop(.5, 'rgba(0,0,0,.4)'); q.addColorStop(1, 'transparent'); g.fillStyle = q; g.fillRect(-w * z, -w * z, w * z * 2, w * z * 2); g.restore(); }

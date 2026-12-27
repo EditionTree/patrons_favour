@@ -1,12 +1,13 @@
 // Runs in the browser. Exposes ready (a promise) and shot(sceneIndex, seconds) for render.mjs.
 import { W, H, SHARP, g, cv, canvas, ss, wash, finish, fog, LOOK, setLook } from './draw.js';
 import { onrestore } from './shaders.js';
-import { cast, EFFECTS, forget, titleBlock } from './effects.js';
+import { cast, EFFECTS, forget, show, titleBlock } from './effects.js';
 import { ROOMY } from './figures.js';
 import { KINDS, PLACES } from './backdrops.js';
 import { box, OWN, propAt } from './prop-art.js';
 import { joins, STYLES } from './styles.js';
 import { readAt } from './timing.js';
+import { inked, PARTS } from './trace.js';
 const pictures = new Map();
 const load = (src, from = '/project/') => { if (!pictures.has(src)) pictures.set(src, new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error(`Can't open picture: ${src}`)); i.src = from + src.split('/').map(encodeURIComponent).join('/'); })); return pictures.get(src); };
 let scenes, board; onrestore(() => window.redraw?.());
@@ -27,17 +28,17 @@ window.reload().catch(() => {});
 let under;
 function paint(n, u) {
   const { s, I } = scenes[n], { enter, leave, seconds } = joins(board, n); LOOK.dawn = enter === 'fade' ? 1 : .02; LOOK.off = leave === 'blend' ? Math.min(.6, seconds) : 0;
-  g.setTransform(SHARP, 0, 0, SHARP, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); EFFECTS[s.effect](s, u, s.seconds, I);
+  g.setTransform(SHARP, 0, 0, SHARP, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); show(s, u, I);
 }
 window.draw = (n, u) => {
   const { s } = scenes[n], { enter, leave, seconds: T } = joins(board, n);
   if (enter === 'blend' && u < T) { paint(n - 1, scenes[n - 1].s.seconds + u); under ??= canvas(cv.width, cv.height); const x = under.getContext('2d'); x.drawImage(cv, 0, 0); paint(n, u); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1 - ss(u, 0, T); g.drawImage(under, 0, 0); g.restore(); } else paint(n, u);
   const a = enter === 'fade' ? s.fadeIn ?? .9 : 0, b = leave === 'fade' ? s.fadeOut ?? .8 : 0; if (a) wash(1 - ss(u, 0, a)); if (b) wash(ss(u, s.seconds - b, s.seconds));
-  const tint = (STYLES[board.style] ?? STYLES.mysterious).tints[0]; if (enter === 'mist') fog(u, 1 - ss(u, 0, T), tint); if (leave === 'mist') fog(u - s.seconds, ss(u, s.seconds - T, s.seconds), tint); finish(u);
+  const tint = (STYLES[board.style] ?? STYLES.mysterious).tints[0]; if (enter === 'mist') fog(u, 1 - ss(u, 0, T), tint); if (leave === 'mist') fog(u - s.seconds, ss(u, s.seconds - T, s.seconds), tint); finish(u, inked(s) ? .3 + .7 * ss(u, PARTS.alive[0] * s.inkFor, s.inkFor) : 1); // paper is bright to its edges
 };
 /** A poster: one scene without its words, with the title across the bottom. words is { title, subtitle, date }. */
 window.poster = (n, words) => {
-  const { s, I } = scenes[n], bare = s.effect === 'ink' ? 'page' : s.effect, { coldAt, dustAt, ...kept } = s, x = { ...kept, effect: bare, bare: true, captions: [], lights: s.lights?.map(({ outAt, ...l }) => l), props: s.props?.map((p) => ({ ...p, at: 0, arrive: 'fade' })) }, u = readAt(s); if (x.arrive !== 'shadow') delete x.arrive; LOOK.dawn = .02; LOOK.off = 0;
+  const { s, I } = scenes[n], bare = s.effect === 'ink' ? 'page' : s.effect, { coldAt, dustAt, begins, ...kept } = s, x = { ...kept, effect: bare, bare: true, captions: [], lights: s.lights?.map(({ outAt, ...l }) => l), props: s.props?.map((p) => ({ ...p, at: 0, arrive: 'fade' })) }, u = readAt(s); if (x.arrive !== 'shadow') delete x.arrive; LOOK.dawn = .02; LOOK.off = 0;
   g.setTransform(SHARP, 0, 0, SHARP, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); EFFECTS[bare](x, u, s.seconds, I); finish(u);
   const said = { title: String(words.title ?? '').trim() || ' ', subtitle: String(words.subtitle ?? '').trim(), date: String(words.date ?? '').trim() }, tall = titleBlock(said, -1, 1e6, 0, 1, 126), top = Math.max(H * .3, H - 110 - tall);
   const q = g.createLinearGradient(0, top - 340, 0, H); q.addColorStop(0, 'rgba(4,2,6,0)'); q.addColorStop(Math.min(.9, 340 / (H - top + 340)), 'rgba(4,2,6,.72)'); q.addColorStop(1, 'rgba(4,2,6,.95)'); g.fillStyle = q; g.fillRect(0, 0, W, H); titleBlock(said, 1e5, 1e6, top, 1, 126);

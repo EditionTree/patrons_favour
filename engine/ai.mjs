@@ -6,9 +6,10 @@ import path from 'node:path';
 import { LAYERS, LIMIT, nameOf, open } from './drawing.js';
 import { ffmpeg } from './ffmpeg.mjs';
 import { ENTRANCES, FIGURES, NEARNESS, ROOMY, setWho, STANDS } from './figures.js';
+import { BEGINS, INKY } from './trace.js';
 import { LIGHTS, MOVES, PLACES, PLAIN, setPlace, WEATHER } from './backdrops.js';
 import { fits, NotAllowed } from './fits.js';
-import { canInk, linesOf, LOOKS, setLook, setPicture } from './looks.js';
+import { canInk, linesOf, LOOKS, setBegins, setLook, setPicture } from './looks.js';
 import { ARRIVALS, MOST, PROPS, SPOTS } from './props.js';
 import { READY } from './ready.js';
 import { SOUNDS, WHEN } from './sounds.js';
@@ -46,6 +47,7 @@ const PARTS = {
   person_where: pick(STANDS, `Where that person stands: ${list(STANDS, (x) => x[0])}.`),
   person_near: pick(NEARNESS, `How near they are: ${list(NEARNESS)}.`),
   person_arrives: pick(ENTRANCES, `How they come into the scene: ${list(ENTRANCES)}. With the shadow, players never see who it is.`),
+  begins: pick(BEGINS, `How the picture begins: ${list(BEGINS)}. In ink, it is drawn line by line on paper, colour spreads through it, and it comes alive. The scene gets a few seconds longer, and the sound of a pen is added. For these looks: ${INKY.join(', ')}. It suits one or two scenes in a trailer, not all of them.`),
   roll: { type: 'integer', minimum: 1, maximum: 20, description: 'For the roll look: the number the die lands on. A 20 shines gold, and a 1 goes red.' },
   light: pick(LIGHTS, `The light on the scene: ${list(LIGHTS)}. Works on any look but page and ink.`),
   weather: pick(WEATHER, `What is in the air: ${list(WEATHER)}. Works on any look but page and ink.`),
@@ -63,7 +65,7 @@ export const TOOLS = [
   tool('read_notes', 'Read the shared notes', 'The words and facts the GM chose for this trailer. This is all you may draw on.', {}, [], true),
   tool('look_at_scene', 'Look at a scene', 'A still picture of a scene as players will see it, or several moments of it side by side, to see how it moves. Takes a few seconds.', { scene: SCENE, at: N(0, 120, 'Seconds into the scene. Leave it out for the moment its words are up.'), moments: { type: 'integer', minimum: 2, maximum: 6, description: 'In place of at: this many moments, evenly spread from start to end, left to right and then down' } }, ['scene'], true),
   tool('change_scene', 'Change a scene', 'Change one scene. Give only the parts you want to change. Its length is worked out from its words.', { scene: SCENE, what: WHAT, ...PARTS }, ['scene', 'what']),
-  tool('add_scene', 'Add a scene', 'Add a scene. The title card stays last.', { what: WHAT, after: T(80, 'The id of the scene it follows. Leave it out to put it first.'), ...Object.fromEntries(['words', 'name', 'look', 'backdrop', 'person', 'person_where', 'person_near', 'person_arrives', 'light', 'weather', 'camera', 'picture', 'pictures', 'eyes', 'roll', 'transition', 'props', 'sounds'].map((k) => [k, PARTS[k]])) }, ['what', 'words']),
+  tool('add_scene', 'Add a scene', 'Add a scene. The title card stays last.', { what: WHAT, after: T(80, 'The id of the scene it follows. Leave it out to put it first.'), ...Object.fromEntries(['words', 'name', 'look', 'backdrop', 'person', 'person_where', 'person_near', 'person_arrives', 'begins', 'light', 'weather', 'camera', 'picture', 'pictures', 'eyes', 'roll', 'transition', 'props', 'sounds'].map((k) => [k, PARTS[k]])) }, ['what', 'words']),
   tool('remove_scene', 'Remove a scene', 'Take a scene out. The GM can undo it.', { scene: SCENE, what: WHAT }, ['scene', 'what']),
   tool('move_scene', 'Move a scene', 'Move a scene to another place. The title card stays last.', { scene: SCENE, to: { type: 'integer', minimum: 1, maximum: 200, description: 'Its new place, where 1 is first' }, what: WHAT }, ['scene', 'to', 'what']),
   tool('draw_effect', 'Draw an effect', 'Put a drawn effect in a scene, over its look and under its props and words: either a ready-made one, or your own drawing made of layers. Using a name or ready-made effect that is already in the scene replaces it.', { scene: SCENE, what: WHAT, ready: pick(READY, `A ready-made effect: ${list(READY, (x) => `${x.label}, ${x.about}`)}.`), name: T(60, 'With layers: what to call your drawing, such as "Hand under the door"', { minLength: 1 }), layers: LAYERS, x: N(-1920, 1920, 'Move all of it across, in pixels'), y: N(-1080, 1080, 'Move all of it down, in pixels'), size: N(.2, 4, '1 is as drawn'), strength: N(.1, 1, 'How solid it is. 1 if left out.'), ground: { type: 'array', minItems: 2, maxItems: 2, items: T(7, 'A colour such as #0b0d13', { pattern: '^#[0-9a-fA-F]{6}$', say: 'must be a colour such as #0b0d13.' }), description: 'Only for the dark look: the colours at the top and bottom behind the drawing. Keep them dark.' } }, ['scene', 'what']),
@@ -88,7 +90,7 @@ const own = (c) => Boolean(c.voice && !/^voice\/auto-/.test(c.voice));
 function sceneFor(s, i) {
   const o = { id: s.id, place: i + 1, seconds: +s.seconds.toFixed(1) };
   if (s.effect === 'title') Object.assign(o, { title_card: true, title: s.title, subtitle: s.subtitle, date: s.date, picture: s.backdrop });
-  else { const l = linesOf(s), rec = l.map((c, k) => own(c) ? k + 1 : 0).filter(Boolean); Object.assign(o, { look: s.effect, words: l.map((c) => s.effect === 'ink' ? c.text.replace(/\n/g, ' ') : c.text), name: (s.captions ?? []).find(isLabel)?.text.trim() || undefined, recorded_lines: rec.length ? rec : undefined, picture: s.image ?? s.backdrop, pictures: s.images, backdrop: s.place, person: s.who, person_where: s.who ? s.stand ?? 'right' : undefined, person_near: s.who ? s.near ?? 'middle' : undefined, person_arrives: s.who ? s.arrive ?? 'still' : undefined, roll: s.effect === 'roll' ? s.roll ?? 20 : undefined, light: s.light, weather: s.weather, camera: s.effect === 'backdrop' ? s.move ?? 'in' : undefined, eyes: s.effect === 'eyes' ? { where: s.where ?? 'bed', pupil: s.pupil ?? 'slit', colour: s.colour } : undefined }); }
+  else { const l = linesOf(s), rec = l.map((c, k) => own(c) ? k + 1 : 0).filter(Boolean); Object.assign(o, { look: s.effect, words: l.map((c) => s.effect === 'ink' ? c.text.replace(/\n/g, ' ') : c.text), name: (s.captions ?? []).find(isLabel)?.text.trim() || undefined, recorded_lines: rec.length ? rec : undefined, picture: s.image ?? s.backdrop, pictures: s.images, backdrop: s.place, person: s.who, person_where: s.who ? s.stand ?? 'right' : undefined, person_near: s.who ? s.near ?? 'middle' : undefined, person_arrives: s.who ? s.arrive ?? 'still' : undefined, roll: s.effect === 'roll' ? s.roll ?? 20 : undefined, begins: s.begins, light: s.light, weather: s.weather, camera: s.effect === 'backdrop' ? s.move ?? 'in' : undefined, eyes: s.effect === 'eyes' ? { where: s.where ?? 'bed', pupil: s.pupil ?? 'slit', colour: s.colour } : undefined }); }
   return { ...o, ground: s.ground, effects: s.drawings?.map((d) => ({ name: nameOf(d), ready: d.ready, x: d.x, y: d.y, size: d.size, strength: d.strength })), transition: s.transition, props: s.props?.map(({ name, image, x, y, size, turn, at, arrive }) => ({ name, picture: image, x, y, size, turn, at, arrive })), sounds: s.sounds?.map(({ name, when, at, gain }) => ({ name, when, at: when ? undefined : at, gain })) };
 }
 const hidden = (t) => /\[REDACTED\]/i.test(t);
@@ -109,7 +111,7 @@ export async function answer(name, input, on) {
   /** Put the parts an AI gave into scene x. */
   const put = (b, x, n) => {
     const v = on.view(), pic = (p) => { if (!v.pictures.includes(p)) throw new NotAllowed(`There is no picture "${p}". ${v.pictures.length ? `Use one of: ${v.pictures.join(', ')}.` : 'This trailer has none.'}`); return p; }, has = (k) => input[k] !== undefined, card = x.effect === 'title';
-    for (const k of card ? ['words', 'name', 'look', 'backdrop', 'person', 'person_where', 'person_near', 'person_arrives', 'light', 'weather', 'camera', 'pictures', 'eyes', 'roll'] : ['title', 'subtitle', 'date']) if (has(k)) throw new NotAllowed(card ? `The title card has no "${k}". It has title, subtitle, date and picture.` : `Only the title card has a "${k}".`);
+    for (const k of card ? ['words', 'name', 'look', 'backdrop', 'person', 'person_where', 'person_near', 'person_arrives', 'begins', 'light', 'weather', 'camera', 'pictures', 'eyes', 'roll'] : ['title', 'subtitle', 'date']) if (has(k)) throw new NotAllowed(card ? `The title card has no "${k}". It has title, subtitle, date and picture.` : `Only the title card has a "${k}".`);
     if (card) { if (has('title')) x.title = clean(input.title); for (const k of ['subtitle', 'date']) if (has(k)) { if (flat(input[k])) x[k] = flat(input[k]); else delete x[k]; } if (has('picture')) { if (input.picture) x.backdrop = pic(input.picture); else delete x.backdrop; } }
     if (has('words')) {
       const old = linesOf(x), names = (x.captions ?? []).filter(isLabel), left = [...old], level = old.length === input.words.length;
@@ -122,6 +124,7 @@ export async function answer(name, input, on) {
     for (const [k, plain] of [['light', 'own'], ['weather', 'none']]) if (has(k)) { if (PLAIN.includes(x.effect)) throw new NotAllowed(`The ${x.effect} look has no ${k}.`); if (input[k] === plain) delete x[k]; else x[k] = input[k]; }
     if (has('person')) { if (input.person !== 'none' && !ROOMY.includes(x.effect)) throw new NotAllowed(`Nobody can stand in the ${x.effect} look. Use one of these: ${ROOMY.join(', ')}.`); setWho(x, input.person === 'none' ? null : input.person); }
     for (const [k, to] of [['person_where', 'stand'], ['person_near', 'near'], ['person_arrives', 'arrive']]) if (has(k)) { if (!x.who) throw new NotAllowed('There is nobody in that scene yet. Give a person too.'); if (k === 'person_arrives' && input[k] === 'still') delete x.arrive; else x[to] = input[k]; }
+    if (has('begins')) { if (input.begins === 'ink' && !INKY.includes(x.effect)) throw new NotAllowed(`The ${x.effect} look can't begin in ink. Use one of these: ${INKY.join(', ')}.`); setBegins(x, input.begins); }
     if (has('camera')) { if (x.effect !== 'backdrop') throw new NotAllowed('Only a backdrop has a camera move to choose.'); x.move = input.camera; }
     if (x.effect === 'ink') { const l = linesOf(x); if (!canInk(x)) throw new NotAllowed('The ink look needs a single line of about 80 letters or fewer.'); l[0].text = inkRows(flat(l[0].text)); x.captions = l; }
     if (has('name')) { const c = (x.captions ??= []).find(isLabel), to = flat(input.name); if (x.effect === 'ink' && to) throw new NotAllowed('The ink look can\'t show a name.'); if (!to) x.captions = x.captions.filter((y) => !isLabel(y)); else if (c) c.text = to; else x.captions.push({ text: to, caps: true, italic: false, silent: true, at: 1 }); }

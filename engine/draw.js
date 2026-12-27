@@ -72,11 +72,11 @@ export function lightPool(t, x = 850, y = 530, sx = 1.5) {
   g.save(); g.translate(x, y); g.scale(sx, TALL ? 1.5 : 1); g.translate(-x, -y);
   const f = 1 + .03 * Math.sin(t * 6.1) + .02 * Math.sin(t * 10.7), q = g.createRadialGradient(x, y, 330, x, y, 960 * f); q.addColorStop(0, 'rgba(10,4,1,0)'); q.addColorStop(.55, 'rgba(10,4,1,.5)'); q.addColorStop(1, 'rgba(6,2,0,.96)'); g.fillStyle = q; g.fillRect(-2000, -500, 6000, 2100); g.restore();
 }
-/** Vignette and film grain over every scene. */
-export function finish(t) {
+/** Vignette and film grain over every scene. dark is how strong the vignette is. */
+export function finish(t, dark = 1) {
   vignette ??= canvas(W, H, (x) => { const q = x.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .42, W / 2, H / 2, Math.max(W, H) * .62); q.addColorStop(0, 'transparent'); q.addColorStop(1, 'rgba(0,0,0,.72)'); x.fillStyle = q; x.fillRect(0, 0, W, H); });
   grain ??= Array.from({ length: 6 }, (_, i) => noiseTile(100 + i));
-  g.drawImage(vignette, 0, 0); g.save(); g.globalCompositeOperation = 'overlay'; g.globalAlpha = .075; const n = Math.floor(t * 30 + 1e-6); g.fillStyle = g.createPattern(grain[n % 6], 'repeat'); g.translate((n * 37) % 256 - 256, (n * 91) % 256 - 256); g.fillRect(0, 0, W + 512, H + 512); g.restore();
+  g.save(); g.globalAlpha = dark; g.drawImage(vignette, 0, 0); g.globalCompositeOperation = 'overlay'; g.globalAlpha = .075; const n = Math.floor(t * 30 + 1e-6); g.fillStyle = g.createPattern(grain[n % 6], 'repeat'); g.translate((n * 37) % 256 - 256, (n * 91) % 256 - 256); g.fillRect(0, 0, W + 512, H + 512); g.restore();
 }
 
 /** Break words into rows that fit, at "\n" and wherever a row gets too long. */

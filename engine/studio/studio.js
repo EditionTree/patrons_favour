@@ -2,8 +2,9 @@
 import { cues, SOUNDS } from '/engine/sounds.js';
 import { FREE, loudness, paceFor, STYLES, TRACKS, VOICES } from '/engine/styles.js';
 import { ENTRANCES, FIGURES, NEARNESS, ROOMY, setWho, STANDS } from '/engine/figures.js';
+import { BEGINS, INKY } from '/engine/trace.js';
 import { LIGHTS, MOVES, PLACES, PLAIN, placeFor, setPlace, WEATHER } from '/engine/backdrops.js';
-import { LOOKS, canInk, mist, setLook, setPicture } from '/engine/looks.js';
+import { LOOKS, canInk, mist, setBegins, setLook, setPicture } from '/engine/looks.js';
 import { inkRows, isLabel, readAt } from '/engine/timing.js';
 
 import { chatbotPanel } from './chatbot.js';
@@ -263,6 +264,7 @@ function editor() {
     [choose('What we see', lookList, s.effect, swap, false), s.effect === 'backdrop' && places(s, change),
       s.effect === 'shards' ? pictures('Pictures', s.images, (x, p) => { const a = x.images ?? []; x.images = a.includes(p) ? a.filter((y) => y !== p) : [...a, p]; if (!x.images.length) x.images = [p]; }) : showsPicture ? pictures('Picture', s.image, setPicture, s.effect === 'page') : null, s.effect === 'room' && lamps(s, mine),
       s.effect === 'roll' && choose('The die lands on', Array.from({ length: 20 }, (_, n) => ({ id: 20 - n, label: { 20: '20, and shines gold', 1: '1, and turns red' }[20 - n] ?? String(20 - n) })), s.roll ?? 20, (v) => change((x) => { x.roll = Number(v); }), false),
+      INKY.includes(s.effect) && choose('How the picture begins', options(BEGINS), s.begins ?? 'shown', (v) => change((x) => setBegins(x, v))),
       ROOMY.includes(s.effect) && people(s, change),
       !PLAIN.includes(s.effect) && h('div', { className: 'pair', style: 'margin-top:16px' }, choose('Light', options(LIGHTS), s.light ?? 'own', (v) => change((x) => { if (v === 'own') delete x.light; else x.light = v; }), false), choose('In the air', options(WEATHER), s.weather ?? 'none', (v) => change((x) => { if (v === 'none') delete x.weather; else x.weather = v; }), false)),
       s.effect === 'backdrop' && h('div', { className: 'pair', style: 'margin-top:16px' }, choose('Camera', Object.entries(MOVES).map(([id, label]) => ({ id, label })), s.move ?? 'in', (v) => change((x) => { if (v === 'in') delete x.move; else x.move = v; }), false))]);

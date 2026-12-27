@@ -16,9 +16,9 @@ export const STYLES = {
 };
 /** word: seconds between words. join: how long one scene takes to become the next. settle: least time after the words start to finish. perCut: most words in one caption. */
 export const PACES = {
-  slow: { label: 'Slow burn', about: 'words appear one by one; 7 to 10 seconds a scene', word: .34, lead: 1.2, gap: .3, tail: .8, settle: 2.4, fadeIn: .9, fadeOut: .8, title: 10, join: 1.2, perCut: 16, letter: .1 },
-  steady: { label: 'Steady', about: '5 to 7 seconds a scene', word: .2, lead: .7, gap: .2, tail: .4, settle: 1.7, fadeIn: .5, fadeOut: .5, title: 8, join: .7, perCut: 13, letter: .07 },
-  fast: { label: 'Fast', about: 'quick cuts and short lines; 3 to 5 seconds a scene', word: .07, lead: .25, gap: .12, tail: .15, settle: 1.2, fadeIn: .15, fadeOut: .15, title: 6.5, join: .35, perCut: 12, letter: .045 },
+  slow: { label: 'Slow burn', about: 'words appear one by one; 7 to 10 seconds a scene', word: .34, lead: 1.2, gap: .3, tail: .8, settle: 2.4, fadeIn: .9, fadeOut: .8, title: 10, join: 1.2, perCut: 16, letter: .1, ink: 5.4 },
+  steady: { label: 'Steady', about: '5 to 7 seconds a scene', word: .2, lead: .7, gap: .2, tail: .4, settle: 1.7, fadeIn: .5, fadeOut: .5, title: 8, join: .7, perCut: 13, letter: .07, ink: 4.2 },
+  fast: { label: 'Fast', about: 'quick cuts and short lines; 3 to 5 seconds a scene', word: .07, lead: .25, gap: .12, tail: .15, settle: 1.2, fadeIn: .15, fadeOut: .15, title: 6.5, join: .35, perCut: 12, letter: .045, ink: 2.8 },
 };
 /** How one scene becomes the next. A storyboard without a choice fades through black. */
 export const TRANSITIONS = {

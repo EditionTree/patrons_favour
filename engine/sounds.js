@@ -13,6 +13,7 @@ export const SOUNDS = {
   dice: { label: 'Dice rolling', group: 'People and things', seconds: 2.4, gain: 0, words: /\b(dice|die|roll\w*|luck\w*|chance|fate|gambl\w*|initiative)\b/i },
   coins: { label: 'Coins', group: 'People and things', seconds: 2.4, gain: -2, words: /\b(coins?|gold|silver|treasure\w*|pay|paid|price|reward\w*|thie(f|ves)|merchants?|debts?)\b/i },
   'page-turn': { label: 'Page turning', group: 'People and things', seconds: .9, gain: 0, words: /\b(books?|pages?|letters?|scrolls?|librar\w*|journal|written|wrote|tomes?|maps?)\b/i },
+  pen: { label: 'Pen on paper', group: 'People and things', seconds: 3.5, gain: -4, words: /\b(ink|quills?|wrote|written|writ\w*|letters?|sign(ed|s)?|draw(n|s|ing)?|sketch\w*|scribes?)\b/i },
   puff: { label: 'Flame going out', group: 'People and things', seconds: .7, gain: 0, words: /\b(candles?|snuff\w*|lanterns?|lamps?|went out|goes out)\b/i },
   chains: { label: 'Chains', group: 'People and things', seconds: 6.2, gain: 0, words: /\b(chain\w*|shackle\w*|prison\w*|dungeons?|captives?|captured|bound|jail\w*|cells?|manacle\w*)\b/i },
   roar: { label: "Dragon's roar", group: 'Creatures and magic', seconds: 7, gain: 2, words: /\b(dragons?|roar\w*|wyrms?|wyverns?|drakes?|monsters?|lair)\b/i },
