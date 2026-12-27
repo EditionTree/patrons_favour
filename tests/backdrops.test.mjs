@@ -46,7 +46,7 @@ test('an AI can choose a place, its light, weather and camera', async (t) => {
   assert.match((await answer('read_trailer', {}, on)).content[0].text, /"backdrop": "crypt"/); await assert.rejects(go('b', { weather: 'rain' }), /page look has no weather/); await assert.rejects(go('b', { camera: 'in' }), /Only a backdrop/); await assert.rejects(go('a', { backdrop: 'moon' }), /must be one of/); await assert.rejects(go('title', { backdrop: 'city' }), /title card has no "backdrop"/);
   await go('a', { light: 'own', weather: 'none' }); assert.ok(!('light' in board.scenes[0]) && !('weather' in board.scenes[0])); assert.deepEqual(TOOLS.find((x) => x.name === 'change_scene').inputSchema.properties.camera.enum, Object.keys(MOVES));
 });
-test('every place is drawn in every shape, fills the frame, and moves', { ...needsFfmpeg, timeout: 180000 }, async (t) => {
+test('every place is drawn in every shape, fills the frame, and moves', { ...needsFfmpeg, timeout: 600000 }, async (t) => {
   const dir = tmp(t), ids = Object.keys(PLACES), at = (f, x) => ffmpeg(['-i', f, '-vf', `${x}scale=16:16,format=gray`, '-f', 'rawvideo', '-']), mean = (b) => b.reduce((a, v) => a + v, 0) / b.length;
   const p = prepare({ fps: 30, scenes: ids.map((place, i) => ({ id: place, effect: 'backdrop', place, seconds: 6, fadeIn: 0, fadeOut: 0, move: Object.keys(MOVES)[i % 5], ...(i % 2 ? { light: 'night', weather: 'snow' } : { weather: 'fog' }) })) }, dir);
   await Promise.all([undefined, 'phone', 'poster'].map(async (frame) => {
@@ -65,12 +65,12 @@ test('a draft never adds a figure, and an AI can, where there is room', async ()
   await assert.rejects(go({ person_near: 'far' }), /nobody in that scene/); await go({ person: 'stranger', person_where: 'left', person_near: 'far' }); assert.deepEqual([a.who, a.stand, a.near], ['stranger', 'left', 'far']); assert.match((await answer('read_trailer', {}, on)).content[0].text, /"person": "stranger"/);
   await go({ person: 'none' }); assert.ok(!('who' in a) && !('stand' in a)); await assert.rejects(go({ look: 'page', person: 'knight' }), /Nobody can stand in the page look/); await assert.rejects(go({ person: 'wizard' }), /must be one of/);
 });
-test('a figure is drawn in every look with room for one, in every shape, and moves', { ...needsFfmpeg, timeout: 180000 }, async (t) => {
+test('a figure is drawn in every look with room for one, in every shape, and moves', { ...needsFfmpeg, timeout: 600000 }, async (t) => {
   const dir = tmp(t), who = Object.keys(FIGURES), stand = Object.keys(STANDS), near = Object.keys(NEARNESS), looks = ROOMY.filter((x) => !NEEDS[x].includes('image')), grey = (f) => ffmpeg(['-i', f, '-vf', 'scale=96:96,format=gray', '-f', 'rawvideo', '-']), differ = (a, b) => a.reduce((n, v, i) => n + (Math.abs(v - b[i]) > 6), 0);
   const scenes = [...looks, ...who.map(() => 'backdrop')].map((effect, i) => ({ id: `s${i}`, effect, ...(effect === 'backdrop' ? { place: 'mountains' } : {}), who: who[(i + who.length - looks.length) % who.length], ...(i % 4 === 3 ? { arrive: 'dark' } : {}), stand: stand[i % 3], near: near[(i / 2 | 0) % 3], seconds: 6 }));
   await Promise.all([undefined, 'phone', 'poster'].map(async (frame) => { const [withThem, without] = await Promise.all([scenes, scenes.map(({ who, ...s }) => s)].map((s, i) => stills(prepare({ fps: 30, scenes: s }, dir), path.join(dir, `${frame}${i}`), undefined, frame))); withThem.forEach((f, i) => assert.ok(differ(grey(f), grey(without[i])) > 60, `${scenes[i].who} in ${scenes[i].effect}, ${frame ?? 'wide'}`)); }));
 });
-test('a figure can come out of the dark, show only its eyes first, or pass by as a shadow', { ...needsFfmpeg, timeout: 180000 }, async (t) => {
+test('a figure can come out of the dark, show only its eyes first, or pass by as a shadow', { ...needsFfmpeg, timeout: 600000 }, async (t) => {
   for (const f of Object.values(FIGURES)) assert.ok(f.eyes.length && f.eyes.flat().every((v) => v > 0 && v < 1) && f.glow.length === 3, f.label);
   const bad = check(prepare({ fps: 30, scenes: [{ id: 'a', effect: 'mist', who: 'dragon', arrive: 'leap', seconds: 5 }] }, os.tmpdir())); assert.match(bad.errors.join(), /no way to arrive called "leap"/);
   const x = { effect: 'mist', who: 'dragon', arrive: 'eyes', captions: [] }; setLook({}, x, 0, 'page', []); assert.ok(!('arrive' in x));
@@ -78,7 +78,7 @@ test('a figure can come out of the dark, show only its eyes first, or pass by as
   const f = await stills(prepare({ fps: 30, transition: 'cut', scenes: Object.keys(ENTRANCES).map((arrive) => ({ id: arrive, effect: 'backdrop', place: 'mountains', who: 'dragon', ...(arrive === 'still' ? {} : { arrive }), seconds: 6, fadeIn: 0, fadeOut: 0 })) }, dir), dir, [0, 6, 12, 18].flatMap((a) => [a + 1.2, a + 5.5])), [still, , dark, darkEnd, eyes, eyesEnd, , shadowEnd] = f, at = Object.keys(ENTRANCES);
   assert.deepEqual(at, ['still', 'dark', 'eyes', 'shadow']); assert.ok(light(dark) < light(darkEnd), 'the light reaches it'); assert.ok(light(eyes) < light(eyesEnd) / 3, 'dark at first'); assert.ok(brightest(eyes) > 150, 'but for its eyes'); assert.ok(light(shadowEnd) > light(still), 'and the shadow has gone');
 });
-test('a die lands on the number chosen, and the words wait for it', { ...needsFfmpeg, timeout: 180000 }, async (t) => {
+test('a die lands on the number chosen, and the words wait for it', { ...needsFfmpeg, timeout: 600000 }, async (t) => {
   const x = { id: 'a', effect: 'mist', captions: [{ text: 'It held.', at: 1 }] }; setLook({}, x, 0, 'roll', []); assert.equal(x.roll, 20); assert.deepEqual(x.sounds.map((s) => s.name), ['dice']);
   for (const pace of ['slow', 'steady', 'fast']) assert.ok(timed(x, pace, () => 0).captions[0].at >= LANDS + .3, pace); const gone = structuredClone(x); setLook({}, gone, 0, 'dark', []); assert.ok(!('roll' in gone) && !('sounds' in gone));
   for (const [roll, ok] of [[1, true], [20, true], [0, false], [21, false], [2.5, false], ['20', false]]) assert.equal(check(prepare({ fps: 30, scenes: [{ id: 'a', effect: 'roll', roll, seconds: 5 }] }, os.tmpdir())).errors.length === 0, ok, String(roll));

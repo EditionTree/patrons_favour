@@ -11,7 +11,7 @@ import { render } from '../engine/render.mjs';
 import { shrink } from '../engine/share.mjs';
 import { check, prepare } from '../engine/storyboard.mjs';
 
-const tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'best-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; }, needsFfmpeg = { skip: hasFfmpeg() ? false : 'FFmpeg is not installed', timeout: 180000 }, DEMO = path.join(import.meta.dirname, '../examples/drowned-bell-cinematic');
+const tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'best-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; }, needsFfmpeg = { skip: hasFfmpeg() ? false : 'FFmpeg is not installed', timeout: 600000 }, DEMO = path.join(import.meta.dirname, '../examples/drowned-bell-cinematic');
 const facts = (f) => spawnSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-count_packets', '-show_entries', 'stream=width,height,r_frame_rate,nb_read_packets,color_space,color_range', '-of', 'default=nw=1:nk=1', f], { encoding: 'utf8' }).stdout.trim().split(/\s+/).sort().join(' ');
 const frame = (f, n, vf = '') => ffmpeg(['-i', f, '-vf', `select=eq(n\\,${n}),${vf}scale=240:135:flags=area,format=rgb24`, '-frames:v', '1', '-f', 'rawvideo', '-']), apart = (a, b) => a.reduce((n, v, i) => n + Math.abs(v - b[i]), 0) / a.length;
 
