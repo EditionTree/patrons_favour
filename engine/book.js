@@ -16,7 +16,7 @@ export function bookAt(board, n) {
   return { before: isBook(board.scenes[n - 1]) ? board.scenes[n - 1] : null, turns: isBook(board.scenes[n + 1]), since, title: (board.scenes[n].book?.title ?? board.scenes.find((s) => s.effect === 'title')?.title ?? '').trim() };
 }
 /** How far the cover has opened, or the page has turned, from 0 to 1. ready is when it is done. */
-export const opened = (u, ready) => ss(u, ready * .27, ready * .97), turnedOver = (u, ready) => ss(u, ready * .06, ready * .92);
+export const opened = (u, ready) => ss(u, ready * .27, ready * .97), turnedOver = (u, ready) => { const k = cl((u / ready - .03) / .95); return (k * k * (3 - 2 * k) + k ** 3 * (k * (k * 6 - 15) + 10)) / 2; }; // it leaves gently and lands softly
 /** What a spread shows. what has place or image, front, left, right and title, and only what is given changes. null takes one away. */
 export function setBook(x, what = {}) {
   const b = x.book ??= {}, usual = !b.front || (b.place && b.front === frontFor(b.place));

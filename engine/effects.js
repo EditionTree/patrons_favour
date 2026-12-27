@@ -1,6 +1,6 @@
 // One function per effect: draw(scene, u, seconds, images). u is seconds since the scene began.
 // Options are described in engine/README.md. Defaults must always give a usable picture.
-import { cv, W, H, SHARP, TALL, X, Y, stacked, evenly, g, cl, lin, ss, mix, rng, canvas, noiseTile, flicker, wander, cover, wash, floorShade, motes, parchmentBg, lightPool, caption, COLOURS, LOOK, type } from './draw.js';
+import { cv, W, H, SHARP, TALL, X, Y, stacked, evenly, g, cl, lin, ss, mix, rng, canvas, noiseTile, flicker, wander, cover, wash, floorShade, motes, parchmentBg, lightPool, caption, filmed, COLOURS, LOOK, type } from './draw.js';
 import { drawProps } from './prop-art.js';
 import { LIGHTS, PLACES, PLAIN, WEATHER } from './backdrops.js';
 import { FIGURES, NEARNESS, ROOMY, STANDS } from './figures.js';
@@ -227,7 +227,8 @@ const TABLE = () => canvas(W, H, (x) => {
 });
 const SPIN = unit([.82, .52, -.24]);
 /** A twenty-sided die tumbles in and lands on a number. A 20 shines gold, and a 1 goes cold and red. */
-function roll(s, u, D) {
+function roll(s, u, D) { filmed(u, u < LANDS ? Math.ceil(9 * (1 - u / LANDS) ** .75) : 1, (v) => rolling(s, v)); if (s.captions?.length) floorShade(.72, 700); say(s, u, D, IT); }
+function rolling(s, u) {
   const no = s.roll ?? 20, k = cl(u / LANDS, 0, 1), left = 1 - k, r = Math.min(W * .3, H * .245), cx = W / 2, cy = TALL ? H * .42 : H * .385, since = u - LANDS, soft = LOOK.calm ? .5 : 0;
   g.drawImage(once('table', TABLE), 0, 0); const f = 1 + .03 * Math.sin(u * 6.1) + .02 * Math.sin(u * 10.7), best = no === 20, worst = no === 1, hit = ss(since, -.02 - soft, .1 + soft), warm = worst ? [255, 176 - 116 * hit, 96 - 56 * hit] : [255, 176, 96];
   const pool = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * .62 * f); pool.addColorStop(0, `rgba(${warm.map((v) => v | 0)},.34)`); pool.addColorStop(.4, 'rgba(60,24,12,.2)'); pool.addColorStop(1, 'rgba(4,2,3,.94)'); g.fillStyle = pool; g.fillRect(0, 0, W, H);
@@ -243,7 +244,6 @@ function roll(s, u, D) {
   }
   const to = worst ? hit : 0, tone = worst ? { base: [44 + 4 * to, 13 - 5 * to, 46 - 32 * to], lit: [146 + 24 * to, 56 - 34 * to, 138 - 112 * to], line: hit > .5 ? '#ff8a66' : '#eac268', bright: '#ffe0d2' } : { base: [44, 13, 46], lit: [146, 56, 138] };
   drawDie(g, x, y, big, no, turn, SPIN, { ...tone, glow: hit * (best || worst ? 2.2 : 1), font: 'CinzelBold', width: r * .017 });
-  if (s.captions?.length) floorShade(.72, 700); say(s, u, D, IT);
 }
 function dark(s, u, D) {
   const [a, b] = s.ground ?? ['#0b0d13', '#040508'], q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, W, H);

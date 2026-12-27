@@ -61,3 +61,8 @@ test('an AI can make a book, must name one picture, and a draft never makes one'
   assert.match((await answer('read_trailer', {}, on)).content[0].text, /"left": ?"nobody"/); for (const [book, want] of [[{ backdrop: 'coast', picture: 'images/a.png' }, /either/], [{ picture: 'images/nope.png' }, /no picture/], [{ left: 'constructor' }, /must be one of/], [{ title: 'x'.repeat(41) }, /too long/]]) await assert.rejects(go({ book }), want);
   assert.ok(draft({ session: { type: 'session', title: 'Night', text: '## Premise\nAn old storybook tells a legend of a dragon. The page turns.' }, featured: [] }, 'intro').board.scenes.every((x) => x.effect !== 'book'));
 });
+
+test('a page leaves gently, never goes back, and lands softly', () => {
+  const at = Array.from({ length: 101 }, (_, i) => turnedOver(i * .024, 2.4)), step = at.slice(1).map((v, i) => v - at[i]); assert.ok(step.every((v) => v >= 0)); assert.equal(at[100], 1);
+  const most = Math.max(...step); assert.ok(step[6] < most * .3 && step[94] < most * .3, 'both ends are slow'); assert.ok(step.slice(1).every((v, i) => Math.abs(v - step[i]) < most * .08), 'no jolts');
+});

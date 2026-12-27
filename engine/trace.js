@@ -6,7 +6,7 @@ export const BEGINS = { shown: { label: 'Already there' }, ink: { label: 'Drawn 
 /** Whether a scene begins as a drawing. */
 export const inked = (s) => s.begins === 'ink' && INKY.includes(s.effect) && s.inkFor > 0;
 /** The parts of the drawing, as shares of its time: the pen, the colour, and the picture coming alive. */
-export const PARTS = { pen: [.05, .5], colour: [.46, .7], alive: [.7, 1] };
+export const PARTS = { pen: [.05, .48], colour: [.38, .72], alive: [.7, 1] };
 /** The middle of the picture's slow start. Until it begins to move, the picture is held as it will be then, so afterwards every clock agrees. */
 export const heldAt = (s) => inked(s) ? s.inkFor * (PARTS.alive[0] + 1) / 2 : 0;
 /** What time it is inside the picture, u seconds into the scene. It stands still while it is drawn, then gathers speed. */
@@ -34,9 +34,11 @@ export function trace(px, w, h, unit = 1) {
   const fine = edge(1.1, 14, .34, 3.2), bold = edge(2.2, 18, .24, 3), line = fine.map((v, i) => Math.max(v * .8, bold[i]));
   // The drawing thins out towards the edges of the paper.
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const f = Math.min(1, Math.max(0, 3 * (1 - Math.hypot((x / w - .5) / .56, (y / h - .5) / .55) ** 6))); line[y * w + x] *= f; }
+  // Clear skies and still water stay as bare paper, but only beside the rest of this picture, so a dark one keeps its lines.
+  const rough = spread.map(Math.sqrt), usual = Float32Array.from(rough).sort()[n * .6 | 0] || 1; for (let i = 0; i < n; i++) line[i] *= Math.min(1, Math.max(0, (rough[i] / usual - .3) / .35));
   // Leave out specks.
   const seen = new Uint8Array(n), stack = new Int32Array(n), least = 30 * unit * unit, R = [-1, 1, -w, w, -w - 1, -w + 1, w - 1, w + 1], near = (i, d) => { const j = i + d; return j >= 0 && j < n && Math.abs(j % w - i % w) <= 1 ? j : -1; };
-  for (let i = 0; i < n; i++) { if (seen[i] || line[i] < .3) continue; let top = 0, end = 1; stack[0] = i; seen[i] = 1; while (top < end) { const p = stack[top++]; for (const d of R) { const j = near(p, d); if (j >= 0 && !seen[j] && line[j] >= .3) { seen[j] = 1; stack[end++] = j; } } } if (end < least) for (let k = 0; k < end; k++) line[stack[k]] = 0; }
+  for (let i = 0; i < n; i++) { if (seen[i] || line[i] < .3) continue; let top = 0, end = 1; stack[0] = i; seen[i] = 1; while (top < end) { const p = stack[top++]; for (const d of R) { const j = near(p, d); if (j >= 0 && !seen[j] && line[j] >= .3) { seen[j] = 1; stack[end++] = j; } } } if (end < least * (rough[i] < usual * .9 ? 5 : 1)) for (let k = 0; k < end; k++) line[stack[k]] = 0; }
   // Many pens start one after another, working outwards, and each follows its lines.
   const LEVELS = 256, when = new Float32Array(n).fill(Infinity), rows = Array.from({ length: LEVELS + 1 }, () => []), r = any(7), cell = Math.max(4, Math.round(46 * unit)), cx = w * .55, cy = h * .42, far = Math.hypot(Math.max(cx, w - cx), Math.max(cy, h - cy));
   for (let y = 0; y < h; y += cell) for (let x = 0; x < w; x += cell) { let best = -1, dark = .45; for (let yy = y; yy < Math.min(h, y + cell); yy += 2) for (let xx = x; xx < Math.min(w, x + cell); xx += 2) { const v = line[yy * w + xx] * (.6 + .4 * r()); if (v > dark) { dark = v; best = yy * w + xx; } } if (best >= 0) { const t = Math.max(0, Math.hypot(best % w - cx, (best / w | 0) - cy) / far * 205 + (r() - .5) * 44); when[best] = t; rows[t | 0].push(best); } }

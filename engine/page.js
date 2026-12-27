@@ -58,6 +58,6 @@ window.nudge = (n, i, x, y) => { Object.assign(scenes[n].s.props[i], { x, y }); 
 window.still = (n) => window.draw(n, readAt(scenes[n].s));
 window.picture = () => new Promise((r) => cv.toBlob(r, 'image/jpeg', SHARP > 1 ? .97 : .93));
 window.shot = async (n, u, words) => {
-  if (words) window.poster(n, words); else window.draw(n, u);
+  LOOK.film = true; try { if (words) window.poster(n, words); else window.draw(n, u); } finally { LOOK.film = false; }
   const blob = await window.picture(), d = new Uint8Array(await blob.arrayBuffer()); let o = ''; for (let i = 0; i < d.length; i += 32768) o += String.fromCharCode(...d.subarray(i, i + 32768)); return btoa(o);
 };

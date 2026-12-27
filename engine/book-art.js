@@ -1,12 +1,12 @@
 // Draws the pop-up storybook, in three dimensions: paper that folds as it does in a real one, with real shadows. What it shows, and when, is in book.js.
 import { PLACES } from './backdrops.js';
 import { opened, pages, turnedOver } from './book.js';
-import { canvas, g, H, LOOK, mix, noiseTile, rng, SHARP, ss, TALL, type, W } from './draw.js';
+import { canvas, filmed, g, H, LOOK, mix, noiseTile, rng, SHARP, ss, TALL, type, W } from './draw.js';
 import { FIGURES } from './figures.js';
 import { strokes } from './prop-art.js';
 import { PUPPETS } from './puppets.js';
 import { isLabel } from './timing.js';
-const { sin, cos, PI, max, min, hypot, tan, exp } = Math, TAU = PI * 2;
+const { sin, cos, PI, max, min, hypot, tan, exp, abs, atan2 } = Math, TAU = PI * 2;
 /** Pictures for the pages, by figure, place or file name. */
 export const LEAVES = new Map();
 const made = new Map(), once = (key, f) => { if (!made.has(key)) made.set(key, f()); return made.get(key); };
@@ -130,20 +130,28 @@ const block = (side) => mesh(edges(), (v) => { const p = dip(side), n = 26; for 
 const board = (x0, x1) => mesh(leather(), (v) => { const z = DEEP + .04, y = .03; quad(v, [x0, 0, z], [x1, 0, z], [x1, y, z], [x0, y, z]); quad(v, [x0, y, z], [x1, y, z], [x1, y, -z], [x0, y, -z]); quad(v, [x1, 0, z], [x1, 0, -z], [x1, y, -z], [x1, y, z]); quad(v, [x0, 0, z], [x0, y, z], [x0, y, -z], [x0, 0, -z]); });
 /**
  * A pop-up between a left page at angle a and a right page at angle b. Each piece is folded down its middle and glued along a slant to both pages, so the angle
- * between the pages alone decides how it stands: its fold is square to both glued edges, exactly as in a paper one.
+ * between the pages alone decides how it stands: its fold is square to both glued edges, exactly as in a paper one. bend is how far a turning page curves, and which
+ * of the two it is, so that the pieces curve with it and stay between the pages.
  */
-function rise(list, a, b, y, u) {
+function rise(list, a, b, y, u, bend = 0, turns = 'a') {
   const open = a - b; if (open < .03) return; const flat = ss(open, 2.7, PI), out = [cos((a + b) / 2), sin((a + b) / 2), 0];
   for (const q of list) {
     const c = cos(q.turn), s = -sin(q.turn), l = [c * cos(a), c * sin(a), s], r = [c * cos(b), c * sin(b), s]; let up = unit(cross(l, r)); if (dot(up, out) < 0) up = up.map((v) => -v); if (q.rock) up = unit(add(up, r, .014 * sin(u * 1.15) * flat));
-    const o = [q.sway * sin(u * 1.3 + q.z * 9) * flat, y + .004 - (q.low ? .001 : 0), q.z + .06];
-    for (const [f, left] of [[l, true], [r, false]]) { const e = add(o, f, SPAN); mesh(q.t, (v) => left ? quad(v, e, o, add(o, up, q.h), add(e, up, q.h), [0, 1, .5, 0]) : quad(v, o, e, add(e, up, q.h), add(o, up, q.h), [.5, 1, 1, 0]), { cut: 1 }); }
+    const o = [q.sway * sin(u * 1.3 + q.z * 9) * flat, y - (q.low ? .001 : 0), q.z + .06];
+    const sink = bend ? turns === 'a' ? 1 - ss(a, PI * .5, PI * .9) : ss(b, PI * .1, PI * .5) : 0, place = (p) => { const X = p[0], Y = p[1] - y, r = hypot(X, Y); if (r < 1e-4) return [p[0], p[1] + sink * (dip(1)(0)[1] - TOP - .002), p[2]]; let t = atan2(Y, X); if (t < b - 1) t += 2 * PI; const k = min(1, max(0, (t - b) / open)), d = bend * min(1, r) ** 2 / 3, gap = min(.007 / max(r, .05), open / 5), lo = b + (turns === 'b' ? d : 0) + gap, hi = a + (turns === 'a' ? d : 0) - gap, q = lo + (hi - lo) * k; return [r * cos(q), y + r * sin(q) + sink * (dip(1)(r)[1] - TOP - .002), p[2]]; };
+    const patch = (v, o, e, up, h, t0, t1) => { const m = bend ? 8 : 1, n = bend ? 4 : 1, far = (i) => (i / m) ** (bend ? 1.8 : 1), at = (i, j) => place(add(add(o, add(e, o, -1), far(i)), up, h * j / n)), tx = (i) => t0 + (t1 - t0) * far(i); for (let i = 0; i < m; i++) for (let j = 0; j < n; j++) quad(v, at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1), [tx(i), 1 - j / n, tx(i + 1), 1 - (j + 1) / n]); };
+    for (const [f, left] of [[l, true], [r, false]]) { const e = add(o, f, SPAN); mesh(q.t, (v) => patch(v, o, e, up, q.h, .5, left ? 0 : 1), { cut: 1 }); }
   }
 }
 /** Words on a page that lies flat, each appearing in its turn. */
-const read = ({ sheet: t, words }, side, u) => { for (const w of words) { const seen = ss(u, w.at, w.at + .7); if (seen <= 0) continue; const at = (x, y) => [side < 0 ? (x / PW - 1) * .99 : x / PW * .99, TOP + .0035, (y / PH - .5) * 2 * DEEP]; mesh(t, (v) => quad(v, at(w.x, w.y + w.h), at(w.x + w.w, w.y + w.h), at(w.x + w.w, w.y), at(w.x, w.y), [w.x / PW, (w.y + w.h) / PH, (w.x + w.w) / PW, w.y / PH]), { cut: 1, flat: 1, seen }); } };
+const read = ({ sheet: t, words }, side, u) => { for (const w of words) { const seen = ss(u, w.at, w.at + .7); if (seen <= 0) continue; const at = (x, y) => [side < 0 ? x / PW - 1 : x / PW, dip(1)(side < 0 ? 1 - x / PW : x / PW)[1] + .0015, (y / PH - .5) * 2 * DEEP]; mesh(t, (v) => quad(v, at(w.x, w.y + w.h), at(w.x + w.w, w.y + w.h), at(w.x + w.w, w.y), at(w.x, w.y), [w.x / PW, (w.y + w.h) / PH, (w.x + w.w) / PW, w.y / PH]), { cut: 1, flat: 1, seen }); } };
 /** The book, u seconds into scene s. at is how the scene fits into it, from bookAt(). */
 export function book(s, u, at) {
+  const ready = s.bookFor ?? 3, moved = at.before ? turnedOver : opened, open = 1 / 60, turn = PI * (moved(u + open / 2, ready) - moved(u - open / 2, ready)), n = min(5, Math.ceil(turn / .008));
+  g.imageSmoothingQuality = 'high'; filmed(u, n, (v) => { photograph(s, v, at); g.drawImage(glc, 0, 0, W, H); lost(); });
+  const q = g.createRadialGradient(W / 2, H * .52, min(W, H) * .4, W / 2, H * .52, max(W, H) * .62); q.addColorStop(0, 'rgba(4,2,6,0)'); q.addColorStop(1, 'rgba(4,2,6,.75)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
+}
+function photograph(s, u, at) {
   if (!look) setup(); lost(); jobs = []; const ready = s.bookFor ?? 3, { before, title } = at, c = before ? PI : PI * opened(u, ready), l = before ? PI * turnedOver(u, ready) : PI, now = printed(s), then = before && printed(before), T = at.since + u, lift = (1 - cos(c)) / 2;
   mesh(wood(), (v) => quad(v, [-5, 0, 3.5], [5, 0, 3.5], [5, 0, -11.5], [-5, 0, -11.5], [0, 1, 1, -1])); board(0, 1.05); block(1);
   { // the cover, with the first left page inside it
@@ -155,8 +163,8 @@ export function book(s, u, at) {
     }
   }
   sheet(blank(1), dip(1), DEEP, false); if (c >= PI - .001) { if (before && l < PI) read(then[0], -1, 1e6); if (l >= PI) read(now[0], -1, u); } read(now[1], 1, before && l < PI ? -1 : u);
-  if (before && l < PI) { const bend = -.4 * sin(l), curve = (k) => (e) => { let x = 0, y = 0; for (let i = 0; i < 12; i++) { const m = (i + .5) / 12 * e, a = l + bend * m * m; x += cos(a) * e / 12; y += sin(a) * e / 12; } return [x * .99 - sin(l) * k, TOP + .006 + y * .99 + cos(l) * k]; }; sheet(inked(before, 1), curve(.003), DEEP, false); sheet(blank(0), curve(-.003), DEEP, true); rise(popup(before.book), PI, l, TOP, at.since + u); }
-  if (l > .02) rise(popup(s.book), before ? l : c, 0, TOP, T);
+  if (before && l < PI) { const bend = -.4 * sin(l), curve = (k) => (e) => { let x = 0, y = 0; for (let i = 0; i < 12; i++) { const m = (i + .5) / 12 * e, a = l + bend * m * m; x += cos(a) * e / 12; y += sin(a) * e / 12; } return [x - sin(l) * k, dip(1)(e)[1] + y + abs(cos(l)) * .0015 + cos(l) * k]; }; sheet(inked(before, 1), curve(.0008), DEEP, false); sheet(blank(0), curve(-.0008), DEEP, true); rise(popup(before.book), PI, l, TOP, T, bend, 'b'); }
+  if (l > .02) rise(popup(s.book), before ? l : c, 0, TOP, T, before && l < PI ? -.4 * sin(l) : 0);
   const pan = before ? 1 : ss(u, ready * .2, ready), near = ss(T, 0, 16), mid = .5 * (1 - pan), w = TALL ? 1 : 0, eye = [mid + .34 * sin(T * .13) * (w ? .6 : 1), (1.72 - .34 * pan - .1 * near) + w * .75, 2.9 - .03 * pan - .16 * near + w * 1.15], to = [mid, (w ? -.16 : .02 + .235 * pan), .03], lamp = [-1.5 + .03 * sin(T * 3.1), 2.2, 1.75 + .02 * sin(T * 4.7)];
   const V = mul(lens(w ? .82 : .56, W / H, .1, 20), from(eye, to)), L = mul(lens(1.15, 1, .8, 7), from(lamp, [0, .1, -.1])), glow = LOOK.calm ? 1 : 1 + .035 * sin(T * 7.3) + .025 * sin(T * 11.9 + 1);
   let n = 0; for (const j of jobs) { j.at = n; j.n = j.v.length / 8; n += j.n; } const all = new Float32Array(n * 8); for (const j of jobs) all.set(j.v, j.at * 8); gl.bufferData(gl.ARRAY_BUFFER, all, gl.STREAM_DRAW); gl.enable(gl.DEPTH_TEST);
@@ -165,5 +173,4 @@ export function book(s, u, at) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, glc.width, glc.height); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shadows.depth); gl.activeTexture(gl.TEXTURE0); gl.useProgram(look.p); gl.uniform3fv(look.at('E'), eye); gl.uniform3fv(look.at('K'), lamp); gl.uniform1f(look.at('glow'), glow); gl.uniform1i(look.at('D'), 1);
   const far = (j) => { let x = 0, y = 0, z = 0; for (let i = 0; i < j.v.length; i += 8) { x += j.v[i]; y += j.v[i + 1]; z += j.v[i + 2]; } const k = 8 / j.v.length; return j.flat ? 1e3 : hypot(x * k - eye[0], y * k - eye[1], z * k - eye[2]); };
   run(look, [...jobs.filter((j) => !j.cut).reverse(), ...jobs.filter((j) => j.cut).map((j) => [far(j), j]).sort((a, b) => b[0] - a[0]).map((x) => x[1])], V);
-  g.imageSmoothingQuality = 'high'; g.drawImage(glc, 0, 0, W, H); lost(); const q = g.createRadialGradient(W / 2, H * .52, min(W, H) * .4, W / 2, H * .52, max(W, H) * .62); q.addColorStop(0, 'rgba(4,2,6,0)'); q.addColorStop(1, 'rgba(4,2,6,.75)'); g.fillStyle = q; g.fillRect(0, 0, W, H);
 }

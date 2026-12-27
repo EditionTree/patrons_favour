@@ -73,6 +73,12 @@ export function lightPool(t, x = 850, y = 530, sx = 1.5) {
   const f = 1 + .03 * Math.sin(t * 6.1) + .02 * Math.sin(t * 10.7), q = g.createRadialGradient(x, y, 330, x, y, 960 * f); q.addColorStop(0, 'rgba(10,4,1,0)'); q.addColorStop(.55, 'rgba(10,4,1,.5)'); q.addColorStop(1, 'rgba(6,2,0,.96)'); g.fillStyle = q; g.fillRect(-2000, -500, 6000, 2100); g.restore();
 }
 /** Vignette and film grain over every scene. dark is how strong the vignette is. */
+/** Draw something that moves fast. In a film it is drawn times over in the moment one frame lasts, so that it blurs as a filmed thing does and doesn't flicker. draw(u) must cover the whole frame. */
+let trail; export function filmed(u, times, draw) {
+  if (!LOOK.film || times < 2) return draw(u); trail ??= canvas(cv.width, cv.height); const x = trail.getContext('2d'); x.globalCompositeOperation = 'copy';
+  for (let i = 0; i < times; i++) { draw(u + ((i + .5) / times - .5) / 60); x.globalAlpha = 1 / (i + 1); x.drawImage(cv, 0, 0); x.globalCompositeOperation = 'source-over'; }
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(trail, 0, 0); g.restore();
+}
 export function finish(t, dark = 1) {
   vignette ??= canvas(W, H, (x) => { const q = x.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .42, W / 2, H / 2, Math.max(W, H) * .62); q.addColorStop(0, 'transparent'); q.addColorStop(1, 'rgba(0,0,0,.72)'); x.fillStyle = q; x.fillRect(0, 0, W, H); });
   grain ??= Array.from({ length: 6 }, (_, i) => noiseTile(100 + i));

@@ -17,13 +17,23 @@ function piece(who, id, scale) {
     const line = (x, c) => { x.beginPath(); c.forEach((q, i) => i ? x.lineTo(...q) : x.moveTo(...q)); x.closePath(); };
     const cut = canvas(Math.ceil(w * k), Math.ceil(h * k), (x) => {
       x.imageSmoothingQuality = 'high'; x.scale(k, k); x.translate(-x0, -y0); const kids = p.parts.filter((q) => q.on === id && q !== part);
-      if (part) { x.save(); line(x, part.cut); x.clip(); } x.drawImage(im, 0, 0, wide, 1000); if (part) x.restore();
-      x.globalCompositeOperation = 'destination-out'; for (const c of [...(part ? kids : p.parts.filter((q) => !q.on)).map((q) => q.cut), ...(part ? [] : p.gone ?? [])]) { line(x, c); x.fill(); }
+      if (part) { x.lineJoin = 'round'; x.lineWidth = 6; line(x, part.cut); x.fill(); x.stroke(); x.globalCompositeOperation = 'source-in'; } x.drawImage(im, 0, 0, wide, 1000); // A piece reaches a little under its neighbour, so no light shows between them.
+      x.globalCompositeOperation = 'destination-out'; for (const c of [...(part ? kids : p.parts).map((q) => q.cut), ...(part ? [] : p.gone ?? [])]) { line(x, c); x.fill(); }
       // Both sides of a joint keep a round overlap, so it never opens into a gap.
-      x.globalCompositeOperation = 'source-over'; for (const { at: [a, b], hold } of [...(part ? [part] : p.parts.filter((q) => !q.on)), ...kids]) { x.save(); x.beginPath(); x.arc(a, b, hold ?? HOLD, 0, 7); x.clip(); x.drawImage(im, 0, 0, wide, 1000); x.restore(); }
-    });
+      x.globalCompositeOperation = 'source-over'; if (!part) for (const c of p.under ?? []) { x.fillStyle = '#1a0b07'; line(x, c); x.fill(); } for (const [a, b, hold] of [...(part ? [part] : p.parts.filter((q) => !q.on)), ...kids].flatMap((q) => [[...q.at, q.hold], ...(q.also ?? [])])) { x.save(); x.beginPath(); x.arc(a, b, hold ?? HOLD, 0, 7); x.clip(); x.drawImage(im, 0, 0, wide, 1000); x.restore(); }
+    }); tidy(cut, 260 * k * k, (part ? [part, ...p.parts.filter((q) => q.on === id)] : p.parts).map((q) => [(q.at[0] - x0) * k, (q.at[1] - y0) * k]));
     return { im: canvas(cut.width, cut.height, (x) => { x.filter = `blur(${(part?.soft ? 6 : 1.1) * SHARP * U}px)`; x.drawImage(cut, 0, 0); }), x0, y0, w: cut.width / k, h: cut.height / k };
   });
+}
+/** Take away crumbs: scraps of the picture that no longer hold on to anything. Scraps that hold a joint stay. */
+function tidy(c, least, joints) {
+  const w = c.width, h = c.height, x = c.getContext('2d'), d = x.getImageData(0, 0, w, h), a = d.data, seen = new Uint8Array(w * h), kept = new Set(joints.map(([X, Y]) => Math.round(Y) * w + Math.round(X))), todo = []; let gone = false;
+  for (let i = 0; i < w * h; i++) if (!seen[i] && a[i * 4 + 3] > 8) {
+    const all = [i]; let holds = false; seen[i] = 1; todo.push(i);
+    while (todo.length) { const p = todo.pop(), X = p % w; if (kept.has(p)) holds = true; for (const q of [X ? p - 1 : -1, X < w - 1 ? p + 1 : -1, p - w, p + w]) if (q >= 0 && q < w * h && !seen[q] && a[q * 4 + 3] > 8) { seen[q] = 1; todo.push(q); if (all.length <= least) all.push(q); } }
+    if (!holds && all.length <= least) { gone = true; for (const p of all) a[p * 4 + 3] = 0; }
+  }
+  if (gone) x.putImageData(d, 0, 0);
 }
 const PIN = '#1a0b08';
 /** A boat for a puppet to stand in, with its bow to the left. */

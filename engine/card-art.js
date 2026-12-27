@@ -1,7 +1,7 @@
 // Draws fortune cards being dealt onto a cloth and turned over. When each thing happens is in cards.js.
 import { PLACES } from './backdrops.js';
 import { cardAt, turnsAt, usualName } from './cards.js';
-import { canvas, cl, floorShade, g, H, LOOK, motes, noiseTile, rng, SHARP, ss, TALL, type, W, wander } from './draw.js';
+import { canvas, cl, filmed, floorShade, g, H, LOOK, motes, noiseTile, rng, SHARP, ss, TALL, type, W, wander } from './draw.js';
 import { strokes } from './prop-art.js';
 import { isLabel } from './timing.js';
 const { sin, cos, PI, hypot } = Math, CW = 600, CH = 1020;
@@ -67,6 +67,9 @@ const cloth = (kind) => once(`cloth ${kind}`, () => canvas(Math.ceil((W + 160) *
 function turned(im, w, h, a) { const c = cos(a), s = sin(a), far = 3.4 * h, n = Math.abs(s) < .01 ? 1 : 56, at = (u) => { const z = far / (far + u * w * s); return [u * w * c * z, h * z]; }; for (let i = 0; i < n; i++) { const [x0, h0] = at(i / n - .5), [x1, h1] = at((i + 1) / n - .5), l = Math.min(x0, x1), wide = Math.abs(x1 - x0), tall = (h0 + h1) / 2; g.drawImage(im, i / n * im.width, 0, im.width / n, im.height, l, -tall / 2, wide + (i < n - 1 || n > 1 ? .7 : 0), tall); } }
 /** The deal and the turn, u seconds in. */
 export function cards(s, u) {
+  const list = s.cards ?? [], turns = turnsAt(list, (s.captions ?? []).filter((c) => !isLabel(c))), times = Math.max(1, ...list.map((c, i) => { const { slide, turn } = cardAt(i, turns, c.way, u); return slide > 0 && slide < .995 ? Math.ceil(3 + 9 * (1 - slide)) : turn > 0 && turn < 1 ? 5 : 1; })); filmed(u, times, (v) => laid(s, v));
+}
+function laid(s, u) {
   const list = s.cards ?? [], n = list.length, turns = turnsAt(list, (s.captions ?? []).filter((c) => !isLabel(c))), h = TALL ? [1060, 780, 520][n - 1] : [668, 640, 612][n - 1], w = h * CW / CH, gap = TALL ? [0, 510, 336][n - 1] : [0, 480, 452][n - 1], my = TALL ? H * (n === 1 ? .36 : .38) : 402, near = 1 + u * .006;
   g.save(); g.translate(W / 2, my); g.scale(near, near); g.translate(-W / 2 + 6 * sin(u * .23), -my + 4 * sin(u * .31)); const base = cloth(CLOTH[s.cloth] ? s.cloth : 'violet'); g.drawImage(base, -80, -80, W + 160, H + 160);
   const warm = LOOK.calm ? .15 : .12 + .06 * wander(u * 4, 3), q = g.createRadialGradient(W * .5, my - 60, 60, W * .5, my, Math.max(W, H) * .5); q.addColorStop(0, `rgba(255,190,110,${warm})`); q.addColorStop(1, 'rgba(255,150,60,0)'); g.globalCompositeOperation = 'lighter'; g.fillStyle = q; g.fillRect(-80, -80, W + 160, H + 160); g.globalCompositeOperation = 'source-over';
