@@ -1,7 +1,7 @@
 // Draws the pop-up storybook, in three dimensions: paper that folds as it does in a real one, with real shadows. What it shows, and when, is in book.js.
 import { PLACES } from './backdrops.js';
 import { opened, pages, turnedOver } from './book.js';
-import { canvas, g, H, LOOK, noiseTile, rng, SHARP, ss, TALL, type, W } from './draw.js';
+import { canvas, g, H, LOOK, mix, noiseTile, rng, SHARP, ss, TALL, type, W } from './draw.js';
 import { FIGURES } from './figures.js';
 import { strokes } from './prop-art.js';
 import { PUPPETS } from './puppets.js';
@@ -149,7 +149,10 @@ export function book(s, u, at) {
   { // the cover, with the first left page inside it
     const n = [-sin(c), cos(c)], y = (TOP + .012) * (1 - lift) + .03 * lift, p = (e) => [cos(c) * e, y + sin(c) * e], off = (k, m) => (e) => { const q = p(e * m); return [q[0] + n[0] * k, q[1] + n[1] * k]; }, z = DEEP + .04;
     if (c < PI) sheet(cover(title), off(.012, 1.05), z, false, { shine: .5 }); sheet(leather(), off(-.012, 1.05), z, false);
-    if (c > PI - .02) { block(-1); sheet(blank(0), dip(-1), DEEP, true); } else { if (c > .02) mesh(edges(), (v) => { const k = THICK * lift, a = p(0), b = p(.985), d = (q, m, e) => [q[0] - n[0] * m, q[1] - n[1] * m, e]; for (const e of [DEEP, -DEEP]) quad(v, d(a, 0, e), d(b, 0, e), d(b, k, e), d(a, k, e)); quad(v, d(b, 0, DEEP), d(b, 0, -DEEP), d(b, k, -DEEP), d(b, k, DEEP)); }); sheet(blank(0), off(-THICK * lift - .013, .99), DEEP, true); }
+    if (c > PI - .001) { block(-1); sheet(blank(0), dip(-1), DEEP, true); } else { // its pages, which settle into a curve by the spine as it comes to rest
+      const flat = ss(c, 2.2, PI), thick = mix(.012, .082, lift), up = (e) => { const k = flat * exp(-max(0, e) / .045); return thick * (1 - k) - .01 * k; }, at = (e, h) => { const q = p(e * .99); return [q[0] - n[0] * h, q[1] - n[1] * h]; }; sheet(blank(0), (e) => at(e, up(e) + .002), DEEP, true);
+      if (c > .02) mesh(edges(), (v) => { const m = 26, d = (e, h, Z) => [...at(e, h), Z]; for (const Z of [DEEP, -DEEP]) for (let i = 0; i < m; i++) { const a = (i / m) ** 2 * .995, b = ((i + 1) / m) ** 2 * .995; quad(v, d(a, min(0, up(a)), Z), d(b, min(0, up(b)), Z), d(b, up(b), Z), d(a, up(a), Z), [a, 0, b, 1]); } const h = up(.995); quad(v, d(.995, 0, DEEP), d(.995, 0, -DEEP), d(.995, h, -DEEP), d(.995, h, DEEP)); });
+    }
   }
   sheet(blank(1), dip(1), DEEP, false); if (c >= PI - .001) { if (before && l < PI) read(then[0], -1, 1e6); if (l >= PI) read(now[0], -1, u); } read(now[1], 1, before && l < PI ? -1 : u);
   if (before && l < PI) { const bend = -.4 * sin(l), curve = (k) => (e) => { let x = 0, y = 0; for (let i = 0; i < 12; i++) { const m = (i + .5) / 12 * e, a = l + bend * m * m; x += cos(a) * e / 12; y += sin(a) * e / 12; } return [x * .99 - sin(l) * k, TOP + .006 + y * .99 + cos(l) * k]; }; sheet(inked(before, 1), curve(.003), DEEP, false); sheet(blank(0), curve(-.003), DEEP, true); rise(popup(before.book), PI, l, TOP, at.since + u); }
