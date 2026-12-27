@@ -48,10 +48,11 @@ To see one filled in, open [examples/vault](examples/vault/) in Obsidian.
 1. Choose where your story is:
    - **Write, paste or open it.** Type it, copy it from Word, Google Docs, OneNote or anywhere else, or open a Word (`.docx`), text or Markdown file. From Google Docs, choose File, Download, Microsoft Word. Headings, lists and pictures come too; hidden text, deleted words and pictures under a GM Only heading don't. Add people, places and pictures if you like. A name stays secret until you tick that players know it. It's saved as you type, and **Start the next session** reuses the same people and pictures.
    - **Use my Obsidian vault.** Choose your vault and a note. There is an [example vault](examples/vault/) to try.
+   - **Recap last session.** Paste what happened, open it, or choose a session note you've played, for a "Previously on…" video. Five or six good moments are plenty.
 2. Highlight the sentences and pictures your players may see. Add people, places or your last session from other notes. Everything else stays secret.
 
    ![Choosing what players see: highlighted sentences in a note, with a list of everything players will see beside it](docs/images/players.webp)
-3. Pick the type, mood, pace, length and voice. Suggestions from your note are filled in.
+3. Pick the type, mood, pace, length and voice. Suggestions from your note are filled in, or the look you saved for your campaign.
 4. Edit the scenes and play them back. Each scene has a tab for its **Words**, **Picture**, **Props**, **Effects** and **Sounds**. Mood, voice, music, lettering and transitions are set below the preview.
 
    ![The scene editor: scenes on the left, the preview in the middle, and the tabs for one scene on the right](docs/images/scenes.webp)
@@ -72,7 +73,9 @@ You can add:
 - **A voice:** record yourself, use a recording, or have the computer read the lines.
 - **Music:** each mood has its own tracks. Those by Kevin MacLeod need a credit, which is added to the title card for you. Each mood also has one that needs no credit. Or use your own file: choose where it starts, how loud it is, and any credit it needs.
 
-Making a trailer never changes your vault. Trailers are kept in `Videos\Patrons Favour`, or in `trailer-output/` if you run it from this folder. Stories you write in the app are kept there too, in `Stories`. Share only `trailer.mp4`, `trailer-discord.mp4`, `trailer-phone.mp4` and `poster.jpg`, because the other files there contain spoilers. You can rename, copy or delete a trailer from the list where you choose a note. A deleted one can be put back until you delete it for good.
+**The same look every time.** Under the preview, or beside the finished video, open **Keep this look for next time** and give it a name. It keeps the mood, pace, voice, lettering, music and title card, but not the title, date or story. The next trailer from the same vault or story starts with it, and you can choose another or none. The title card's picture is kept only if you tick it, and never if it came from a secret note you unlocked for one trailer.
+
+Making a trailer never changes your vault. Trailers are kept in `Videos\Patrons Favour`, or in `trailer-output/` if you run it from this folder. Stories you write in the app are kept there too, in `Stories`, and saved looks in `Campaign looks`. Share only `trailer.mp4`, `trailer-discord.mp4`, `trailer-phone.mp4` and `poster.jpg`, because the other files there contain spoilers. You can rename, copy or delete a trailer from the list where you choose a note. A deleted one can be put back until you delete it for good.
 
 The computer voice is optional. The Studio offers to download it (about 420 MB), and it then runs on your computer. It brings its own private copy of Python and doesn't touch any other. On a Mac, which is untested, it may also need Apple's command line tools.
 

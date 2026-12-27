@@ -207,3 +207,5 @@ kbd{font:12px ui-monospace,Consolas,monospace;border:1px solid currentColor;bord
 .front .home{min-height:calc(100vh - 154px)}
 @media(max-height:760px){.front{--plate:.84}.front .home{min-height:calc(100vh - 140px)}.home:has(.news:not([hidden])) .tools{gap:8px}.home:has(.news:not([hidden])) .tool{padding-top:11px;padding-bottom:11px}}
 @media(forced-colors:active){.front h1 span{background:none;color:CanvasText}}
+/* Saved looks */
+.keeps{margin-top:16px}.panel>.keeps:only-child{margin:0}.keeps .tiny{width:96px;height:54px;object-fit:cover;border:1px solid var(--line);border-radius:4px;margin-left:auto}.looks{max-width:420px;margin:12px 0 4px}

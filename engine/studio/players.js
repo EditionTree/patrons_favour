@@ -10,12 +10,12 @@ const parts = (p) => p.blocks.flatMap((b) => b.parts ?? []), words = (p) => part
 const inUse = (p) => !p.locked && !p.never && (words(p).length > 0 || pics(p).length > 0 || (!['main', 'previously'].includes(p.as) && p.named));
 
 /** shown is what this page last gave to keep(), or null. */
-export function playersPage({ vault, note, shown, typed, keep, next }) {
+export function playersPage({ vault, note, shown, recap, typed, keep, next }) {
   const page = h('div', { style: 'height:100%' }, waiting(typed ? 'Reading your story…' : 'Reading your note…')); let pages = [], mentions = [], now = note, all = null, lost = 0;
   const list = h('div', { className: 'chosen' }), middle = h('section', { className: 'panel reader' }), side = h('section', { className: 'panel' }), sum = h('span', {}), go = h('button', { className: 'main', onclick: next }, 'Next →');
   const find = h('input', { type: 'text', placeholder: 'Find a person, place or session', 'aria-label': 'Find a note to add', oninput: () => results() }), found = h('ul', { className: 'found' });
   const picks = (p) => ({ picked: words(p).map((x) => x.key), pictures: pics(p).map((x) => x.file) });
-  const current = () => ({ main: picks(pages[0]), notes: pages.slice(1).map((p) => ({ note: p.note, as: p.as, unlocked: p.secret && !p.locked, named: p.named, ...(p.locked || p.never ? {} : picks(p)) })) });
+  const current = () => ({ main: picks(pages[0]), ...(recap ? { recap: true } : {}), notes: pages.slice(1).map((p) => ({ note: p.note, as: p.as, unlocked: p.secret && !p.locked, named: p.named, ...(p.locked || p.never ? {} : picks(p)) })) });
   const store = () => { const past = pages.find((p) => p.as === 'previously'); keep({ send: current(), ready: pages.some(inUse), recap: Boolean(past && words(past).length) }); };
 
   /** Ask the server again, because a name, a lock or the list of notes has changed. */
@@ -61,7 +61,7 @@ export function playersPage({ vault, note, shown, typed, keep, next }) {
       !shut && !isPast(p) && h('label', { className: 'check' }, h('input', { type: 'checkbox', checked: p.as === 'threat', onchange: act(async (e) => { const on = e.target.checked; await refresh((s) => { for (const n of s.notes) if (n.as === 'threat') n.as = 'cast'; s.notes.find((n) => n.note === p.note).as = on ? 'threat' : 'cast'; }); }) }), 'This is the danger'),
       p.secret && !shut && h('button', { onclick: act(() => refresh((s) => { const n = s.notes.find((x) => x.note === p.note); n.unlocked = n.named = false; n.picked = []; n.pictures = []; })) }, 'Lock it again'),
       h('button', { onclick: act(async () => { await refresh((s) => { s.notes = s.notes.filter((n) => n.note !== p.note); }); now = pages[0].note; draw(); }) }, 'Take it out'));
-    fill(middle, h('h2', {}, p.name), h('p', { className: 'small quiet' }, main ? 'Click a sentence to let players see it, or drag across several. Click again to hide it.' : `${kind(p.type)}. ${shut ? '' : p.named ? 'The name can appear.' : 'The name stays secret, wherever it is mentioned.'}`), tools,
+    fill(middle, h('h2', {}, p.name), h('p', { className: 'small quiet' }, main ? `Click a sentence to let players see it, or drag across several. Click again to hide it.${recap ? ' Five or six good moments are plenty for a recap.' : ''}` : `${kind(p.type)}. ${shut ? '' : p.named ? 'The name can appear.' : 'The name stays secret, wherever it is mentioned.'}`), tools,
       p.never ? h('p', { className: 'bad' }, `This note can't be used. ${p.never}`) : p.locked ? h('div', { className: 'lock' }, padlock(false), h('h3', {}, typed ? 'This name is secret' : p.type ? 'This note is secret' : 'This note hasn\'t been sorted, so it counts as secret'), h('p', {}, `You can unlock it for this trailer only. Nothing in it is shown until you highlight it, the name stays hidden until you say otherwise, and ${typed ? 'what you wrote' : 'the note itself'} isn\'t changed.`), h('button', { className: 'main', onclick: act(() => refresh((s) => { s.notes.find((n) => n.note === p.note).unlocked = true; })) }, 'Unlock for this trailer')) :
         [h('div', { className: 'note' }, p.blocks.some((b) => b.parts) ? p.blocks.map(block) : h('p', { className: 'quiet' }, 'There is no text here that can be shown.')),
           p.pictures.length > 0 && [h('h3', {}, 'Pictures'), h('p', { className: 'small quiet' }, 'Check what a picture gives away, not only the words.'), h('div', { className: 'pics' }, p.pictures.map((x) => { const b = h('button', { 'aria-pressed': String(x.picked), title: x.file, onclick: () => { x.picked = !x.picked; b.setAttribute('aria-pressed', x.picked); store(); tally(); } }, h('img', { src: `/vault-picture?vault=${encodeURIComponent(vault)}&file=${encodeURIComponent(x.file)}`, alt: x.file.split('/').pop(), draggable: false })); return b; }))],
@@ -77,7 +77,7 @@ export function playersPage({ vault, note, shown, typed, keep, next }) {
   }
 
   act(async () => {
-    const r = await api('players', { vault, note: note.path, ...(shown ? { shown: shown.send } : {}) }); take(r);
+    const r = await api('players', { vault, note: note.path, recap, ...(shown ? { shown: { ...shown.send, recap } } : {}) }); take(r);
     fill(page, h('div', { className: 'players' }, h('div', { className: 'cols' }, list, middle, side), h('div', { className: 'foot' }, h('div', {}, sum, h('div', { className: 'small quiet' }, typed ? 'Your story isn\'t changed. This choice is only for this trailer.' : 'Your notes aren\'t changed. This choice is only for this trailer.')), h('div', { className: 'row' }, go)))); draw(); if (r.again) say(`Your choices from the last trailer you made with this ${typed ? 'story' : 'note'} are filled in.`);
   })();
   return [page];

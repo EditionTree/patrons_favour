@@ -72,4 +72,4 @@ export function moodFor(tone = '') {
   for (const [mood, words] of [['dread', /dread|horror|terr(or|ify)|scar[ey]|gothic|creep|grim|nightmare/i], ['epic', /epic|hero|war\b|battle|action|adventur|glor|triumph/i], ['whimsical', /whims|light|fun|com(ic|edy)|play|silly|fey|fairy|cosy|cozy|charm/i], ['sombre', /som(br|b)|sad|grie|melanchol|mourn|tragic|bitter|elegi/i]]) if (words.test(tone)) return mood;
   return 'mysterious';
 }
-export const paceFor = (mood, template) => mood === 'epic' ? 'fast' : ['promo', 'oneshot'].includes(template) || mood === 'whimsical' ? 'steady' : 'slow';
+export const paceFor = (mood, template) => mood === 'epic' ? 'fast' : ['promo', 'oneshot', 'recap'].includes(template) || mood === 'whimsical' ? 'steady' : 'slow';

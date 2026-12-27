@@ -11,7 +11,7 @@ import { withheldList } from './withheld.mjs';
 /** premise and recap are the most captions to take; cast is the most people and places to show. */
 export const TEMPLATES = {
   intro: { about: 'sets up the next session', premise: 4, cast: 4 },
-  recap: { about: '"previously on": what happened last time, then what comes next', recap: 5, premise: 2, cast: 1 },
+  recap: { about: 'the moments to remember from a session', recap: 5, premise: 2, cast: 1 },
   promo: { about: 'sells the whole campaign: the world, the party, the danger', premise: 4, cast: 6 },
   oneshot: { about: 'a short teaser for a single evening', premise: 2, cast: 2, subtitle: 'A one-shot adventure' },
 };
@@ -54,6 +54,12 @@ export function captionsFrom(text, max = PACES.slow.perCut) {
   }
   return out;
 }
+const ENDS = /[.!?…]["”’')\]]*$/;
+/** At most n captions from all through a story, so a long write-up is recapped to its end. A sentence cut into several captions stays whole. */
+export function spread(lines, n) {
+  if (lines.length <= n) return lines; const whole = []; for (const l of lines) if (whole.length && !ENDS.test(whole.at(-1).at(-1))) whole.at(-1).push(l); else whole.push([l]);
+  for (let k = Math.min(n, whole.length); k; k--) { const got = Array.from({ length: k }, (_, i) => whole[k > 1 ? Math.round(i * (whole.length - 1) / (k - 1)) : 0]).flat(); if (got.length <= n) return got; } return lines.slice(0, n);
+}
 const usable = (v) => v && !v.includes(REDACTED) ? v.trim() : '';
 const quoted = (q) => `“${q.replace(/^["“”']+|["“”']+$/g, '')}”`;
 
@@ -87,7 +93,7 @@ export function draft(source, name, pictures = {}, { mood = 'mysterious', pace =
   const add = (id, scene, lines) => { if (lines.length) scenes.push({ id, ...scene, captions: lines.map((text) => ({ text })) }); return lines.length > 0; };
   const pics = (n) => (n?.images ?? []).filter((i) => pictures[i]), fresh = (n) => { const i = pics(n).find((x) => !used.has(x)); if (i) used.add(i); return i && pictures[i]; };
   const main = pics(s).map((i) => pictures[i].file)[0];
-  let shots = 0, mists = 0;
+  let shots = 0, mists = 0, told = false;
   const plain = (b) => b.backdrop ? { effect: 'float', ...b } : { effect: 'mist', tint: L.tints[mists % L.tints.length], seed: mists++ };
   /** A picture already seen can return dimly behind words, but not over and over. */
   const shown = (file) => scenes.map((x) => x.backdrop === file), behind = (file, own) => file && !shown(file).some(Boolean) && (own || !scenes.slice(-2).some((x) => x.image === file)) ? { backdrop: file } : {};
@@ -101,15 +107,18 @@ export function draft(source, name, pictures = {}, { mood = 'mysterious', pace =
     groups.forEach((g, k) => { const n = k + 1, seen = look(note), v = !scenes.length && seen.effect === 'mist' ? { effect: 'page' } : seen; add(`${id}-${n}`, v, g); }); };
 
   if (name === 'recap') {
-    if (!previously) throw new Error('The recap template needs "previously" in the session\'s properties: a link to the last session, which must not be secret.');
-    const t = sections(previously.text), lines = cut(t['player safe'] || t.premise || t['']);
+    // A session can recap itself, once it has been played. Otherwise the last session is the one before it.
+    const self = s.recap || s.format === 'recap' || (s.shown && !previously); if (!previously && !self) throw new Error('The recap template needs "previously" in the session\'s properties: a link to the last session, which must not be secret.');
+    const past = [previously, self && s].filter(Boolean), lines = past.flatMap((n) => { const t = sections(n.text); return cut(t['player safe'] || t.premise || t['']); });
+    if (!lines.length && self) throw new Error('There is nothing to recap. Highlight something that happened.');
     if (!lines.length && previously.shown) throw new Error('There is nothing to recap. Go back to "What players see" and highlight something in the last session.');
     if (!lines.length) throw new Error('There is nothing to recap. In the last session\'s note, write what happened under a "## Player Safe" heading.');
-    leftOut.push(...lines.slice(T.recap)); const shown = lines.slice(0, T.recap), images = pics(previously).map((i) => pictures[i].file);
-    add('previously', images.length ? { effect: 'shards', images } : { effect: 'page' }, ['Previously…', ...shown.slice(0, 2)]);
-    if (shown.length > 2) story('recap', previously, shown.slice(2), 9);
+    const shown = spread(lines, T.recap); leftOut.push(...lines.filter((l) => !shown.includes(l))); const first = shown.length < 3 || ENDS.test(shown[1]) ? 2 : ENDS.test(shown[0]) ? 1 : 3, images = past.flatMap(pics).map((i) => pictures[i].file);
+    add('previously', images.length ? { effect: 'shards', images } : { effect: 'page' }, ['Previously…', ...shown.slice(0, first)]);
+    if (shown.length > first) story('recap', { images: past.flatMap(pics) }, shown.slice(first), 99);
+    told = Boolean(self);
   }
-  const text = sections(s.text), premise = cut(text.premise || text['']);
+  const text = sections(s.text), premise = told ? [] : cut(text.premise || text['']);
   story('premise', s, premise.length ? premise : name === 'recap' ? [] : cut(text['player safe']), T.premise);
   notes.push(...(text['trailer beats'] ?? '').split('\n').map(tidy).filter((l) => l && !l.includes(REDACTED)));
 
@@ -127,9 +136,10 @@ export function draft(source, name, pictures = {}, { mood = 'mysterious', pace =
   if (usable(s.tagline)) {
     const rows = inkRows(usable(s.tagline)); if (rows) scenes.push({ id: 'tagline', effect: 'ink', captions: [{ text: rows }] }); else story('tagline', s, cut(s.tagline), 2);
   }
-  const title = usable(s.title) || usable(s.name); if (!title) throw new Error('The title contains the name of a secret note. Change "title" in the note.');
+  // A session being recapped is over, so its own date isn't shown. A written recap can give the next one.
+  const when = told && (s.format !== 'recap' || s.date === 'Coming soon') ? '' : usable(s.date), title = usable(s.title) || usable(s.name); if (!title) throw new Error('The title contains the name of a secret note. Change "title" in the note.');
   if (scenes[0] && turn !== 0) Object.assign(scenes[0], sound('open'));
-  scenes.push({ id: 'title', effect: 'title', title, ...(T.subtitle ? { subtitle: T.subtitle } : {}), ...(usable(s.date) ? { date: usable(s.date) } : {}), ...(main ? { backdrop: main } : {}), ...sound('title') });
+  scenes.push({ id: 'title', effect: 'title', title, ...(T.subtitle ? { subtitle: T.subtitle } : {}), ...(when ? { date: when } : {}), ...(main ? { backdrop: main } : {}), ...sound('title') });
   const unused = [...leftOut, ...missing.flatMap(words)];
   const board = { fps: 30, style: mood, pace, transition: L.join, ...(turn > 0 ? { turn: scenes[turn].id } : {}), ...(notes.length ? { notes } : {}), ...(unused.length ? { unused } : {}), scenes: scenes.map((x) => timed(x, pace)) };
   return { board: score(board), leftOut, missed };
@@ -141,6 +151,8 @@ export function draftToLength(source, name, pictures, opts = {}) {
   const total = (d) => d.board.scenes.reduce((n, s) => n + s.seconds, 0), key = name === 'recap' ? 'recap' : 'premise', tried = [];
   for (const stakes of [true, false]) for (let story = 1; story <= 9; story++) for (let cast = 0; cast <= 8; cast++) { const d = draft(source, name, pictures, { ...opts, limits: { [key]: story, ...(name === 'recap' ? { premise: 2 } : {}), cast, stakes } }); tried.push({ d, time: total(d), uneven: Math.abs(story / 2 - cast) + (stakes ? 0 : 20) }); }
   const fits = tried.filter((x) => x.time <= opts.length * 1.08); if (!fits.length) return tried.reduce((a, b) => b.time < a.time ? b : a).d;
+  // What happened matters most in a recap, so it goes in before anything else.
+  if (name === 'recap') { const told = (x) => x.d.board.scenes.filter((s) => /^(previously|recap)/.test(s.id)).reduce((n, s) => n + s.captions.length, 0), most = Math.max(...fits.map(told)); return fits.filter((x) => told(x) === most).reduce((a, b) => b.time > a.time ? b : a).d; }
   const longest = Math.max(...fits.map((x) => x.time)); return fits.filter((x) => x.time >= longest - (longest > opts.length * .9 ? opts.length * .12 : .01)).reduce((a, b) => b.uneven < a.uneven ? b : a).d;
 }
 /** Change the mood of a storyboard that already exists: mist colours and the mood's own sounds follow it. */
@@ -152,9 +164,12 @@ export function restyle(board, mood) {
 }
 /** What to suggest for a note, before anyone chooses. */
 export function suggest(data) {
-  const one = (v) => String((Array.isArray(v) ? v[0] : v) ?? '').toLowerCase(), template = one(data.type) === 'campaign' ? 'promo' : one(data.format) === 'oneshot' ? 'oneshot' : 'intro', mood = moodFor(one(data.tone));
-  return { template, mood, pace: paceFor(mood, template), length: template === 'oneshot' ? 30 : 60, voice: 'none' };
+  const one = (v) => String((Array.isArray(v) ? v[0] : v) ?? '').toLowerCase(), template = one(data.type) === 'campaign' ? 'promo' : ['oneshot', 'recap'].includes(one(data.format)) ? one(data.format) : 'intro', mood = moodFor(one(data.tone));
+  return { template, mood, pace: paceFor(mood, template), length: ['oneshot', 'recap'].includes(template) ? 30 : 60, voice: 'none' };
 }
+
+/** Pictures from secret notes, unlocked for this trailer and no other. */
+const onlyOnce = ({ pages, images }) => { const from = new Set(pages.filter((p) => p.secret).flatMap((p) => p.pictures.filter((x) => x.picked).map((x) => x.file))); return images.filter((i) => from.has(i.source)).map((i) => i.file); };
 
 const slug = (t) => t.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'trailer';
 export function create(note, { template, out, vault, mood, pace, length, voice, shown, names } = {}) {
@@ -170,7 +185,7 @@ export function create(note, { template, out, vault, mood, pace, length, voice, 
   if (inVault[0] !== '..' && !path.isAbsolute(rel) && !inVault.some((p) => p.startsWith('trailer-output'))) throw new Error('That folder is inside your vault, so its copies would be mistaken for notes. Choose one outside the vault, or call it trailer-output.');
   draft(result.source, name, {}, opts); // fails here, before anything is written, if the template can't be filled
   write(result, dir); fs.writeFileSync(path.join(dir, 'withheld.json'), JSON.stringify(withheldList(result.secretNames, result.safeNames)) + '\n');
-  if (shown) fs.writeFileSync(path.join(dir, 'player-view.json'), JSON.stringify({ vault: result.root, note: result.file, shown }, null, 2) + '\n');
+  if (shown) fs.writeFileSync(path.join(dir, 'player-view.json'), JSON.stringify({ vault: result.root, note: result.file, shown, once: onlyOnce(result) }, null, 2) + '\n');
   const problems = [], pictures = {};
   for (const i of result.images) { const size = pictureSize(path.join(dir, i.file)); if (size?.every((n) => n > 0)) pictures[i.id] = { file: i.file, size, map: /map/i.test(path.basename(i.source)) }; else problems.push(`${i.file} can't be read as a picture, so it wasn't used.`); }
   const d = draftToLength(result.source, name, pictures, opts); if (voice) d.board.voice = voice; const file = path.join(dir, 'trailer.json'); fs.writeFileSync(file, JSON.stringify(d.board, null, 2) + '\n');

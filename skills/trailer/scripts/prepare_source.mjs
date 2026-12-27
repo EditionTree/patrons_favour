@@ -434,7 +434,7 @@ export function prepare(sessionPath, { vault, format, shown, names = {} } = {}) 
     if (shown.notes) for (const e of shown.notes) { const note = notes.get(e?.note); if (note) add(note, { ...e, as: ['cast', 'threat', 'previously'].includes(e.as) ? e.as : MAIN.has(typeOf(note)) ? 'previously' : 'cast' }); else warnings.push('A note you had chosen isn\'t in the vault any more, so it was left out.'); }
     else {
       const find = (value) => { const hits = value ? resolve(noteFiles, linkTarget(value), true) : []; return hits.length === 1 ? notes.get(hits[0]) : null; };
-      add(find(first(session.data.threat)), { as: 'threat' }); add(find(first(session.data.previously)), { as: 'previously' });
+      add(find(first(session.data.threat)), { as: 'threat' }); if (!shown.recap) add(find(first(session.data.previously)), { as: 'previously' }); // a recap tells what happened in this note, not the one before
       const cast = list(session.data.featured).map(find); for (const n of cast.length ? cast : [...linksIn(session.safe)].filter((l) => l.isNote && !l.embed).map((l) => find(l.target))) if (n && !MAIN.has(typeOf(n))) add(n, { as: 'cast' });
     }
     for (const as of ['threat', 'previously']) if ([...entries.values()].filter((e) => e.as === as).length > 1) throw new FatalError(as === 'threat' ? 'Only one note can be the danger.' : 'Only one note can be the last session.');
@@ -557,7 +557,7 @@ export function prepare(sessionPath, { vault, format, shown, names = {} } = {}) 
     const redact = (t) => publicText(t, note.name, true);
     const props = (main ? ['stakes', 'tagline'] : ['hook', 'quote']).flatMap((k) => { const v = readable(redact(loosen(list(note.data[k]).join(' ')))); return v ? [{ kind: k, area: k, parts: [redact(v)] }] : []; });
     const body = paragraphs(redact(loosen(note.open)), MAIN.has(type), redact), has = (area) => body.some((b) => b.area === area && b.parts?.length);
-    const start = why ? null : main ? (has('premise') ? 'premise' : 'player safe') : e.as === 'previously' ? (has('player safe') ? 'player safe' : 'premise') : props.length ? null : 'player safe';
+    const start = why ? null : main && !shown.recap ? (has('premise') ? 'premise' : 'player safe') : main || e.as === 'previously' ? (has('player safe') ? 'player safe' : 'premise') : props.length ? null : 'player safe';
     const chosen = Array.isArray(e?.picked) ? new Set(e.picked) : null; out.lost = 0; const seen = new Set();
     for (const b of [...props, ...body]) {
       if (b.heading) { out.blocks.push({ heading: b.heading }); continue; }
@@ -585,9 +585,10 @@ export function prepare(sessionPath, { vault, format, shown, names = {} } = {}) 
   const s = shown ? describePicked(session, shown.main) : describe(session, SESSION_FIELDS);
   if (shown) for (const [note, e] of entries) if (!e.open) page(note, e);
   s.title ||= s.name;
+  if (shown?.recap) s.recap = true;
   s.date = s.date ? displayDate(s.date) : 'Coming soon';
   if (format) s.format = format;
-  if (s.format && !['oneshot', 'campaign'].includes(s.format.toLowerCase())) {
+  if (s.format && !['oneshot', 'campaign', 'recap'].includes(s.format.toLowerCase())) {
     warnings.push(`Unknown format "${s.format}"; treating it as a campaign session.`);
     s.format = 'campaign';
   }

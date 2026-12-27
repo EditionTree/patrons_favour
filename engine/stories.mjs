@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { shelf } from './shelf.mjs';
 
-export const PEOPLE = ['pc', 'npc', 'location', 'faction'], TYPES = ['session', 'oneshot', 'campaign'];
+export const PEOPLE = ['pc', 'npc', 'location', 'faction'], TYPES = ['session', 'oneshot', 'campaign', 'recap'];
 const MAIN = 'story.md', LAST = 'last.md', PIC = /^pictures\/[a-f0-9]{12}\.(?:png|jpe?g|webp|gif)$/, ID = /^who-[a-f0-9]{8}$/;
 const line = (t, n) => String(t ?? '').replace(/[\s\x00-\x1f\x7f]+/g, ' ').trim().slice(0, n), text = (t, n) => String(t ?? '').replace(/\r\n?|[\v\f\u2028\u2029]/g, '\n').replace(/[\x00-\x08\x0e-\x1f\x7f]/g, '').slice(0, n);
 
@@ -28,7 +28,7 @@ const note = (props, pictures, body) => `---\n${props.filter(Boolean).join('\n')
 /** The notes a story becomes: { file: words }. */
 export function notesFrom(s) {
   const people = s.people.filter((p) => p.name || p.text.trim() || p.pictures.length), foe = people.find((p) => p.danger), out = {};
-  out[MAIN] = note([`type: ${s.type === 'campaign' ? 'campaign' : 'session'}`, s.type === 'oneshot' && 'format: oneshot', s.title && `title: ${quote(s.title)}`, s.date && `date: ${quote(s.date)}`, people.some((p) => !p.danger) && `featured:\n${people.filter((p) => !p.danger).map((p) => `  - "[[${p.id}]]"`).join('\n')}`, foe && `threat: "[[${foe.id}]]"`, s.last.trim() && 'previously: "[[last]]"'], s.pictures, s.text);
+  out[MAIN] = note([`type: ${s.type === 'campaign' ? 'campaign' : 'session'}`, ['oneshot', 'recap'].includes(s.type) && `format: ${s.type}`, s.title && `title: ${quote(s.title)}`, s.date && `date: ${quote(s.date)}`, people.some((p) => !p.danger) && `featured:\n${people.filter((p) => !p.danger).map((p) => `  - "[[${p.id}]]"`).join('\n')}`, foe && `threat: "[[${foe.id}]]"`, s.last.trim() && 'previously: "[[last]]"'], s.pictures, s.text);
   if (s.last.trim()) out[LAST] = note(['type: session'], [], s.last);
   for (const p of people) { const also = p.also.split(',').map((x) => x.trim()).filter(Boolean); out[`${p.id}.md`] = note([`type: ${p.type}`, `secret: ${!p.known || !p.name}`, also.length && `aliases:\n${also.map((x) => `  - ${quote(x)}`).join('\n')}`], p.pictures, p.text); }
   return out;
@@ -53,7 +53,7 @@ export function stories(out) {
     /** Add a picture that has already been checked, and give back what to call it. */
     picture(id, bytes, ext) { const dir = kept.at(id), name = `pictures/${randomBytes(6).toString('hex')}${ext}`; fs.mkdirSync(path.join(dir, 'pictures'), { recursive: true }); fs.writeFileSync(path.join(dir, name), bytes); return name; },
     /** A new story with the same people and pictures, where this one becomes the last session. */
-    next(id) { const from = kept.at(id), s = read(from), dir = fresh(); if (fs.existsSync(path.join(from, 'pictures'))) fs.cpSync(path.join(from, 'pictures'), path.join(dir, 'pictures'), { recursive: true }); return write(dir, { ...s, title: '', date: '', type: s.type === 'oneshot' ? 'session' : s.type, text: '', last: s.type === 'campaign' ? '' : s.text }); },
+    next(id) { const from = kept.at(id), s = read(from), dir = fresh(); if (fs.existsSync(path.join(from, 'pictures'))) fs.cpSync(path.join(from, 'pictures'), path.join(dir, 'pictures'), { recursive: true }); return write(dir, { ...s, title: '', date: '', type: s.type === 'oneshot' ? 'session' : s.type, text: '', last: ['campaign', 'recap'].includes(s.type) ? '' : s.text }); },
     /** The real names of the notes in a folder, if it is one of these stories. */
     names(vault) { const dir = path.resolve(vault); if (path.dirname(dir) !== path.resolve(root)) return undefined; try { return namesIn(read(dir)); } catch { return undefined; } },
   };

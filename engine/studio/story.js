@@ -2,8 +2,8 @@
 import { fromFile } from './toolkit.js';
 import { act, api, fill, h, say } from './ui.js';
 
-const KINDS = [['npc', 'NPC'], ['pc', 'Player character'], ['location', 'Place'], ['faction', 'Group']], SORTS = [['session', 'A session'], ['oneshot', 'A one-shot'], ['campaign', 'A whole campaign']];
-const blank = () => ({ title: '', type: 'session', date: '', text: '', last: '', pictures: [], people: [] });
+const KINDS = [['npc', 'NPC'], ['pc', 'Player character'], ['location', 'Place'], ['faction', 'Group']], SORTS = [['session', 'A session'], ['oneshot', 'A one-shot'], ['campaign', 'A whole campaign'], ['recap', 'A recap']];
+const blank = (type = 'session') => ({ title: '', type, date: '', text: '', last: '', pictures: [], people: [] });
 const select = (options, value, onchange, label) => h('select', { 'aria-label': label, onchange: (e) => onchange(e.target.value) }, options.map(([id, name]) => h('option', { value: id, selected: id === value }, name)));
 
 /**
@@ -41,8 +41,8 @@ export function carry(shown, was, now) {
 }
 
 /** made is a story from the server, or null for a new one. done(result, page) goes on to choosing what players see. */
-export function storyPage({ made, saved, done, leave }) {
-  let id = made?.id ?? null, vault = made?.vault, story = structuredClone(made?.story ?? blank()), timer = null, dirty = false, saving = null, latest = made;
+export function storyPage({ made, type, saved, done, leave }) {
+  let id = made?.id ?? null, vault = made?.vault, story = structuredClone(made?.story ?? blank(type)), timer = null, dirty = false, saving = null, latest = made;
   const status = h('span', { className: 'small quiet', role: 'status' }, made ? 'Saved' : 'Saved on this computer as you type'), people = h('div'), pics = h('div');
   const hasAny = () => story.title.trim() || story.text.trim() || story.last.trim() || story.date.trim() || story.pictures.length || story.people.some((p) => p.name.trim() || p.text.trim() || p.pictures.length);
   /** Save everything typed so far. Typing during a save starts another. */
@@ -99,16 +99,18 @@ export function storyPage({ made, saved, done, leave }) {
   }
   const titleBox = field('Title players will see', story, 'title', { maxLength: 120 }), past = area(story, 'last', { rows: 6, 'aria-label': 'What happened last time' });
   const tale = area(story, 'text', { className: 'tale', 'aria-label': 'Your story', placeholder: 'Six nights running, a bell has tolled from beneath the harbour…', pictures: () => story.pictures });
-  draw();
+  draw(); const when = field('When you play (optional)', story, 'date', { maxLength: 60, placeholder: 'For example: Friday at seven' }), top = h('h2'), before = h('details', { open: Boolean(story.last), style: 'margin-top:14px' }, h('summary', {}, 'What happened last time (optional)'), h('p', { className: 'small quiet' }, 'Add this to make a “Previously on…” recap.'), past, h('div', { className: 'row', style: 'margin-top:10px' }, opener('last', 'Open a file about last time')));
+  /** A recap is about what happened, so it needs only the one box. */
+  function suit() { const recap = story.type === 'recap'; before.hidden = recap && !story.last.trim(); when.firstChild.textContent = recap ? 'Next session (optional)' : 'When you play (optional)'; top.textContent = recap ? 'What happened' : 'Your story'; tale.setAttribute('aria-label', top.textContent); tale.placeholder = recap ? 'The party followed the bell to the harbour, and found the ferry adrift…' : 'Six nights running, a bell has tolled from beneath the harbour…'; } suit();
   const finish = async (to) => {
     if (!story.title.trim()) { page.querySelector('input').focus(); throw new Error('Give your story a title first. Players see it on the last scene.'); }
     if (!story.text.trim() && !story.last.trim() && !story.people.some((p) => p.name.trim() || p.text.trim())) { page.querySelector('textarea').focus(); throw new Error('Write or paste your story first.'); } dirty = true; await save(); await done(latest, to);
   };
   const page = h('div', { className: 'telling', ondragover: (e) => e.preventDefault(), ondrop: (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); const f = e.dataTransfer.files[0]; if (DOC.test(f.name)) act(() => openFile(f))(); else say('Drop pictures onto one of the picture boxes, or a Word or text file here.'); } } }, h('div', { className: 'cols' },
-    h('section', { className: 'panel' }, h('h2', {}, 'Your story'), h('div', { className: 'three' }, titleBox, field('When you play (optional)', story, 'date', { maxLength: 60, placeholder: 'For example: Friday at seven' }), h('label', {}, h('span', {}, 'What it is'), select(SORTS, story.type, (v) => { story.type = v; touch(); }))),
+    h('section', { className: 'panel' }, top, h('div', { className: 'three' }, titleBox, when, h('label', {}, h('span', {}, 'What it is'), select(SORTS, story.type, (v) => { story.type = v; suit(); touch(); }))),
       h('div', { className: 'bring' }, h('p', { className: 'small quiet' }, 'Write or paste it here, or open a Word or text file. Secrets can stay in: nothing is shown to players until you highlight it on the next page.'), opener('text', 'Open a file with your story')),
       tale,
-      h('details', { open: Boolean(story.last), style: 'margin-top:14px' }, h('summary', {}, 'What happened last time (optional)'), h('p', { className: 'small quiet' }, 'Add this to make a “Previously on…” recap.'), past, h('div', { className: 'row', style: 'margin-top:10px' }, opener('last', 'Open a file about last time')))),
+      before),
     h('div', { className: 'side' }, h('section', { className: 'panel' }, people), h('section', { className: 'panel' }, pics))),
   h('div', { className: 'foot' }, h('div', { className: 'row' }, h('button', { onclick: act(async () => { await save(); await leave(); }) }, '← Back'), status), h('button', { className: 'main', onclick: act(() => finish('players')) }, 'Next →')));
   return { page: [page], settle: save, finish, openFile, dirty: () => dirty || Boolean(saving) };
@@ -121,7 +123,7 @@ export function storyList({ start, open }) {
   const button = (text, s, f) => h('button', { className: 'link', 'aria-label': `${text}: ${s.title}`, onclick: act(f) }, text);
   function draw() {
     fill(box, start.stories.length > 0 && [h('h3', { style: 'margin-top:24px' }, 'Stories you\'ve written'), h('ul', { className: 'list' }, start.stories.map((s) => h('li', {}, h('button', { className: 'pick', onclick: act(async () => open(await api(`story?id=${encodeURIComponent(s.id)}`))) }, h('b', {}, s.title), h('span', {}, when(s))), h('div', { className: 'acts' },
-      button('Start the next session', s, async () => { const r = await api('storynext', { id: s.id }); start.stories = r.stories; open(r); say('This has the same people and pictures. The old story is now “What happened last time”.'); }), button('Delete', s, async () => { binOpen = true; took(await api('storyremove', { id: s.id })); say(`Deleted “${s.title}”. You can put it back from the list below.`); })))))],
+      button('Start the next session', s, async () => { const r = await api('storynext', { id: s.id }); start.stories = r.stories; open(r); say(`This has the same people and pictures.${r.story.last ? ' The old story is now “What happened last time”.' : ''}`); }), button('Delete', s, async () => { binOpen = true; took(await api('storyremove', { id: s.id })); say(`Deleted “${s.title}”. You can put it back from the list below.`); })))))],
       start.deletedStories.length > 0 && h('details', { open: binOpen, style: 'margin-top:16px', ontoggle: (e) => { binOpen = e.currentTarget.open; } }, h('summary', {}, `Deleted stories (${start.deletedStories.length})`), h('ul', { className: 'list' }, start.deletedStories.map((s) => h('li', {}, h('b', {}, s.title), h('span', { className: 'small quiet' }, ` · ${when(s)}`), sure === s.id
         ? h('div', { className: 'row' }, h('span', { className: 'small' }, 'Its words and pictures can\'t be brought back.'), h('button', { onclick: act(async () => took(await api('storyforget', { id: s.id }))) }, 'Delete for good'), h('button', { onclick: () => { sure = null; draw(); } }, 'Keep it'))
         : h('div', { className: 'acts' }, button('Put back', s, async () => took(await api('storyrestore', { id: s.id }))), button('Delete for good', s, () => { sure = s.id; draw(); })))))));

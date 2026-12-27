@@ -1,6 +1,6 @@
 // The start page, and the trailer Studio. Vault setup is in vault.js.
 import { cues, SOUNDS } from '/engine/sounds.js';
-import { FREE, loudness, STYLES, TRACKS, VOICES } from '/engine/styles.js';
+import { FREE, loudness, paceFor, STYLES, TRACKS, VOICES } from '/engine/styles.js';
 import { LOOKS, canInk, mist, setLook, setPicture } from '/engine/looks.js';
 import { inkRows, isLabel, readAt } from '/engine/timing.js';
 
@@ -8,6 +8,7 @@ import { chatbotPanel } from './chatbot.js';
 import { connectPage, linkLine, sees } from './connect.js';
 import { die, waiting as loading } from './die.js';
 import { $, act, api, fill, folderPicker, h, say, stars } from './ui.js';
+import { brings, lookList, lookSaver } from './look.js';
 import { playersPage } from './players.js';
 import { trailersPanel } from './trailers.js';
 import { nameOf } from '/engine/drawing.js';
@@ -18,11 +19,11 @@ import { carry, storyList, storyPage } from './story.js';
 import { vaultPage } from './vault.js';
 
 const main = $('#main');
-const S = { start: null, vault: null, notes: null, note: null, shown: null, choice: null, view: null, scene: 0, step: 'home', undo: [], approved: false, job: null, told: [], tab: 'words', landed: false, chat: {}, way: null, story: null, writing: null };
+const S = { start: null, vault: null, notes: null, note: null, shown: null, look: null, recap: false, choice: null, view: null, scene: 0, step: 'home', undo: [], approved: false, job: null, told: [], tab: 'words', landed: false, chat: {}, way: null, story: null, writing: null };
 const B = () => S.view.board, sceneNow = () => B().scenes[S.scene], minutes = (s) => s < 60 ? `${Math.round(s)} seconds` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
 const STEPS = [['note', 'Story'], ['players', 'What players see'], ['style', 'Style'], ['scenes', 'Scenes'], ['make', 'Video'], ['share', 'Share']];
 const trailer = async (v) => { await openVault(v); go('note'); };
-const PAGES = { home: homePage, vault: (at) => vaultPage({ start: S.start, refresh, trailer, at, sort: (v) => go('sort', v) }), sort: (at) => sortPage({ start: S.start, refresh, trailer, at, setup: (v) => go('vault', v) }), connect: () => { api('ready', {}).catch(() => {}); return connectPage({ make: () => go('note') }); }, note: notePage, players: () => playersPage({ vault: S.vault, note: S.note, shown: S.shown, keep: (x) => { S.shown = x; }, typed: Boolean(S.story), next: () => go('style') }), style: stylePage, scenes: scenesPage, make: makePage, share: () => { const p = sharePage({ view: () => S.view, make: async (what) => { const go = api('version', { what }); try { await job(await go, () => p.draw()); } finally { S.view = await api('project'); } }, progress: () => progress(false), running: () => S.job?.state === 'running' ? S.job.kind : null, crop: async (id, side) => adopt(await api('crop', { id, side })), words: async (blob, w) => { S.view = await api(`poster?${new URLSearchParams(w)}`, blob, 'image/jpeg'); } }); return p.nodes; } };
+const PAGES = { home: homePage, vault: (at) => vaultPage({ start: S.start, refresh, trailer, at, sort: (v) => go('sort', v) }), sort: (at) => sortPage({ start: S.start, refresh, trailer, at, setup: (v) => go('vault', v) }), connect: () => { api('ready', {}).catch(() => {}); return connectPage({ make: () => go('note') }); }, note: notePage, players: () => playersPage({ vault: S.vault, note: S.note, shown: S.shown, recap: S.recap, keep: (x) => { S.shown = x; }, typed: Boolean(S.story), next: () => go('style') }), style: stylePage, scenes: scenesPage, make: makePage, share: () => { const p = sharePage({ view: () => S.view, make: async (what) => { const go = api('version', { what }); try { await job(await go, () => p.draw()); } finally { S.view = await api('project'); } }, progress: () => progress(false), running: () => S.job?.state === 'running' ? S.job.kind : null, crop: async (id, side) => adopt(await api('crop', { id, side })), words: async (blob, w) => { S.view = await api(`poster?${new URLSearchParams(w)}`, blob, 'image/jpeg'); } }); return p.nodes; } };
 function go(step, at) {
   const early = step === 'share' && (!S.view?.video || S.view.video.stale); if (early) step = 'make';
   silence(); if (step !== 'note') S.writing = null; say(early ? 'You have changed the trailer. Make it again first.' : ''); S.step = step; const trailer = STEPS.some(([id]) => id === step); $('#where').textContent = trailer ? '' : { vault: 'Set up a vault', sort: 'Sort your notes', connect: 'Connect your AI' }[step] ?? ''; $('#home').hidden = step === 'home';
@@ -30,7 +31,9 @@ function go(step, at) {
   const page = PAGES[step](at); document.body.classList.toggle('editing', step === 'scenes' || step === 'players' || (step === 'note' && Boolean(S.writing))); document.body.classList.toggle('front', step === 'home'); main.replaceChildren(...page); window.scrollTo(0, 0);
 }
 const refresh = async () => { S.start = await api('start'); };
-async function openVault(path) { S.way = 'vault'; if (S.story) { S.story = S.note = S.shown = null; } const r = await api(`notes?vault=${encodeURIComponent(path)}`); S.vault = r.vault; S.notes = r.notes; }
+async function openVault(path) { S.way = 'vault'; if (S.story) { S.story = S.note = S.shown = null; } const r = await api(`notes?vault=${encodeURIComponent(path)}`); S.vault = r.vault; S.notes = r.notes; S.look = r.look; }
+/** Start from what suits the note, or from the look this vault or story used last. */
+function fitting(note, look) { const l = S.start.looks.find((x) => x.id === look); return { ...note.suggest, ...(S.recap ? { template: 'recap', length: 30, pace: paceFor(note.suggest.mood, 'recap') } : {}), look: l?.id ?? null, ...(l ? { mood: l.mood, pace: l.pace, voice: l.voice } : {}) }; }
 $('#home').addEventListener('click', act(async () => { await settle(); await refresh(); go('home'); }));
 
 // -------------------------------------------------------------------- start
@@ -51,10 +54,10 @@ function homePage() {
 
 // ----------------------------------------------------------------- 1. story
 /** Write a story, or carry on with one. made is null for a new one. */
-function write(made) {
+function write(made, type) {
   if (made && S.story?.id !== made.id) { S.story = S.vault = S.note = S.shown = null; }
-  S.writing = storyPage({ made, saved: (r) => { S.start.stories = r.stories; }, leave: () => { S.writing = null; go('note'); }, done: (r, to) => {
-    S.shown = S.story?.id === r.id ? carry(S.shown, S.story.told, r.story) : null; const again = S.story?.id === r.id && S.story.told.type === r.story.type; S.story = { id: r.id, told: r.story }; S.vault = r.vault; S.notes = null; S.note = r.note; if (!again || !S.choice) S.choice = { ...r.note.suggest }; go(S.shown ? to : 'players');
+  S.writing = storyPage({ made, type, saved: (r) => { S.start.stories = r.stories; }, leave: () => { S.writing = null; go('note'); }, done: (r, to) => {
+    S.shown = S.story?.id === r.id ? carry(S.shown, S.story.told, r.story) : null; const again = S.story?.id === r.id && S.story.told.type === r.story.type; S.story = { id: r.id, told: r.story }; S.vault = r.vault; S.notes = null; S.note = r.note; S.recap = r.story.type === 'recap'; if (!again || !S.choice) S.choice = fitting(r.note, r.look); go(S.shown ? to : 'players');
   } }); go('note');
 }
 function notePage() {
@@ -63,14 +66,17 @@ function notePage() {
   const recent = S.start.vaults.filter((v) => v !== S.vault);
   const box = h('div'), open = async (p) => { await openVault(p); pick.box.value = S.vault; pick.close(); list(); };
   const pick = folderPicker({ label: 'Vault folder', value: vaultNow, want: 'vault', onpick: (p, typing) => typing ? null : open(p), extra: h('button', { className: 'main', onclick: act(() => open(pick.box.value)) }, 'Open vault') });
+  const use = (n, recap) => { if (S.note?.path !== n.path || S.recap !== recap) S.shown = null; S.note = n; S.recap = recap; S.choice = fitting(n, S.look); go('players'); };
   function list() {
     if (!S.notes) return box.replaceChildren();
-    box.replaceChildren(h('h2', {}, 'What is the trailer about?'), S.notes.length ? h('ul', { className: 'list' }, S.notes.map((n) => h('li', {}, h('button', { className: 'pick', disabled: Boolean(n.blocked), onclick: () => { if (S.note?.path !== n.path) S.shown = null; S.note = n; S.choice = { ...n.suggest }; go('players'); } }, h('b', {}, n.title ? `${n.title} (${n.name})` : n.name), h('span', {}, n.blocked ?? [n.type === 'campaign' ? 'Whole campaign' : 'Session', n.date].filter(Boolean).join(' · ')))))) : [h('p', {}, 'No session or campaign notes yet. If this vault has imported notes, say which ones are sessions first.'), h('button', { onclick: () => go('sort', S.vault) }, 'Sort my notes')]);
+    box.replaceChildren(h('h2', {}, S.way === 'recap' ? 'Which session do you want to recap?' : 'What is the trailer about?'), (S.way === 'recap' ? S.notes.filter((n) => n.type === 'session') : S.notes).length ? h('ul', { className: 'list' }, S.notes.filter((n) => S.way !== 'recap' || n.type === 'session').map((n) => h('li', {}, h('button', { className: 'pick', disabled: Boolean(n.blocked), onclick: () => use(n, S.way === 'recap') }, h('b', {}, n.title ? `${n.title} (${n.name})` : n.name), h('span', {}, n.blocked ?? [n.type === 'campaign' ? 'Whole campaign' : 'Session', n.date].filter(Boolean).join(' · ')))))) : [h('p', {}, 'No session or campaign notes yet. If this vault has imported notes, say which ones are sessions first.'), h('button', { onclick: () => go('sort', S.vault) }, 'Sort my notes')]);
   }
   list();
+  /** Vault owners can recap a session note straight away. */
+  const fromNotes = () => { const last = S.start.vaults[0] ?? (S.start.example || null); return S.notes && S.vault && !S.story ? h('div', { style: 'margin-top:24px' }, box) : last && h('p', { className: 'small', style: 'margin-top:14px' }, 'Or ', h('button', { className: 'link', onclick: act(async () => { await openVault(last); S.way = 'recap'; go('note'); }) }, S.start.vaults.length ? 'choose a session from your vault' : 'try it with the example vault')); };
   return [!S.start.ffmpeg && h('div', { className: 'panel' }, h('h3', { className: 'bad' }, 'FFmpeg is missing'), h('p', {}, 'You can write and preview a trailer, but not make the video or use a voice. Install FFmpeg from ffmpeg.org/download.html, then start Patron\'s Favour again.')), h('div', { className: 'start' },
-    h('section', { className: 'panel' }, h('h2', {}, 'Where is your story?'), h('div', { className: 'ways' }, [['write', 'Write, paste or open it', 'Type it, copy it from anywhere, or open a Word or text file.'], ['vault', 'Use my Obsidian vault', 'Choose a session or campaign note you already have.']].map(([id, label, about]) => h('button', { 'aria-pressed': String(S.way === id), onclick: () => { S.way = id; go('note'); } }, h('b', {}, label), h('span', { className: 'small quiet' }, about)))),
-      S.way === 'write' ? [h('div', { className: 'row' }, h('button', { className: 'main', onclick: () => write(null) }, S.start.stories.length ? 'Write a new one' : 'Start writing'), fromFile('Open a file', '.docx,.txt,.md,.markdown', async (f) => { write(null); try { await S.writing.openFile(f); } catch (e) { S.writing = null; go('note'); throw e; } })), storyList({ start: S.start, open: write })] : [h('p', { className: 'quiet' }, 'Making a trailer only reads your vault. It never changes a note, and your notes stay on this computer.'),
+    h('section', { className: 'panel' }, h('h2', {}, 'Where is your story?'), h('div', { className: 'ways' }, [['write', 'Write, paste or open it', 'Type it, copy it from anywhere, or open a Word or text file.'], ['vault', 'Use my Obsidian vault', 'Choose a session or campaign note you already have.'], ['recap', 'Recap last session', 'A quick “Previously on…” from what happened.']].map(([id, label, about]) => h('button', { 'aria-pressed': String(S.way === id), onclick: () => { S.way = id; go('note'); } }, h('b', {}, label), h('span', { className: 'small quiet' }, about)))),
+      S.way !== 'vault' ? [S.way === 'recap' && h('p', { className: 'quiet' }, 'Paste your write-up of the session, or open it. You then highlight the moments your players should remember.'), h('div', { className: 'row' }, h('button', { className: 'main', onclick: () => write(null, S.way === 'recap' ? 'recap' : undefined) }, S.way === 'recap' ? 'Write or paste what happened' : S.start.stories.length ? 'Write a new one' : 'Start writing'), fromFile('Open a file', '.docx,.txt,.md,.markdown', async (f) => { write(null, S.way === 'recap' ? 'recap' : undefined); try { await S.writing.openFile(f); } catch (e) { S.writing = null; go('note'); throw e; } })), S.way === 'recap' && fromNotes(), storyList({ start: S.start, open: write })] : [h('p', { className: 'quiet' }, 'Making a trailer only reads your vault. It never changes a note, and your notes stay on this computer.'),
       pick.row, pick.browse, recent.length > 0 && h('p', { className: 'small', style: 'margin-top:12px' }, 'Recent: ', recent.map((v) => [h('button', { className: 'link', onclick: act(() => open(v)) }, v), h('br')])), S.start.example && !S.notes && h('p', { className: 'small', style: 'margin-top:12px' }, 'New here? ', h('button', { className: 'link', onclick: act(() => open(S.start.example)) }, 'Try it with the example vault')), h('div', { style: 'margin-top:24px' }, box)]),
     trailersPanel({ start: S.start, settle, open: async (id) => { adopt(await api('open', { id })); S.told = []; S.undo = []; S.scene = 0; S.approved = false; go('scenes'); }, closed: () => { S.view = null; S.undo = []; S.told = []; go('note'); } }))].filter(Boolean);
 }
@@ -89,12 +95,14 @@ const listen = (mood) => sound(`/engine/music/${STYLES[mood].tracks[0]}.mp3`, .7
 const speakSample = (voice) => VOICES[voice]?.spec ? sound(`/engine/samples/${voice}.mp3`, 1) : say('Choose one of the computer voices to hear it.');
 function stylePage() {
   const o = S.start, c = S.choice, n = S.note, set = (k) => (v) => { c[k] = k === 'length' ? Number(v) || null : v; if (k === 'mood' || k === 'voice') silence(); };
-  return [h('section', { className: 'panel' }, h('h2', {}, n.title || n.name), h('p', { className: 'quiet' }, `These are suggestions based on your ${S.story ? 'story' : 'note'}. Change any of them, or go straight to the draft.`),
+  const saved = o.looks.find((l) => l.id === c.look), pick = (id) => { const l = o.looks.find((x) => x.id === id), best = fitting(n, null); silence(); Object.assign(c, l ? { look: l.id, mood: l.mood, pace: l.pace, voice: l.voice } : { look: null, mood: best.mood, pace: best.pace, voice: best.voice }); go('style'); };
+  return [h('section', { className: 'panel' }, h('h2', {}, n.title || n.name), h('p', { className: 'quiet' }, `These ${saved ? `come from “${saved.name}”, the look you saved` : `are suggestions based on your ${S.story ? 'story' : 'note'}`}. Change any of them, or go straight to the draft.`),
+    o.looks.length > 0 && h('div', { className: 'looks' }, choose('Campaign look', [{ id: '', label: 'None', about: 'Start fresh, with a mood that suits the story' }, ...o.looks.map((l) => ({ id: l.id, label: l.name, about: brings(l) }))], c.look ?? '', pick)),
     h('div', { className: 'choices' },
-      choose('Type', o.templates.filter((t) => t.id !== 'recap' || S.shown?.recap).map((t) => (t)), c.template, set('template')), choose('Mood', o.moods, c.mood, set('mood')), choose('Pace', o.paces, c.pace, set('pace')),
+      choose('Type', o.templates.filter((t) => t.id !== 'recap' || S.shown?.recap || n.type === 'session').map((t) => (t)), c.template, set('template')), choose('Mood', o.moods, c.mood, set('mood')), choose('Pace', o.paces, c.pace, set('pace')),
       choose('Length', [...o.lengths.map((l) => ({ id: l, label: `About ${l} seconds`, about: 'Uses as much of what you highlighted as fits' })), { id: 0, label: 'Whatever it needs', about: 'Uses everything you highlighted' }], c.length ?? 0, set('length')), choose('Voice', o.voices, c.voice, set('voice'))),
-    !S.shown?.recap && n.type === 'session' && h('p', { className: 'small quiet' }, `To make a "Previously on…" recap, go back to ${S.story ? '"Story" and add what happened last time, then' : '"What players see", add your last session and'} highlight what happened.`),
-    h('div', { className: 'row' }, h('button', { className: 'main', onclick: act(async () => { const r = await api('new', { vault: S.vault, note: n.path, shown: S.shown.send, ...c }); S.told = [...r.notes.map((t) => t.replace(/Do not use.*$/, 'Lines with a hidden name were left out.')), ...(r.short ? ['What you highlighted isn\'t enough to fill the length you asked for. Go back to "What players see" and highlight more, or add more people and places.'] : [])]; S.withheld = r.withheld; adopt(r); S.undo = []; S.scene = 0; S.approved = false; S.start = await api('start'); go('scenes'); }) }, 'Write the first draft'), h('button', { onclick: () => listen(c.mood) }, 'Hear the music'), h('button', { onclick: () => speakSample(c.voice) }, 'Hear the voice')))];
+    !S.recap && !S.shown?.recap && n.type === 'session' && h('p', { className: 'small quiet' }, `“Previously on…” recaps what you highlighted here. To recap the session before this one and then lead into it, go back to ${S.story ? '“Story” and add what happened last time' : '“What players see” and add your last session'}.`),
+    h('div', { className: 'row' }, h('button', { className: 'main', onclick: act(async () => { const r = await api('new', { vault: S.vault, note: n.path, shown: S.shown.send, ...c }); S.told = [...r.notes.map((t) => t.replace(/Do not use.*$/, 'Lines with a hidden name were left out.')), ...(r.short ? ['What you highlighted isn\'t enough to fill the length you asked for. Go back to "What players see" and highlight more, or add more people and places.'] : [])]; S.withheld = r.withheld; adopt(r); S.undo = []; S.scene = 0; S.approved = false; S.start = await api('start'); go('scenes'); }) }, 'Write the first draft'), h('button', { onclick: () => listen(c.mood) }, 'Hear the music'), h('button', { onclick: () => speakSample(c.voice) }, 'Hear the voice')), lookList({ start: o, changed: () => { if (!o.looks.some((l) => l.id === c.look)) c.look = null; go('style'); } }))];
 }
 
 // ---------------------------------------------------------------- 3. scenes
@@ -158,10 +166,11 @@ function scenesPage() {
   const told = S.told.length > 0 && h('details', { className: 'panel', open: true }, h('summary', {}, 'About this draft'), S.told.map((t) => h('p', { className: 'small' }, t)), h('button', { className: 'link', onclick: () => { S.told = []; go('scenes'); } }, 'Dismiss'));
   const page = [h('div', { className: 'editor' }, h('div', { className: 'desk' }, desk.list,
     h('div', { className: 'middle' }, h('div', { className: 'stage' }, stage, wait), h('div', { className: 'row controls' }, desk.play, desk.all, desk.time, desk.now, desk.undo), desk.has,
-      h('section', { className: 'panel' }, h('h3', {}, 'Whole trailer'), desk.style, desk.voice), desk.ai, told),
+      h('section', { className: 'panel' }, h('h3', {}, 'Whole trailer'), desk.style, desk.voice, keepLook()), desk.ai, told),
     h('div', { className: 'side' }, desk.editor, desk.more)), h('div', { className: 'foot' }, desk.facts, h('button', { className: 'main', onclick: act(async () => { await settle(); go('make'); }) }, 'Next →')))];
   paint(); facts(); return page;
 }
+const keepLook = () => lookSaver({ before: settle, took: (looks) => { S.start.looks = looks; } });
 /** Mood, pace, voice, music and lettering, for the whole trailer. */
 function styleBar() {
   const o = S.start, b = B(), open = desk.style.querySelector('details')?.open ?? true, same = (label) => ({ id: '', label: `Same as mood (${label})` });
@@ -290,7 +299,7 @@ let makeBox;
 function makePage() {
   const v = S.view, all = v.board.scenes.flatMap((s) => s.effect === 'title' ? [[s.title, s.subtitle, s.date].filter(Boolean).join(' / ')] : [...(s.captions ?? [])].sort((a, b) => isLabel(b) - isLabel(a)).map((c) => c.text.replace(/\n/g, ' '))), show = (name, title) => { const box = h('details', { ontoggle: act(async () => { if (box.open && !box.querySelector('pre')) box.append(h('pre', {}, (await api(name)).text)); }) }, h('summary', {}, title)); return box; };
   makeBox = h('section', { className: 'panel fine' }); making();
-  return [h('div', { className: 'halves' }, h('section', { className: 'panel' }, h('h2', {}, 'Check it for spoilers'), h('p', { className: 'quiet' }, 'These are all the words your players will see.'), h('ol', { className: 'script' }, all.map((t) => h('li', {}, t))), show('source', 'Everything the draft was allowed to know'), show('held', 'What was held back from your note (contains spoilers)')), makeBox)];
+  return [h('div', { className: 'halves' }, h('section', { className: 'panel' }, h('h2', {}, 'Check it for spoilers'), h('p', { className: 'quiet' }, 'These are all the words your players will see.'), h('ol', { className: 'script' }, all.map((t) => h('li', {}, t))), show('source', 'Everything the draft was allowed to know'), show('held', 'What was held back from your note (contains spoilers)')), h('div', {}, makeBox, h('section', { className: 'panel' }, keepLook())))];
 }
 function making() {
   if (S.step !== 'make') return; const v = S.view, busy = S.job?.state === 'running', kind = S.job?.kind, needVoice = v.speak > 0;

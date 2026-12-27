@@ -11,7 +11,7 @@ Properties go in the note's frontmatter. Only `type` is required, plus `type: se
 | `featured` | session | quoted links to the cast and places to show | guessed from links under Premise and Trailer beats, with a warning |
 | `title` | session | title card | the note's name |
 | `date` | session | end card, as `YYYY-MM-DD` | "Coming soon" |
-| `format` | session | `oneshot` or `campaign` | `campaign` |
+| `format` | session | `oneshot`, `recap` or `campaign` | `campaign` |
 | `threat` | session | link to the antagonist | no named threat |
 | `stakes` | session | what is lost if the party fails | written from the player-safe text |
 | `tagline` | session | last line before the title | written from the player-safe text |
