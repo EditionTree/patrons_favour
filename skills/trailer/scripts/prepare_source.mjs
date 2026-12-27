@@ -358,8 +358,10 @@ function paragraphs(text, isSession, redact) {
  * "hook|…" and so on, and pictures lists files. What is left out of an entry is suggested from the note, and
  * an entry without unlocked: true is never opened if its note is secret. The result's pages describe
  * every note in full, for the GM alone.
+ *
+ * names gives the real name of a note whose file is called something else, by its path in the vault.
  */
-export function prepare(sessionPath, { vault, format, shown } = {}) {
+export function prepare(sessionPath, { vault, format, shown, names = {} } = {}) {
   if (!fs.existsSync(sessionPath)) throw new FatalError(`No such note: ${sessionPath}`);
   const sessionReal = fs.realpathSync(sessionPath);
   const rootGuess = vault ?? findVault(path.dirname(sessionReal));
@@ -377,7 +379,7 @@ export function prepare(sessionPath, { vault, format, shown } = {}) {
   const notes = new Map();
   for (const file of noteFiles) {
     const parsed = parseNote(fs.readFileSync(path.join(root, file), 'utf8'));
-    notes.set(file, { file, name: nameOf(file), ...parsed, secret: secretReason(parsed, parsed.body) });
+    notes.set(file, { file, name: Object.hasOwn(names, file) ? names[file] : nameOf(file), ...parsed, secret: secretReason(parsed, parsed.body) });
   }
   const session = notes.get(sessionFile);
   if (session.error) throw new FatalError(`The session note's properties can't be read: ${session.error}.`);

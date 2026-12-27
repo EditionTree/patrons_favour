@@ -101,6 +101,8 @@ Times are seconds from the start of the scene. Positions are in pixels of your p
 
 `"transition"` at the top of the storyboard sets how every scene becomes the next: `fade` (through black, the default), `blend`, `cut` or `mist`. On a scene, it sets how that one arrives.
 
+`"calm": true` at the top reduces flashing: lightning, candles and drawn effects change slowly and softly. `check` warns about a scene that flashes more than three times in a second.
+
 ### Props
 
 ```json

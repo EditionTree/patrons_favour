@@ -7,7 +7,7 @@
 These outrank everything else.
 
 - Session notes are written for the GM. Treat anything not marked for players as secret.
-- When making a trailer, work only from `player-safe-source.md`. Don't read the vault or `gm-report.md`.
+- When making a trailer, work only from `player-safe-source.md`. Don't read the vault, `Stories` or `gm-report.md`.
 - If the filter is unsure about something, it must hide it. Any change to the filter needs a test that tries to leak a secret.
 - Don't commit real session notes, or trailers made from them, unless the GM asks. `examples/` is invented.
 - In the Studio, the GM picks what players see (`shown` in `prepare_source.mjs`, page in `engine/studio/players.js`). Only text that has been through the filter may be offered. A secret note opens only with `unlocked: true`, for that trailer alone, with nothing picked and its name hidden. That is the GM's decision, and the only exception to "skip secret notes". `tests/players.test.mjs` tries to leak through it; add to it with any change.
@@ -34,6 +34,8 @@ These outrank everything else.
 - Props live in `engine/props.js`, sounds in `engine/sounds.js` (made by `scripts/make_audio.py`) and music that needs no credit in `scripts/make_music.py`. New ones must be made here or CC0, and no official D&D art. `tests/toolkit.test.mjs` covers them and the transitions.
 - This repository is public. Never commit a GM's real notes, trailers, names or email address, a link to an AI session, or a path from someone's own computer. `tests/privacy.test.mjs` looks for these in every file.
 - `engine/chatbot.mjs` serves chatbots that can't connect: a prompt to copy, and a reader for the pasted answer. It is built from `TOOLS` and `RULES` in `engine/ai.mjs` and makes changes only through `answer()`, so a new tool or limit goes there. `tests/chatbot.test.mjs` covers it.
+- Stories written in the app are kept by `engine/stories.mjs` in `Stories`, beside the trailers. `story.json` holds what was typed; the notes beside it are made from it each time, so the one spoiler filter reads everything. Files have plain names such as `who-1a2b3c4d.md`, and `names` tells the filter what each is really called. A name is secret unless `known` is true. `engine/studio/story.js` is the page. `tests/stories.test.mjs` tries to leak through it.
+- Flashing light is a health risk. `flashes()` in `engine/drawing.js` counts it, `check()` warns above three a second, and `board.calm` (**Reduce flashing**) slows every change of light. A ready-made effect must stay within three a second, and anything new that flickers must obey `LOOK.calm`.
 - Drawn effects are plain data: `engine/drawing.js` says what one may hold, checks it and works out the movement, `engine/drawing-art.js` draws it, and `engine/ready.js` holds the ones that come with the app. Never run code from one, and keep everything a function of time so any frame can be drawn alone. `check()` and the AI's `draw_effect` use the same rules. `tests/drawing.test.mjs` covers them.
 - The page file `engine/page.js` draws both the preview and the video, so they always match.
 - The app's look is in `engine/studio/studio.css`: plum, gold and cream from the logo, a leather texture that is fainter on working pages, and the logo's star. Anything that takes a while shows the rolling d20 from `engine/studio/die.js`. The patron speaks only on the start page and when a trailer is ready. Everything else is plain English.

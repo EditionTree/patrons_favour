@@ -16,10 +16,11 @@ import { promptFor, useAnswer } from './chatbot.mjs';
 import { flashes } from './drawing.js';
 import { extension, settings } from './extension.mjs';
 import { merge } from './merge.mjs';
-import { create, restyle, suggest, TEMPLATES } from './new.mjs';
+import { create, pictureSize, restyle, suggest, TEMPLATES } from './new.mjs';
 import { OWN, score, SHORTEST } from './score.mjs';
 import { shelf } from './shelf.mjs';
 import { lastSort, listNotes, readNote, sortNotes, undoSort } from './sort.mjs';
+import { empty, stories, tidy } from './stories.mjs';
 import { check, ENGINE, inside, NEEDS, prepare, SFX } from './storyboard.mjs';
 import { ENDS, FLOWS, FONTS, LENGTHS, PACES, STYLES, TRANSITIONS, VOICES } from './styles.js';
 import { timed } from './timing.js';
@@ -78,7 +79,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
   let rev = 0; const past = new Map(), mark = (b) => { past.set(++rev, { project, text: JSON.stringify(b) }); if (past.size > 80) past.delete(past.keys().next().value); return rev; };
   // The trailer an AI may work on, the key it uses, and the changes it has made. All gone when the program closes.
   let shared = null, pass = null, aiChanges = [], greeted = null;
-  const token = randomBytes(24).toString('hex'), prefs = path.join(out, 'studio.json'), made = shelf(out), sending = new Set(); let project = null, job = null;
+  const token = randomBytes(24).toString('hex'), prefs = path.join(out, 'studio.json'), made = shelf(out), written = stories(out), sending = new Set(); let project = null, job = null;
   const lengths = new Map();
   /** Seconds of sound in a recording. Browser recordings don't say, so it is decoded and counted. */
   const seconds = (root, file) => { const f = inside(root, file); if (!f) return 0; const key = `${f}|${fs.statSync(f).mtimeMs}`; if (!lengths.has(key)) { try { lengths.set(key, ffmpeg(['-i', f, '-vn', '-ac', '1', '-ar', '8000', '-f', 'f32le', '-']).length / 32000); } catch { lengths.set(key, 0); } } return lengths.get(key); };
@@ -161,14 +162,18 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
   const NAMES = { intro: 'Session intro', recap: 'Previously on…', promo: 'Campaign promo', oneshot: 'One-shot teaser' };
 
   const opened = () => { mark(board()); };
+  /** A story someone typed, with what the next page needs to start from it. */
+  const told = ({ id, vault, note, story }) => { const n = notesIn(vault).find((x) => x.path === note); return { id, vault, story, note: { ...n, name: story.title || 'Your story' }, stories: written.list() }; };
+  const IMAGE = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
   const GET = {
-    start: () => ({ templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: NAMES[id], about: t.about })), moods: options(STYLES).map((m) => ({ ...m, font: STYLES[m.id].font })), paces: options(PACES), voices: options(VOICES), fonts: options(FONTS), flows: options(FLOWS), transitions: options(TRANSITIONS), ends: options(ENDS), lengths: LENGTHS, needs: NEEDS, vaults: (readJson(prefs, {}).vaults ?? []).filter((v) => fs.existsSync(v)), projects: projects(), deleted: made.deleted(), out, documents: documents(), example: fs.existsSync(EXAMPLE) ? EXAMPLE : null, slash: path.sep, ffmpeg: hasFfmpeg(), narrator: narrator.installed() }),
+    story: (q) => told(written.open(q.get('id'))),
+    start: () => ({ templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: NAMES[id], about: t.about })), moods: options(STYLES).map((m) => ({ ...m, font: STYLES[m.id].font })), paces: options(PACES), voices: options(VOICES), fonts: options(FONTS), flows: options(FLOWS), transitions: options(TRANSITIONS), ends: options(ENDS), lengths: LENGTHS, needs: NEEDS, vaults: (readJson(prefs, {}).vaults ?? []).filter((v) => fs.existsSync(v)), projects: projects(), deleted: made.deleted(), stories: written.list(), deletedStories: written.deleted(), out, documents: documents(), example: fs.existsSync(EXAMPLE) ? EXAMPLE : null, slash: path.sep, ffmpeg: hasFfmpeg(), narrator: narrator.installed() }),
     folder: (q) => { const f = folder(q.get('path')); const drives = process.platform === 'win32' && path.dirname(f) === f ? 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((d) => `${d}:\\`).filter((d) => fs.existsSync(d) && d !== f) : []; let list; try { list = fs.readdirSync(f, { withFileTypes: true }); } catch { throw new Refused(`This computer won't let me look in ${f}.`); } return { path: f, up: path.dirname(f) === f ? null : path.dirname(f), vault: fs.existsSync(path.join(f, '.obsidian')), folders: [...drives.map((d) => ({ name: d, path: d, vault: false })), ...list.filter((e) => e.isDirectory() && !/^[.$]/.test(e.name)).map((e) => ({ name: e.name, path: path.join(f, e.name), vault: fs.existsSync(path.join(f, e.name, '.obsidian')) }))].sort((a, b) => b.vault - a.vault || a.name.localeCompare(b.name)) }; },
     notes: (q) => { const v = vaultAt(q.get('vault')); if (path.relative(EXAMPLE, v)) remember(v); return { vault: v, notes: notesIn(v) }; },
     plan: (q) => { const v = vaultAt(q.get('vault')); return { vault: v, files: dashboard(v, { title: titled(q.get('title')), dry: true }) }; },
     sort: (q) => { const v = mine(q.get('vault')); remember(v); return { vault: v, notes: listNotes(v), undo: lastSort(v, backups), dashboard: fs.existsSync(path.join(v, CANVAS)) }; },
     read: (q) => readNote(vaultAt(q.get('vault')), q.get('note')),
-    people: (q) => { const v = vaultAt(q.get('vault')); return { notes: listNotes(v).map(({ note, name, folder: at, type }) => ({ note, name, folder: at, type })) }; },
+    people: (q) => { const v = vaultAt(q.get('vault')); return { notes: listNotes(v).map(({ note, name, folder: at, type }) => ({ note, name: written.names(v)?.[note] ?? name, folder: at, type })) }; },
     project: () => (need(), view()), job: status,
     /** Whether an AI app is connected, and what one needs to know to connect. */
     link: () => ({ client: client(), settings: settings(keys) }),
@@ -176,6 +181,12 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
     held: () => ({ text: fs.readFileSync(path.join(need(), 'gm-report.md'), 'utf8') }),
   };
   const POST = {
+    story: (_, body) => { if (!body.id && empty(tidy(body.story))) throw new Refused('Write something first.'); return told(writing(out, () => written.save(body.id ?? null, body.story))); },
+    storypicture: (q, _, raw, type) => { const ext = IMAGE[type]; if (!ext || !raw?.length || !pictureSize(raw)?.every((n) => n > 0)) throw new Refused('Use a JPG, PNG, WebP or GIF picture.'); return { picture: writing(out, () => written.picture(q.get('id'), raw, ext)) }; },
+    storynext: (_, body) => told(writing(out, () => written.next(body.id))),
+    storyremove: async (_, body) => { const id = await written.remove(body.id); return { id, stories: written.list(), deletedStories: written.deleted() }; },
+    storyrestore: async (_, body) => { const id = await written.restore(body.id); return { id, stories: written.list(), deletedStories: written.deleted() }; },
+    storyforget: async (_, body) => { await written.forget(body.id); return { stories: written.list(), deletedStories: written.deleted() }; },
     vault: (_, body) => {
       const title = titled(body.title), name = String(body.name ?? '').trim(), bad = badName(name); if (!title) throw new Refused('Give your campaign a name.'); if (bad) throw new Refused(bad); if (!String(body.parent ?? '').trim()) throw new Refused('Choose where to keep the vault.');
       const parent = folder(body.parent), dir = path.join(parent, name), around = vaultAround(parent); if (around) throw new Refused(`That is inside another vault, ${around}. Choose a folder outside it.`);
@@ -189,14 +200,14 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
     players: (_, body) => {
       const v = vaultAt(body.vault), note = listed(v, body.note), at = path.relative(v, note.path).split(path.sep).join('/'), real = fs.realpathSync(v);
       const was = body.shown ? null : projects().map((p) => readJson(path.join(out, p.id, 'player-view.json'), null)).find((x) => x?.vault === real && x.note === at)?.shown;
-      const see = (shown) => { const { pages, mentions } = filter(note.path, { vault: v, shown }); return { pages, mentions }; };
+      const see = (shown) => { const { pages, mentions } = filter(note.path, { vault: v, shown, names: written.names(v) }); return { pages, mentions }; };
       if (was) try { return { ...see(was), again: true }; } catch { /* the notes have changed too much */ } return see(choice(body.shown));
     },
     new: (_, body) => {
       const v = folder(body.vault), note = listed(v, body.note), shown = body.shown ? choice(body.shown) : undefined;
-      const title = filter(note.path, { vault: v, shown }).source.session.title, base = `${title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'trailer'}-${body.template ?? note.suggest.template}`;
+      const names = written.names(v), title = filter(note.path, { vault: v, shown, names }).source.session.title, base = `${title.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'trailer'}-${body.template ?? note.suggest.template}`;
       const dir = made.free(base);
-      const r = create(note.path, { vault: v, out: dir, template: body.template, mood: body.mood, pace: body.pace, length: body.length ?? undefined, voice: body.voice ?? 'none', shown }); project = r.dir; aiChanges = []; opened(); return { ...view(), notes: [...r.problems, ...r.warnings], short: Boolean(body.length && r.project.seconds < body.length * .8), withheld: r.withheld };
+      const r = create(note.path, { vault: v, out: dir, template: body.template, mood: body.mood, pace: body.pace, length: body.length ?? undefined, voice: body.voice ?? 'none', shown, names }); project = r.dir; aiChanges = []; opened(); return { ...view(), notes: [...r.problems, ...r.warnings], short: Boolean(body.length && r.project.seconds < body.length * .8), withheld: r.withheld };
     },
     open: (_, body) => { const p = projects().find((x) => x.id === body.id); if (!p) throw new Refused('That trailer isn\'t there any more.', 404); const next = path.join(out, p.id); if (next !== project) aiChanges = []; project = next; opened(); return view(); },
     rename: (_, body) => { made.rename(body.id, body.name); return { projects: projects() }; },
@@ -219,7 +230,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
       if (raw) { const ext = HEARD[type]; if (!ext) throw new Refused('That isn\'t a kind of recording I can use. Try WAV, MP3 or M4A.'); const name = `voice/mine-${randomBytes(6).toString('hex')}${ext}`; fs.mkdirSync(path.join(project, 'voice'), { recursive: true }); fs.writeFileSync(path.join(project, name), raw); if (seconds(project, name) < .2) { fs.rmSync(path.join(project, name)); throw new Refused('That recording is empty. Check the microphone and try again.'); } c.voice = name; c.recorded = c.text; } else { delete c.voice; delete c.recorded; }
       return save({ board: b, changed: [s.id] });
     },
-    picture: (q, _, raw, type) => { need(); const ext = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' }[type]; if (!ext || !raw?.length) throw new Refused('Use a JPG, PNG, WebP or GIF picture.'); const name = `images/mine-${randomBytes(5).toString('hex')}${ext}`; fs.mkdirSync(path.join(project, 'images'), { recursive: true }); fs.writeFileSync(path.join(project, name), raw); return { picture: name, pictures: pictures() }; },
+    picture: (q, _, raw, type) => { need(); const ext = IMAGE[type]; if (!ext || !raw?.length) throw new Refused('Use a JPG, PNG, WebP or GIF picture.'); const name = `images/mine-${randomBytes(5).toString('hex')}${ext}`; fs.mkdirSync(path.join(project, 'images'), { recursive: true }); fs.writeFileSync(path.join(project, name), raw); return { picture: name, pictures: pictures() }; },
     sound: (q, _, raw, type) => { need(); const ext = HEARD[type]; if (!ext || !raw?.length) throw new Refused('Use a WAV, MP3, M4A, OGG or FLAC sound.'); const name = `sounds/mine-${randomBytes(5).toString('hex')}${ext}`; fs.mkdirSync(path.join(project, 'sounds'), { recursive: true }); fs.writeFileSync(path.join(project, name), raw); if (seconds(project, name) < .05) { fs.rmSync(path.join(project, name)); throw new Refused('There is no sound in that file, or it can\'t be read. Try a WAV or MP3.'); } return { sound: name, sounds: sounds() }; },
     /** The GM's own music. It plays from now on, and the tracks that came with the mood stay a choice. */
     music: (q, _, raw, type) => {

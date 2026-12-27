@@ -28,7 +28,7 @@ For version one, the user is a **D&D or tabletop GM** making something for their
 
 All of them share the same steps:
 
-1. **Gather.** The filter reads the vault and writes the player-safe text. The GM checks it.
+1. **Gather.** The filter reads the vault, or the story written in the app, and writes the player-safe text. The GM checks it.
 2. **Interview.** What do the players already know? Which moment stayed with them? What is the mood? What must not even be hinted at?
 3. **Storyboard.** Every line and scene is shown as text and still pictures. The GM approves it before the slow render. A picture can spoil as much as a line can: a moving light in a maze gives away that something is in there.
 4. **Voice.** Record the lines on a phone, use the free local voice, or have none.
@@ -42,6 +42,8 @@ All of them share the same steps:
 | Vault templates | works, tested |
 | Choosing what players see, sentence by sentence | works, tested on invented notes |
 | Sorting imported notes, with undo | works, tested on invented notes |
+| Writing or pasting a story, without Obsidian | works, tested on invented stories |
+| Reduce flashing, and a warning about it | works; an estimate, not a medical test |
 | Campaign dashboard | works, checked in Obsidian 1.16.2 on Linux |
 | Props, sounds, transitions and music that needs no credit | works; nobody has judged how the new music and sounds feel |
 | Drawn effects: ten ready-made, or drawn by a connected AI | works, tested on Linux; not yet tried with a real Claude account |
@@ -50,8 +52,8 @@ All of them share the same steps:
 | Local narrator and whisper | works; an optional download with its own Python |
 | Notes to storyboard, with four templates | works, tested on the example vault only |
 | Start page, vault setup and trailer Studio in the browser | works, tested on Linux and Windows |
-| Connecting your own AI | reading, editing and the page to connect it work; drawn effects are **missing**. Not yet tried in Claude Desktop itself |
-| A prompt for other chatbots | **missing**, planned for 0.4 |
+| Connecting your own AI | reading, editing, drawn effects and the page to connect it work. Not yet tried in Claude Desktop itself |
+| A prompt for other chatbots | works, tested with answers written by hand |
 | Windows installer | works, tested on GitHub's Windows machine |
 | Mac | **not tested**, no installer |
 | `/trailer` skill | still uses the old seven-beat, one-shot workflow |
@@ -122,7 +124,7 @@ The GM connects the Claude they already use to Patron's Favour, much as a plugin
 
 Not every GM uses Obsidian, and nothing after the first page needs it. So **Make a trailer** starts with a choice, and every way in leads to the same **What players see** page:
 
-1. **Write or paste it.** A title, the story, the people and places in it, and pictures.
+1. **Write or paste it.** A title, the story, the people and places in it, and pictures. **Built**, and tested with invented stories. Nobody has yet pasted from a real copy of Word, Google Docs or OneNote.
 2. **Open a file.** Word documents, plain text and Markdown. Google Docs can be saved as Word. PDFs wait, because their text often comes out jumbled. **Not built.**
 3. **Choose from an Obsidian vault**, as now.
 

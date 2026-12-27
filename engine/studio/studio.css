@@ -178,3 +178,12 @@ kbd{font:12px ui-monospace,Consolas,monospace;border:1px solid currentColor;bord
 .acts{display:flex;gap:16px;padding:4px 2px 6px;font-size:14px;flex-wrap:wrap}
 .slides{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 20px}.slides input,.set input[type=range]{width:100%;accent-color:var(--gold)}
 .chatbot{margin-top:18px}.did{margin-top:18px}
+/* Where the story comes from, and writing one. */
+.ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0 18px}.ways button{text-align:left;padding:12px 16px;display:grid;gap:2px;align-content:start}.ways button[aria-pressed=true]{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}.ways button[aria-pressed=true] b{color:var(--gold)}
+.telling{height:100%;display:flex;flex-direction:column}.telling .cols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr);gap:20px}
+.telling .cols>*{min-height:0;overflow:auto;margin:0}.telling .cols>.panel{display:flex;flex-direction:column}.telling .tale{flex:1;min-height:220px;font-size:17px;line-height:1.6;resize:none}
+.three{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.4fr) minmax(0,1fr);gap:12px;margin:8px 0 14px}.who{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:12px;margin-bottom:12px}
+.person{border-top:1px solid var(--line);padding:16px 0}.person [hidden]+.check{margin-top:0}.person>div:not([hidden])+.check{margin-top:12px}
+.drop{border:1px dashed var(--line);border-radius:4px;padding:12px}.drop.over{border-color:var(--gold);background:#eac26814}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-bottom:12px}.shots img{display:block;width:100%;height:80px;object-fit:cover;border-radius:3px;margin-bottom:2px}.shots button{font-size:14px}
+@media(max-width:1150px){.telling .cols{grid-template-columns:minmax(0,1.2fr) minmax(300px,1fr);gap:12px}.telling .panel{padding:14px}.three{grid-template-columns:1fr 1fr}.three>:first-child{grid-column:1/-1}}

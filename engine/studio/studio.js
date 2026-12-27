@@ -13,45 +13,56 @@ import { trailersPanel } from './trailers.js';
 import { nameOf } from '/engine/drawing.js';
 import { dragProps, effectsPanel, fromFile, propName, propsPanel, soundName, soundSource, soundsPanel } from './toolkit.js';
 import { sortPage } from './sort.js';
+import { carry, storyList, storyPage } from './story.js';
 import { vaultPage } from './vault.js';
 
 const main = $('#main');
-const S = { start: null, vault: null, notes: null, note: null, shown: null, choice: null, view: null, scene: 0, step: 'home', undo: [], approved: false, job: null, told: [], tab: 'words', landed: false, chat: {} };
+const S = { start: null, vault: null, notes: null, note: null, shown: null, choice: null, view: null, scene: 0, step: 'home', undo: [], approved: false, job: null, told: [], tab: 'words', landed: false, chat: {}, way: null, story: null, writing: null };
 const B = () => S.view.board, sceneNow = () => B().scenes[S.scene], minutes = (s) => s < 60 ? `${Math.round(s)} seconds` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
-const STEPS = [['note', 'Note'], ['players', 'What players see'], ['style', 'Style'], ['scenes', 'Scenes'], ['make', 'Video']];
+const STEPS = [['note', 'Story'], ['players', 'What players see'], ['style', 'Style'], ['scenes', 'Scenes'], ['make', 'Video']];
 const trailer = async (v) => { await openVault(v); go('note'); };
-const PAGES = { home: homePage, vault: (at) => vaultPage({ start: S.start, refresh, trailer, at, sort: (v) => go('sort', v) }), sort: (at) => sortPage({ start: S.start, refresh, trailer, at, setup: (v) => go('vault', v) }), connect: () => { api('ready', {}).catch(() => {}); return connectPage({ make: () => go('note') }); }, note: notePage, players: () => playersPage({ vault: S.vault, note: S.note, shown: S.shown, keep: (x) => { S.shown = x; }, next: () => go('style') }), style: stylePage, scenes: scenesPage, make: makePage };
+const PAGES = { home: homePage, vault: (at) => vaultPage({ start: S.start, refresh, trailer, at, sort: (v) => go('sort', v) }), sort: (at) => sortPage({ start: S.start, refresh, trailer, at, setup: (v) => go('vault', v) }), connect: () => { api('ready', {}).catch(() => {}); return connectPage({ make: () => go('note') }); }, note: notePage, players: () => playersPage({ vault: S.vault, note: S.note, shown: S.shown, keep: (x) => { S.shown = x; }, typed: Boolean(S.story), next: () => go('style') }), style: stylePage, scenes: scenesPage, make: makePage };
 function go(step, at) {
-  silence(); say(''); S.step = step; const trailer = STEPS.some(([id]) => id === step); $('#where').textContent = trailer ? '' : { vault: 'Set up a vault', sort: 'Sort your notes', connect: 'Connect your AI' }[step] ?? ''; $('#home').hidden = step === 'home';
-  fill($('#steps'), trailer && STEPS.map(([id, label], i) => h('li', {}, h('button', { disabled: id === 'players' ? !S.note : id === 'style' ? !S.note || !S.shown?.ready : id !== 'note' && !S.view, 'aria-current': id === step ? 'step' : null, onclick: act(async () => { await settle(); go(id); }) }, `${i + 1}. ${label}`))));
-  document.body.classList.toggle('editing', step === 'scenes' || step === 'players'); main.replaceChildren(...PAGES[step](at)); window.scrollTo(0, 0);
+  silence(); if (step !== 'note') S.writing = null; say(''); S.step = step; const trailer = STEPS.some(([id]) => id === step); $('#where').textContent = trailer ? '' : { vault: 'Set up a vault', sort: 'Sort your notes', connect: 'Connect your AI' }[step] ?? ''; $('#home').hidden = step === 'home';
+  fill($('#steps'), trailer && STEPS.map(([id, label], i) => h('li', {}, h('button', { disabled: id === 'players' ? !S.note : id === 'style' ? !S.note || !S.shown?.ready : id !== 'note' && !S.view, 'aria-current': id === step ? 'step' : null, onclick: act(async () => { if (S.writing) { if (id !== 'note') await S.writing.finish(id); return; } await settle(); if (id === 'note' && S.story) write(await api(`story?id=${encodeURIComponent(S.story.id)}`)); else go(id); }) }, `${i + 1}. ${label}`))));
+  const page = PAGES[step](at); document.body.classList.toggle('editing', step === 'scenes' || step === 'players' || (step === 'note' && Boolean(S.writing))); main.replaceChildren(...page); window.scrollTo(0, 0);
 }
 const refresh = async () => { S.start = await api('start'); };
-async function openVault(path) { const r = await api(`notes?vault=${encodeURIComponent(path)}`); S.vault = r.vault; S.notes = r.notes; }
+async function openVault(path) { S.way = 'vault'; if (S.story) { S.story = S.note = S.shown = null; } const r = await api(`notes?vault=${encodeURIComponent(path)}`); S.vault = r.vault; S.notes = r.notes; }
 $('#home').addEventListener('click', act(async () => { await settle(); await refresh(); go('home'); }));
 
 // -------------------------------------------------------------------- start
 function homePage() {
   const tool = (title, text, points, main, step) => h('section', { className: 'panel fine tool' }, stars(), h('div', {}, h('h2', {}, title), h('p', {}, text), h('ul', {}, points.map((x) => h('li', {}, x)))), h('button', { className: main ? 'main' : '', onclick: () => go(step) }, title));
   return [h('div', { className: 'home' }, h('div', { className: 'mark' }, h('img', { src: '/engine/studio/mark.webp', alt: '' })), h('div', { className: 'tools' }, h('p', { className: 'patron' }, 'Your patron grants two favours.'),
-    tool('Make a trailer', 'Turn a session or campaign note into a video for your players.', ['Intros, recaps, promos and one-shot teasers', 'Your own words and pictures, with music and an optional voice', 'Keeps your GM secrets out'], true, 'note'),
+    tool('Make a trailer', 'Turn your story into a video for your players.', ['Write it, paste it, or choose a note from Obsidian', 'Recaps, promos and teasers, with music and a voice', 'Keeps your GM secrets out'], true, 'note'),
     tool('Set up a vault', 'Get your campaign organised in Obsidian.', ['Folders, templates and a dashboard', 'For a new campaign or a vault you already have', 'Sorts notes you\'ve imported, such as from OneNote'], false, 'vault'),
     h('p', { className: 'small quiet' }, 'Each tool works without the other. Everything stays on this computer, unless you let your own AI help. ', h('button', { className: 'link', onclick: () => go('connect') }, 'Connect your AI'))))];
 }
 
-// ------------------------------------------------------------------ 1. note
+// ----------------------------------------------------------------- 1. story
+/** Write a story, or carry on with one. made is null for a new one. */
+function write(made) {
+  if (made && S.story?.id !== made.id) { S.story = S.vault = S.note = S.shown = null; }
+  S.writing = storyPage({ made, saved: (r) => { S.start.stories = r.stories; }, leave: () => { S.writing = null; go('note'); }, done: (r, to) => {
+    S.shown = S.story?.id === r.id ? carry(S.shown, S.story.told, r.story) : null; const again = S.story?.id === r.id && S.story.told.type === r.story.type; S.story = { id: r.id, told: r.story }; S.vault = r.vault; S.notes = null; S.note = r.note; if (!again || !S.choice) S.choice = { ...r.note.suggest }; go(S.shown ? to : 'players');
+  } }); go('note');
+}
 function notePage() {
+  if (S.writing) return S.writing.page;
+  S.way ??= S.start.vaults.length && !S.start.stories.length ? 'vault' : 'write'; const vaultNow = S.story ? '' : S.vault ?? '';
   const recent = S.start.vaults.filter((v) => v !== S.vault);
   const box = h('div'), open = async (p) => { await openVault(p); pick.box.value = S.vault; pick.close(); list(); };
-  const pick = folderPicker({ label: 'Vault folder', value: S.vault ?? '', want: 'vault', onpick: (p, typing) => typing ? null : open(p), extra: h('button', { className: 'main', onclick: act(() => open(pick.box.value)) }, 'Open vault') });
+  const pick = folderPicker({ label: 'Vault folder', value: vaultNow, want: 'vault', onpick: (p, typing) => typing ? null : open(p), extra: h('button', { className: 'main', onclick: act(() => open(pick.box.value)) }, 'Open vault') });
   function list() {
     if (!S.notes) return box.replaceChildren();
     box.replaceChildren(h('h2', {}, 'What is the trailer about?'), S.notes.length ? h('ul', { className: 'list' }, S.notes.map((n) => h('li', {}, h('button', { className: 'pick', disabled: Boolean(n.blocked), onclick: () => { if (S.note?.path !== n.path) S.shown = null; S.note = n; S.choice = { ...n.suggest }; go('players'); } }, h('b', {}, n.title ? `${n.title} (${n.name})` : n.name), h('span', {}, n.blocked ?? [n.type === 'campaign' ? 'Whole campaign' : 'Session', n.date].filter(Boolean).join(' · ')))))) : [h('p', {}, 'No session or campaign notes yet. If this vault has imported notes, say which ones are sessions first.'), h('button', { onclick: () => go('sort', S.vault) }, 'Sort my notes')]);
   }
   list();
   return [!S.start.ffmpeg && h('div', { className: 'panel' }, h('h3', { className: 'bad' }, 'FFmpeg is missing'), h('p', {}, 'You can write and preview a trailer, but not make the video or use a voice. Install FFmpeg from ffmpeg.org/download.html, then start Patron\'s Favour again.')), h('div', { className: 'start' },
-    h('section', { className: 'panel' }, h('h2', {}, 'Your Obsidian vault'), h('p', { className: 'quiet' }, 'Making a trailer only reads your vault. It never changes a note, and your notes stay on this computer.'),
-      pick.row, pick.browse, recent.length > 0 && h('p', { className: 'small', style: 'margin-top:12px' }, 'Recent: ', recent.map((v) => [h('button', { className: 'link', onclick: act(() => open(v)) }, v), h('br')])), S.start.example && !S.notes && h('p', { className: 'small', style: 'margin-top:12px' }, 'New here? ', h('button', { className: 'link', onclick: act(() => open(S.start.example)) }, 'Try it with the example vault')), h('div', { style: 'margin-top:24px' }, box)),
+    h('section', { className: 'panel' }, h('h2', {}, 'Where is your story?'), h('div', { className: 'ways' }, [['write', 'Write or paste it', 'Type it here, or copy it from Word, Google Docs, OneNote or anywhere else.'], ['vault', 'Use my Obsidian vault', 'Choose a session or campaign note you already have.']].map(([id, label, about]) => h('button', { 'aria-pressed': String(S.way === id), onclick: () => { S.way = id; go('note'); } }, h('b', {}, label), h('span', { className: 'small quiet' }, about)))),
+      S.way === 'write' ? [h('button', { className: 'main', onclick: () => write(null) }, S.start.stories.length ? 'Write a new one' : 'Start writing'), storyList({ start: S.start, open: write })] : [h('p', { className: 'quiet' }, 'Making a trailer only reads your vault. It never changes a note, and your notes stay on this computer.'),
+      pick.row, pick.browse, recent.length > 0 && h('p', { className: 'small', style: 'margin-top:12px' }, 'Recent: ', recent.map((v) => [h('button', { className: 'link', onclick: act(() => open(v)) }, v), h('br')])), S.start.example && !S.notes && h('p', { className: 'small', style: 'margin-top:12px' }, 'New here? ', h('button', { className: 'link', onclick: act(() => open(S.start.example)) }, 'Try it with the example vault')), h('div', { style: 'margin-top:24px' }, box)]),
     trailersPanel({ start: S.start, settle, open: async (id) => { adopt(await api('open', { id })); S.told = []; S.undo = []; S.scene = 0; S.approved = false; go('scenes'); }, closed: () => { S.view = null; S.undo = []; S.told = []; go('note'); } }))].filter(Boolean);
 }
 
@@ -69,11 +80,11 @@ const listen = (mood) => sound(`/engine/music/${STYLES[mood].tracks[0]}.mp3`, .7
 const speakSample = (voice) => VOICES[voice]?.spec ? sound(`/engine/samples/${voice}.mp3`, 1) : say('Choose one of the computer voices to hear it.');
 function stylePage() {
   const o = S.start, c = S.choice, n = S.note, set = (k) => (v) => { c[k] = k === 'length' ? Number(v) || null : v; if (k === 'mood' || k === 'voice') silence(); };
-  return [h('section', { className: 'panel' }, h('h2', {}, n.title || n.name), h('p', { className: 'quiet' }, 'These are suggestions based on your note. Change any of them, or go straight to the draft.'),
+  return [h('section', { className: 'panel' }, h('h2', {}, n.title || n.name), h('p', { className: 'quiet' }, `These are suggestions based on your ${S.story ? 'story' : 'note'}. Change any of them, or go straight to the draft.`),
     h('div', { className: 'choices' },
       choose('Type', o.templates.filter((t) => t.id !== 'recap' || S.shown?.recap).map((t) => (t)), c.template, set('template')), choose('Mood', o.moods, c.mood, set('mood')), choose('Pace', o.paces, c.pace, set('pace')),
       choose('Length', [...o.lengths.map((l) => ({ id: l, label: `About ${l} seconds`, about: 'Uses as much of what you highlighted as fits' })), { id: 0, label: 'Whatever it needs', about: 'Uses everything you highlighted' }], c.length ?? 0, set('length')), choose('Voice', o.voices, c.voice, set('voice'))),
-    !S.shown?.recap && n.type === 'session' && h('p', { className: 'small quiet' }, 'To make a "Previously on…" recap, go back to "What players see", add your last session and highlight what happened.'),
+    !S.shown?.recap && n.type === 'session' && h('p', { className: 'small quiet' }, `To make a "Previously on…" recap, go back to ${S.story ? '"Story" and add what happened last time, then' : '"What players see", add your last session and'} highlight what happened.`),
     h('div', { className: 'row' }, h('button', { className: 'main', onclick: act(async () => { const r = await api('new', { vault: S.vault, note: n.path, shown: S.shown.send, ...c }); S.told = [...r.notes.map((t) => t.replace(/Do not use.*$/, 'Lines with a hidden name were left out.')), ...(r.short ? ['What you highlighted isn\'t enough to fill the length you asked for. Go back to "What players see" and highlight more, or add more people and places.'] : [])]; S.withheld = r.withheld; adopt(r); S.undo = []; S.scene = 0; S.approved = false; S.start = await api('start'); go('scenes'); }) }, 'Write the first draft'), h('button', { onclick: () => listen(c.mood) }, 'Hear the music'), h('button', { onclick: () => speakSample(c.voice) }, 'Hear the voice')))];
 }
 
@@ -84,7 +95,7 @@ const keep = () => { S.undo.push(JSON.stringify(B())); if (S.undo.length > 60) S
 /** Send edits to be saved. Typing during a save starts another one, so an old answer never replaces newer words. */
 let waiting = new Set(), flush = null;
 /** Finish saving, including words typed a moment ago. */
-async function settle() { flush?.(); while (saving) await saving; }
+async function settle() { await S.writing?.settle(); flush?.(); while (saving) await saving; }
 function save(changed, redraw) {
   version++; S.approved = false; if (changed === 'all') waiting = 'all'; else if (waiting !== 'all') changed.forEach((x) => waiting.add(x));
   if (redraw) paint(); saving ??= (async () => { try { while (true) { const at = version, what = waiting; waiting = new Set(); const r = await api('save', { board: B(), base: S.view.rev, changed: what === 'all' ? 'all' : [...what] }); if (at === version) { adopt(r); break; } S.view.rev = r.sent; if (what === 'all') waiting = 'all'; else if (waiting !== 'all') what.forEach((x) => waiting.add(x)); } } finally { saving = null; } await fresh(redraw); })().catch((e) => say(e.message, true)); return saving;
@@ -147,7 +158,7 @@ function styleBar() {
   const o = S.start, b = B(), open = desk.style.querySelector('details')?.open ?? true, same = (label) => ({ id: '', label: `Same as mood (${label})` });
   const bar = () => h('div', { className: 'bar' }, choose('Mood', o.moods, b.style, act2((v) => look({ style: v }).then(() => go('scenes'))), false), choose('Pace', o.paces, b.pace, act2((v) => look({ pace: v })), false), choose('Voice', o.voices, b.voice ?? 'none', act2((v) => look({ voice: v })), false), choose('Between scenes', o.transitions.map((t) => ({ ...t, label: t.id === STYLES[b.style ?? 'mysterious'].join ? `${t.label} (suits this mood)` : t.label })), b.transition ?? 'fade', act2((v) => look({ transition: v })), false));
   const [one, two] = STYLES[b.soundtrack ?? b.style ?? 'mysterious'].tracks.map((t) => TRACKS[t]), tracks = { opening: `“${one}” throughout`, second: `“${two}” throughout`, free: `“${FREE[STYLES[b.soundtrack ?? b.style ?? 'mysterious'].free]}” throughout, no credit needed`, blend: 'Blend from the first to the second', cut: 'Change suddenly at the turning point' }, mine = b.flow === 'own' && b.tune;
-  const adjust = h('details', { open }, h('summary', {}, 'More about music and lettering'), h('div', { className: 'bar' }, choose('Lettering', [same(o.fonts.find((f) => f.id === STYLES[b.style ?? 'mysterious'].font).label), ...o.fonts], b.font ?? '', act2((v) => look({ font: v || null })), false), !mine && choose('Music from', [same(STYLES[b.style ?? 'mysterious'].label), ...o.moods.map((m) => ({ id: m.id, label: m.label }))], b.soundtrack ?? '', act2((v) => look({ soundtrack: v || null }).then(() => go('scenes'))), false), choose('Which music', [...(b.tune ? [{ id: 'own', label: `Your own: “${b.tune.label}”` }] : []), ...o.flows.map((f) => ({ ...f, label: tracks[f.id] ?? f.label }))], b.flow ?? (new Set(b.music?.map((m) => m.file)).size > 1 ? 'cut' : 'opening'), act2((v) => look({ flow: v }).then(() => styleBar())), false), choose('Start and end', o.ends, b.ends ?? 'normal', act2((v) => look({ ends: v })), false)),
+  const adjust = h('details', { open }, h('summary', {}, 'Music, lettering and flashing'), h('div', { className: 'bar' }, choose('Lettering', [same(o.fonts.find((f) => f.id === STYLES[b.style ?? 'mysterious'].font).label), ...o.fonts], b.font ?? '', act2((v) => look({ font: v || null })), false), !mine && choose('Music from', [same(STYLES[b.style ?? 'mysterious'].label), ...o.moods.map((m) => ({ id: m.id, label: m.label }))], b.soundtrack ?? '', act2((v) => look({ soundtrack: v || null }).then(() => go('scenes'))), false), choose('Which music', [...(b.tune ? [{ id: 'own', label: `Your own: “${b.tune.label}”` }] : []), ...o.flows.map((f) => ({ ...f, label: tracks[f.id] ?? f.label }))], b.flow ?? (new Set(b.music?.map((m) => m.file)).size > 1 ? 'cut' : 'opening'), act2((v) => look({ flow: v }).then(() => styleBar())), false), choose('Start and end', o.ends, b.ends ?? 'normal', act2((v) => look({ ends: v })), false)),
     h('label', { className: 'check', style: 'margin:14px 0 0' }, h('input', { type: 'checkbox', checked: b.calm === true, onchange: (e) => act2((on) => look({ calm: on || null }))(e.target.checked) }), h('span', {}, 'Reduce flashing. Lightning, candles and other quick changes of light become slow and soft, for anyone sensitive to them.')));
   adjust.append(mine ? ownMusic(b.tune) : ownButton('Use your own music')); fill(desk.style, bar(), adjust);
 }
@@ -283,7 +294,7 @@ function making() {
     h('div', { className: 'row' }, go1, h('span', { className: 'quiet small' }, `${minutes(v.seconds)} long. The first time takes a few minutes; later changes are quicker.`)), ...(S.job?.kind === 'render' && !busy ? S.job.notes ?? [] : []).map((t) => h('p', { className: 'small' }, `Check: ${t}`)),
     v.video && !busy && h('div', { style: 'margin-top:20px' }, v.video.stale && h('p', { className: 'bad' }, 'You have changed the scenes since this video was made.'), h('video', { controls: true, src: `/trailer.mp4?at=${v.video.made}` }), h('div', { className: 'row' }, h('a', { href: '/trailer.mp4?save', download: 'trailer.mp4' }, h('button', { className: 'main', tabIndex: -1 }, 'Save the video')), h('button', { onclick: act(() => api('reveal', {})) }, 'Show in folder'), h('span', { className: 'small quiet' }, `Also in ${v.folder}`))), h('p', { className: 'small quiet', style: 'margin:16px 0 0' }, 'Share only the video. The other files in that folder contain spoilers.'));
 }
-window.addEventListener('beforeunload', (e) => { if (saving || S.job?.state === 'running') e.preventDefault(); });
+window.addEventListener('beforeunload', (e) => { if (saving || S.writing?.dirty() || S.job?.state === 'running') e.preventDefault(); });
 const alive = new EventSource('/api/alive'); // tells the program that its window is still open
 let queue = Promise.resolve(); alive.addEventListener('changed', (e) => { queue = queue.then(() => changed(JSON.parse(e.data))).catch((x) => say(x.message, true)); });
 main.append(loading('Opening…'));

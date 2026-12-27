@@ -1,9 +1,9 @@
 <h1 align="center"><img src="docs/images/patrons-favour.png" alt="Patron's Favour" width="480"></h1>
 
-Two tools for tabletop GMs who keep their notes in Obsidian. Each works without the other, and both run on your own computer.
+Two tools for tabletop GMs. Each works without the other, and both run on your own computer.
 
-- **Set up a vault:** folders, note templates and a campaign dashboard, for a new campaign or a vault you already have.
-- **Make a trailer:** turn a session or campaign note into a video for your players, without spoiling the story.
+- **Make a trailer:** turn your story into a video for your players, without spoiling it. Write it, paste it from anywhere, or choose a note from Obsidian.
+- **Set up a vault:** if you use Obsidian, get folders, note templates and a campaign dashboard, for a new campaign or a vault you already have.
 
 It's free and open source, needs no account or AI, and uploads nothing unless you [connect your own AI](#connect-your-own-ai). It's an early version that is still being tested, so expect changes.
 
@@ -45,7 +45,9 @@ To see one filled in, open [examples/vault](examples/vault/) in Obsidian.
 
 ## Make a trailer
 
-1. Choose your vault and a note. There is an [example vault](examples/vault/) to try.
+1. Choose where your story is:
+   - **Write or paste it.** Type it, or copy it from Word, Google Docs, OneNote or anywhere else. Add people, places and pictures if you like. A name stays secret until you tick that players know it. It's saved as you type, and **Start the next session** reuses the same people and pictures.
+   - **Use my Obsidian vault.** Choose your vault and a note. There is an [example vault](examples/vault/) to try.
 2. Highlight the sentences and pictures your players may see. Add people, places or your last session from other notes. Everything else stays secret.
 
    ![Choosing what players see: highlighted sentences in a note, with a list of everything players will see beside it](docs/images/players.webp)
@@ -60,10 +62,11 @@ You can add:
 - **Props:** 16 line drawings, such as a d20, a scroll or a lantern, or your own pictures.
 - **Effects:** 10 that move, such as a rune that lights up, a portal, lightning or watching eyes. A connected AI can draw new ones.
 - **Sounds:** 23, such as rain, swords and wolves, or your own.
+- **Reduce flashing:** makes lightning, candles and other quick changes of light slow and soft. The app tells you when a trailer has flashing light, so you can warn anyone with photosensitive epilepsy. It works from what the effects are told to do, so it isn't a medical test.
 - **A voice:** record yourself, use a recording, or have the computer read the lines.
 - **Music:** each mood has its own tracks. Those by Kevin MacLeod need a credit, which is added to the title card for you. Each mood also has one that needs no credit. Or use your own file: choose where it starts, how loud it is, and any credit it needs.
 
-Making a trailer never changes your vault. Trailers are kept in `Videos\Patrons Favour`, or in `trailer-output/` if you run it from this folder. Share only `trailer.mp4`, because the other files there contain spoilers. You can rename, copy or delete a trailer from the list where you choose a note. A deleted one can be put back until you delete it for good.
+Making a trailer never changes your vault. Trailers are kept in `Videos\Patrons Favour`, or in `trailer-output/` if you run it from this folder. Stories you write in the app are kept there too, in `Stories`. Share only `trailer.mp4`, because the other files there contain spoilers. You can rename, copy or delete a trailer from the list where you choose a note. A deleted one can be put back until you delete it for good.
 
 The computer voice is optional. The Studio offers to download it (about 420 MB), and it then runs on your computer. It brings its own private copy of Python and doesn't touch any other. On a Mac, which is untested, it may also need Apple's command line tools.
 

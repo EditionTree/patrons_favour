@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const BIN = 'Deleted trailers', ABOUT = 'about.json', BUSY = ['EPERM', 'EACCES', 'EBUSY', 'ENOTEMPTY'];
+const ABOUT = 'about.json', BUSY = ['EPERM', 'EACCES', 'EBUSY', 'ENOTEMPTY'];
 const read = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return {}; } };
 /** A name as someone typed it, on one line. */
 const plain = (t) => String(t ?? '').replace(/[\s\x00-\x1f]+/g, ' ').trim().slice(0, 80);
@@ -11,13 +11,14 @@ const plain = (t) => String(t ?? '').replace(/[\s\x00-\x1f]+/g, ' ').trim().slic
 async function patient(work) {
   for (let i = 0; ; i++) try { return work(); } catch (e) { if (!BUSY.includes(e.code)) throw e; if (i >= 20) throw new Error('Something on this computer is using that trailer\'s files. Close any window showing its folder or video, then try again.'); await new Promise((r) => setTimeout(r, 100)); }
 }
-export function shelf(out) {
+/** Also keeps the stories people write. main is the file each one must have, and titleOf reads its title. */
+export function shelf(out, { main = 'trailer.json', deleted: BIN = 'Deleted trailers', what = 'trailer', titleOf = (x) => x.scenes?.findLast?.((s) => s?.effect === 'title')?.title } = {}) {
   const bin = path.join(out, BIN);
-  const list = (root) => fs.existsSync(root) ? fs.readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory() && fs.existsSync(path.join(root, e.name, 'trailer.json'))).map((e) => {
-    const dir = path.join(root, e.name), f = path.join(dir, 'trailer.json'), title = read(f).scenes?.findLast?.((s) => s?.effect === 'title')?.title;
+  const list = (root) => fs.existsSync(root) ? fs.readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory() && fs.existsSync(path.join(root, e.name, main))).map((e) => {
+    const dir = path.join(root, e.name), f = path.join(dir, main), title = titleOf(read(f));
     return { id: e.name, title: plain(read(path.join(dir, ABOUT)).name) || plain(title) || e.name, changed: fs.statSync(f).mtimeMs };
   }).sort((a, b) => b.changed - a.changed) : [];
-  const find = (root, id) => { const p = list(root).find((x) => x.id === id); if (!p) throw new Error('That trailer isn\'t there any more.'); return { ...p, dir: path.join(root, p.id) }; };
+  const find = (root, id) => { const p = list(root).find((x) => x.id === id); if (!p) throw new Error(`That ${what} isn't there any more.`); return { ...p, dir: path.join(root, p.id) }; };
   /** A folder that isn't taken yet: name, then name-2, name-3. */
   const free = (root, name) => { let dir = path.join(root, name); for (let i = 2; fs.existsSync(dir); i++) dir = path.join(root, `${name}-${i}`); return dir; };
   /** The name is only for the GM's own list. The folder and the title card keep theirs. */

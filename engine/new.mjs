@@ -59,9 +59,9 @@ const quoted = (q) => `“${q.replace(/^["“”']+|["“”']+$/g, '')}”`;
 
 // ---------------------------------------------------------------- pictures
 
-/** Width and height from a picture's own header, or null if it isn't a picture we can read. */
+/** Width and height from a picture's own header, given its file or its bytes, or null if it isn't a picture we can read. */
 export function pictureSize(file) {
-  const b = fs.readFileSync(file);
+  const b = Buffer.isBuffer(file) ? file : fs.readFileSync(file);
   try {
     if (b.readUInt32BE(0) === 0x89504e47) return [b.readUInt32BE(16), b.readUInt32BE(20)];
     if (b.toString('latin1', 0, 3) === 'GIF') return [b.readUInt16LE(6), b.readUInt16LE(8)];
@@ -157,11 +157,11 @@ export function suggest(data) {
 }
 
 const slug = (t) => t.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'trailer';
-export function create(note, { template, out, vault, mood, pace, length, voice, shown } = {}) {
+export function create(note, { template, out, vault, mood, pace, length, voice, shown, names } = {}) {
   for (const [what, v, of] of [['mood', mood, STYLES], ['pace', pace, PACES], ['voice', voice, VOICES]]) if (v && !Object.hasOwn(of, v)) throw new Error(`There is no ${what} called "${v}". Choose from: ${Object.keys(of).join(', ')}.`);
   if (length != null && !(length >= 15 && length <= 300)) throw new Error(`The length must be from 15 to 300 seconds, such as ${LENGTHS.join(', ')}.`);
   if (template && !Object.hasOwn(TEMPLATES, template)) throw new Error(`There is no template called "${template}". Choose from: ${Object.keys(TEMPLATES).join(', ')}.`);
-  const result = filter(note, { vault, shown }), { session } = result.source, best = suggest(session), name = template ?? best.template, opts = { mood: mood ?? best.mood, length }; opts.pace = pace ?? paceFor(opts.mood, name);
+  const result = filter(note, { vault, shown, names }), { session } = result.source, best = suggest(session), name = template ?? best.template, opts = { mood: mood ?? best.mood, length }; opts.pace = pace ?? paceFor(opts.mood, name);
   if (shown && !length) opts.limits = { premise: 99, cast: 99, recap: 99 }; // everything the GM picked
   const dir = path.resolve(out ?? path.join('trailer-output', `${slug(usable(session.title) || 'trailer')}-${name}`));
   if (fs.existsSync(dir) && (!fs.statSync(dir).isDirectory() || fs.readdirSync(dir).length)) throw new Error(`${dir} already has something in it, and your edits may be there. Use --out to name a new folder.`);
