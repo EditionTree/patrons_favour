@@ -96,6 +96,7 @@ Times are seconds from the start of the scene. Positions are in pixels of your p
 | `mist` | mist over dark water, for when there is no picture | `tint` (three numbers, 0 to 1), `seed` (moves the light) |
 | `dark` | plain darkness, for words, props or drawn effects | `ground` (two colours, top and bottom) |
 | `eyes` | eyes open, blink, stare and vanish | `where` (`bed` or `dark`), `openAt`, `closeAt`, `colour`, `pupil` (`slit` or `round`) |
+| `roll` | a twenty-sided die tumbles across a table and lands on a number; 20 shines gold and 1 turns red | `roll` (1 to 20, usually 20) |
 | `title` | the last card | **`title`**, `subtitle`, `date`, `credit`, `emblem` (light on black), `spin`, `backdrop` |
 
 `room` and `flow` also take `camera`: `{ "from": [x, y, zoom], "to": [x, y, zoom] }`, where zoom 1 just fills the frame. Every scene takes `fadeIn` and `fadeOut`.
@@ -104,7 +105,8 @@ Times are seconds from the start of the scene. Positions are in pixels of your p
 
 A figure can stand in a `backdrop`, `room`, `flow`, `mist`, `dark` or `corridor`. The list is in [figures.js](figures.js).
 
-- `"who"`: `stranger`, `knight`, `keeper` or `traveller`.
+- `"who"`: `stranger`, `knight`, `keeper` or `traveller`, or a creature: `dragon`, `rider` (a skeleton on horseback), `hydra`, `fiend` or `griffin`.
+- `"arrive"`: `dark` (a black shape that the light reaches), `eyes` (only the eyes, then the rest) or `shadow` (its shadow passes, and it is never seen). Leave it out for someone who is there from the start.
 - `"stand"`: `left`, `middle` or `right` (usual).
 - `"near"`: `near`, `middle` (usual) or `far`.
 

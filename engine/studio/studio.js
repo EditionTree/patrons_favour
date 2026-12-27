@@ -1,7 +1,7 @@
 // The start page, and the trailer Studio. Vault setup is in vault.js.
 import { cues, SOUNDS } from '/engine/sounds.js';
 import { FREE, loudness, paceFor, STYLES, TRACKS, VOICES } from '/engine/styles.js';
-import { FIGURES, NEARNESS, ROOMY, setWho, STANDS } from '/engine/figures.js';
+import { ENTRANCES, FIGURES, NEARNESS, ROOMY, setWho, STANDS } from '/engine/figures.js';
 import { LIGHTS, MOVES, PLACES, PLAIN, placeFor, setPlace, WEATHER } from '/engine/backdrops.js';
 import { LOOKS, canInk, mist, setLook, setPicture } from '/engine/looks.js';
 import { inkRows, isLabel, readAt } from '/engine/timing.js';
@@ -262,6 +262,7 @@ function editor() {
   show(`Scene ${i + 1}`, [label && text('Name shown above', label[0].text, (x, v) => { x.captions[label[1]].text = v || ' '; }), lines.filter(([c]) => !isLabel(c)).map(line), (B().voice ?? 'none') === 'none' && h('p', { className: 'small quiet' }, 'To record these words or have them read out, choose a voice under "Whole trailer".'), !isInk && h('button', { onclick: () => edit((b) => { const x = mine(b); (x.captions ??= []).push({ text: 'More words', at: 1 }); }, [me]) }, 'Add more words'), desk.length, arrives],
     [choose('What we see', lookList, s.effect, swap, false), s.effect === 'backdrop' && places(s, change),
       s.effect === 'shards' ? pictures('Pictures', s.images, (x, p) => { const a = x.images ?? []; x.images = a.includes(p) ? a.filter((y) => y !== p) : [...a, p]; if (!x.images.length) x.images = [p]; }) : showsPicture ? pictures('Picture', s.image, setPicture, s.effect === 'page') : null, s.effect === 'room' && lamps(s, mine),
+      s.effect === 'roll' && choose('The die lands on', Array.from({ length: 20 }, (_, n) => ({ id: 20 - n, label: { 20: '20, and shines gold', 1: '1, and turns red' }[20 - n] ?? String(20 - n) })), s.roll ?? 20, (v) => change((x) => { x.roll = Number(v); }), false),
       ROOMY.includes(s.effect) && people(s, change),
       !PLAIN.includes(s.effect) && h('div', { className: 'pair', style: 'margin-top:16px' }, choose('Light', options(LIGHTS), s.light ?? 'own', (v) => change((x) => { if (v === 'own') delete x.light; else x.light = v; }), false), choose('In the air', options(WEATHER), s.weather ?? 'none', (v) => change((x) => { if (v === 'none') delete x.weather; else x.weather = v; }), false)),
       s.effect === 'backdrop' && h('div', { className: 'pair', style: 'margin-top:16px' }, choose('Camera', Object.entries(MOVES).map(([id, label]) => ({ id, label })), s.move ?? 'in', (v) => change((x) => { if (v === 'in') delete x.move; else x.move = v; }), false))]);
@@ -276,8 +277,9 @@ function places(s, change) {
 /** Somebody to stand in the scene, or nobody. */
 function people(s, change) {
   const tile = (id, label) => h('button', { 'aria-pressed': String((s.who ?? null) === id), onclick: () => change((x) => setWho(x, id)) }, id ? h('img', { src: `/engine/figures/${id}-small.webp`, alt: '', loading: 'lazy' }) : h('div', { className: 'nobody' }), h('span', {}, label)), from = s.who && FIGURES[s.who].from;
-  return h('div', { style: 'margin-top:16px' }, h('h3', {}, 'Someone in the scene'), h('div', { className: 'pics places people' }, tile(null, 'No one'), Object.entries(FIGURES).map(([id, f]) => tile(id, f.label))),
+  return h('div', { style: 'margin-top:16px' }, h('h3', {}, 'Someone in the scene'), [false, true].map((beast) => [beast && h('h3', { style: 'margin-top:14px' }, 'Creatures'), h('div', { className: 'pics places people' }, !beast && tile(null, 'No one'), Object.entries(FIGURES).filter(([, f]) => Boolean(f.beast) === beast).map(([id, f]) => tile(id, f.label)))]),
     s.who && h('div', { className: 'pair' }, choose('Where', Object.entries(STANDS).map(([id, [label]]) => ({ id, label })), s.stand ?? 'right', (v) => change((x) => { x.stand = v; }), false), choose('How near', options(NEARNESS), s.near ?? 'middle', (v) => change((x) => { x.near = v; }), false)),
+    s.who && choose('How they arrive', options(ENTRANCES), s.arrive ?? 'still', (v) => change((x) => { if (v === 'still') delete x.arrive; else x.arrive = v; })),
     s.who && h('p', { className: 'small quiet', style: 'margin-top:8px' }, `From "${from[0]}" by ${from[1]}, ${from[2]}. No credit is needed.`));
 }
 function pictures(label, value, pick, none) {

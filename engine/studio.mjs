@@ -11,7 +11,7 @@ import { dashboard, newVault } from '../skills/trailer/scripts/setup_vault.mjs';
 import { prepare as filter, parseNote, secretReason } from '../skills/trailer/scripts/prepare_source.mjs';
 import { PLACES } from './backdrops.js';
 import { QUALITIES } from './frames.js';
-import { FIGURES, NEARNESS, STANDS } from './figures.js';
+import { ENTRANCES, FIGURES, NEARNESS, STANDS } from './figures.js';
 import { ffmpeg, hasFfmpeg } from './ffmpeg.mjs';
 import * as narrator from './narrator.mjs';
 import { answer, hush, NotAllowed } from './ai.mjs';
@@ -105,7 +105,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
   /** Work out the timings, voices and music of an edited storyboard. Scenes named in changed get new timings; the music is laid again to fit. */
   function fit(b, changed = []) {
     if (!b || !Array.isArray(b.scenes) || !b.scenes.length) throw new Refused('That storyboard has no scenes.');
-    if (b.scenes.some((s) => !s || typeof s !== 'object' || !Object.hasOwn(NEEDS, s.effect) || (s.effect === 'backdrop' && !Object.hasOwn(PLACES, s.place ?? '')) || [[s.who, FIGURES], [s.stand, STANDS], [s.near, NEARNESS]].some(([v, l]) => v != null && !Object.hasOwn(l, v)) || (s.captions != null && (!Array.isArray(s.captions) || s.captions.some((c) => typeof c?.text !== 'string'))) || [s.props, s.sounds, s.drawings].some((x) => x != null && (!Array.isArray(x) || x.some((y) => !y || typeof y !== 'object'))))) throw new Refused('That storyboard has a scene the Studio can\'t read.');
+    if (b.scenes.some((s) => !s || typeof s !== 'object' || !Object.hasOwn(NEEDS, s.effect) || (s.effect === 'backdrop' && !Object.hasOwn(PLACES, s.place ?? '')) || [[s.who, FIGURES], [s.stand, STANDS], [s.near, NEARNESS], [s.arrive, ENTRANCES]].some(([v, l]) => v != null && !Object.hasOwn(l, v)) || (s.captions != null && (!Array.isArray(s.captions) || s.captions.some((c) => typeof c?.text !== 'string'))) || [s.props, s.sounds, s.drawings].some((x) => x != null && (!Array.isArray(x) || x.some((y) => !y || typeof y !== 'object'))))) throw new Refused('That storyboard has a scene the Studio can\'t read.');
     for (const s of b.scenes) for (const c of s.captions ?? []) if (narrator.isSpoken(c.voice) && c.voice !== narrator.spokenFile(c, b)) delete c.voice; // read out in other words, or another voice
     if (b.tune) { const { file: f, label, level, gain, from, credit } = b.tune, long = OWN.test(f ?? '') ? seconds(project, f) : 0; if (long < SHORTEST) delete b.tune; else b.tune = { file: f, label: flat(label, 60) || 'Your music', seconds: +long.toFixed(2), level: within(level ?? 0, -20, 40), gain: within(gain ?? 0, -12, 12), from: +within(from ?? 0, 0, long - SHORTEST).toFixed(1), ...(flat(credit, 160) ? { credit: flat(credit, 160) } : {}) }; }
     if (b.flow === 'own' && !b.tune) delete b.flow;

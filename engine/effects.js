@@ -4,6 +4,8 @@ import { W, H, SHARP, TALL, X, Y, stacked, evenly, g, cl, lin, ss, mix, rng, can
 import { drawProps } from './prop-art.js';
 import { LIGHTS, PLACES, PLAIN, WEATHER } from './backdrops.js';
 import { FIGURES, NEARNESS, ROOMY, STANDS } from './figures.js';
+import { drawDie, unit } from './d20.js';
+import { LANDS } from './timing.js';
 import { shade, forget as forgetTextures } from './shaders.js';
 export const memo = new Map(), forget = () => { memo.clear(); forgetTextures(); }, once = (key, f) => { if (!memo.has(key)) memo.set(key, f()); return memo.get(key); };
 /** Props, then the words on top of them. */
@@ -45,7 +47,7 @@ function weather(s, u) {
 const PEOPLE = new Map();
 /** Somebody standing in the scene. seen, in a painted place, moves them with the camera. */
 function person(s, u, D, seen) {
-  const im = PEOPLE.get(s.who), F = FIGURES[s.who], N = NEARNESS[s.near ?? 'middle'], [tall, floor] = N[TALL ? 'tall' : 'wide'], foot = !TALL && s.effect === 'backdrop' && PLACES[s.place].flow[0] > 2 ? Math.max(floor, 1.05) : floor, [, a, b] = STANDS[s.stand ?? 'right'], mist = air(s), h = tall * H, w = h * im.width / im.height, turn = (s.stand ?? 'right') === 'left';
+  const im = PEOPLE.get(s.who), F = FIGURES[s.who], N = NEARNESS[s.near ?? 'middle'], close = s.near === 'near', [tall, ground] = N[TALL ? 'tall' : 'wide'], full = tall * H * (close ? 1 : F.size ?? 1), h = Math.min(full, W * { near: TALL ? 1.9 : 1.1, middle: .74, far: .4 }[s.near ?? 'middle'] * im.height / im.width), floor = close ? ground - (full - h) / H : ground, foot = !TALL && s.effect === 'backdrop' && PLACES[s.place].flow[0] > 2 ? Math.max(floor, 1.05) : floor, [, a, b] = STANDS[s.stand ?? 'right'], mist = air(s), w = h * im.width / im.height, turn = (s.stand ?? 'right') === 'left';
   const body = once(`${s.who} ${h | 0} ${turn} ${mist} ${s.light} ${s.place}`, () => canvas(Math.ceil(w * SHARP) + 40, Math.ceil(h * SHARP) + 20, (x, cw, ch) => {
     const put = (c) => { c.save(); if (turn) { c.translate(cw, 0); c.scale(-1, 1); } c.imageSmoothingQuality = 'high'; c.drawImage(im, 20, 10, w * SHARP, h * SHARP); c.restore(); }; put(x);
     const day = s.effect === 'backdrop' && !PLACES[s.place].dark, k = day ? .5 : s.effect === 'backdrop' ? .95 : { mist: .36, corridor: .34 }[s.effect] ?? .5;
@@ -56,12 +58,31 @@ function person(s, u, D, seen) {
     const r = Math.max(2, h * SHARP / 260), rim = canvas(cw, ch, (c) => { put(c); c.globalCompositeOperation = 'source-in'; c.fillStyle = `rgb(${(PLACES[s.place]?.dark ? [1, .78, .5] : mist).map((m) => Math.min(255, 70 + m * 190) | 0)})`; c.fillRect(0, 0, cw, ch); c.globalCompositeOperation = 'destination-out'; const e = c.createLinearGradient(0, ch * .5, 0, ch); e.addColorStop(0, 'transparent'); e.addColorStop(1, 'rgba(0,0,0,.85)'); c.fillStyle = e; c.fillRect(0, 0, cw, ch); c.filter = `blur(${r}px)`; c.translate(turn ? -r * 1.7 : r * 1.7, r * 1.2); put(c); });
     x.globalCompositeOperation = 'lighter'; x.globalAlpha = day ? .42 : .6; x.drawImage(rim, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; put(x);
   }));
-  const push = 1 + (seen ? 0 : .05 * N.move * u / D); let [X, Y, z] = seen ? seen(TALL ? b : a, foot, N.move) : [W * (TALL ? b : a), H * foot, push]; const cw = body.width / SHARP * z, ch = body.height / SHARP * z, step = F.cloth ? Math.max(4, Math.round(body.height / 70)) : body.height, breath = 1 + .0022 * Math.sin(u * 1.5);
-  if (foot < 1) { g.save(); g.translate(X, Y - 6 * z); g.scale(1, .16); const q = g.createRadialGradient(0, 0, 0, 0, 0, w * z * .8); q.addColorStop(0, 'rgba(0,0,0,.7)'); q.addColorStop(.5, 'rgba(0,0,0,.4)'); q.addColorStop(1, 'transparent'); g.fillStyle = q; g.fillRect(-w * z, -w * z, w * z * 2, w * z * 2); g.restore(); }
+  const push = 1 + (seen ? 0 : .05 * N.move * u / D); let [X, Y, z] = seen ? seen(TALL ? b : a, foot, N.move) : [W * (TALL ? b : a), H * foot, push]; if (TALL && close && w > W * 1.1) X = W * .5 + (turn ? -1 : 1) * (.5 - F.eyes[0][0]) * w * z * .8; const cw0 = body.width / SHARP * z, ch0 = body.height / SHARP * z, step = F.cloth ? Math.max(4, Math.round(body.height / 70)) : body.height, breath = 1 + (F.beast ? .0045 : .0022) * Math.sin(u * 1.5), pace = cl(D / 4.4, .55, 1), t = u / pace;
+  if (s.arrive === 'shadow') return passing(s, t, D / pace, body, mist);
+  const shown = s.arrive === 'dark' ? ss(t, 1, 3) : s.arrive === 'eyes' ? ss(t, 2.1, 3.6) : ss(u, -.2, .9), shape = s.arrive === 'dark' ? ss(t, .1, 1) : 0, stepUp = s.arrive === 'dark' ? .93 + .07 * ss(t, 0, 3) : 1;
+  if (s.arrive === 'eyes') { g.fillStyle = `rgba(3,3,6,${.9 * (1 - ss(t, 2.1, 3.9))})`; g.fillRect(0, 0, W, H); for (const l of lit) l[3] *= .08 + .92 * ss(t, 2.1, 3.9); }
+  const cw = cw0 * stepUp, ch = ch0 * stepUp, black = shape && shown < 1 && once(`${s.who} black ${body.width}`, () => canvas(body.width, body.height, (x, a, b) => { x.drawImage(body, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#050409'; x.fillRect(0, 0, a, b); }));
+  if (foot < 1) { g.save(); g.globalAlpha = Math.max(shown, shape); g.translate(X, Y - 6 * z); g.scale(1, .16); const q = g.createRadialGradient(0, 0, 0, 0, 0, w * z * .8); q.addColorStop(0, 'rgba(0,0,0,.7)'); q.addColorStop(.5, 'rgba(0,0,0,.4)'); q.addColorStop(1, 'transparent'); g.fillStyle = q; g.fillRect(-w * z, -w * z, w * z * 2, w * z * 2); g.restore(); }
   for (const l of lit) l[3] *= .12 + .88 * ss(Math.max(Math.abs(l[0] - X) - w * z * .45, Y - ch - l[1]), 0, w * z * .25); // a lamp behind them doesn't shine through
-  g.save(); g.imageSmoothingQuality = 'low'; g.globalAlpha = ss(u, -.2, .9); // cloth stirs more towards the hem
-  for (let y = 0; y < body.height; y += step) { const v = y / body.height, low = ss(v, .3, 1), d = F.cloth * low * h / 900 * z * (5 * Math.sin(u * 1.1 + v * 5) + 3 * Math.sin(u * 1.9 + v * 9 + 1)), e = Math.min(step, body.height - y); g.drawImage(body, 0, y, body.width, e, X - cw / 2 + d * .6, Y - ch * breath + v * ch * breath, cw, e / SHARP * z * breath + .7); }
+  g.save(); g.imageSmoothingQuality = 'low'; // cloth stirs more towards the hem
+  for (const [pic, seenBy] of [[black, shape], [body, shown]]) { if (!pic || seenBy <= 0) continue; g.globalAlpha = seenBy; for (let y = 0; y < body.height; y += step) { const v = y / body.height, low = ss(v, .3, 1), d = F.cloth * low * h / 900 * z * (5 * Math.sin(u * 1.1 + v * 5) + 3 * Math.sin(u * 1.9 + v * 9 + 1)), e = Math.min(step, body.height - y); g.drawImage(pic, 0, y, body.width, e, X - cw / 2 + d * .6, Y - ch * breath + v * ch * breath, cw, e / SHARP * z * stepUp * breath + .7); } }
   g.restore();
+  if (s.arrive === 'eyes') { // they open one after another, and blink once
+    g.save(); g.globalCompositeOperation = 'lighter'; const after = 1 - (F.beast ? .55 : 1) * ss(t, 2.6, 4), [r0, g0, b0] = F.glow, big = h * z * (F.eyes.length > 2 ? .85 : F.eyes.length > 1 ? 1 : 1.35) * .011;
+    F.eyes.forEach(([ex, ey], i) => {
+      const open = ss(t, .45 + i * .14, .85 + i * .14) * (1 - ss(t, 1.5, 1.58) * (1 - ss(t, 1.62, 1.74))), px = X + (turn ? .5 - ex : ex - .5) * w * z, py = Y - ch * breath + (10 + ey * h * SHARP) / SHARP * z * breath, a = open * after; if (a < .01) return;
+      const q = g.createRadialGradient(px, py, 0, px, py, big * 5); q.addColorStop(0, `rgba(${r0},${g0},${b0},${.55 * a})`); q.addColorStop(.3, `rgba(${r0},${g0},${b0},${.16 * a})`); q.addColorStop(1, 'transparent'); g.fillStyle = q; g.fillRect(px - big * 5, py - big * 5, big * 10, big * 10);
+      g.fillStyle = `rgba(${[r0, g0, b0].map((v) => (v + 510) / 3 | 0)},${a})`; g.beginPath(); g.ellipse(px, py, big, Math.max(.3, big * .52 * open), 0, 0, 7); g.fill();
+    }); g.restore();
+  }
+}
+/** Something big goes by, and only its shadow is seen. */
+function passing(s, t, D, body, mist) {
+  const low = once(`${s.who} shadow ${body.width}`, () => { const k = 260 / body.height, m = 40; return canvas(Math.round(body.width * k) + m * 2, 260 + m * 2, (x, a, b) => { x.filter = 'blur(6px)'; x.drawImage(body, m, m, a - m * 2, b - m * 2); x.filter = 'none'; x.globalCompositeOperation = 'source-in'; x.fillStyle = '#030306'; x.fillRect(0, 0, a, b); }); });
+  const k = ss(t, .1, D * .92), to = (s.stand ?? 'right') === 'left' ? 1 : -1, ch = H * (TALL ? .8 : 1.3), cw = ch * low.width / low.height, x = W / 2 - to * (W / 2 + cw / 2) * (1 - 2 * k), y = H * .5 - H * .06 * Math.sin(k * Math.PI);
+  if (['dark', 'mist', 'corridor'].includes(s.effect)) { const q = g.createRadialGradient(W / 2, H * .45, 0, W / 2, H * .45, Math.max(W, H) * .6), a = .34 * ss(t, 0, D * .3) * (1 - ss(t, D * .75, D)), c = mist.map((m) => 40 + m * 150 | 0); q.addColorStop(0, `rgba(${c},${a})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(0, 0, W, H); } // a shadow needs some light behind it
+  g.save(); g.globalAlpha = .8; g.translate(x, y); g.rotate(to * .05 * Math.sin(k * 5)); g.drawImage(low, -cw / 2, -ch / 2, cw, ch); g.restore(); for (const l of lit) l[3] *= .25 + .75 * ss(Math.abs(l[0] - x), cw * .2, cw * .45);
 }
 export const cast = (who, picture) => PEOPLE.set(who, picture);
 /** A painted place, with near things that move past far ones. */
@@ -176,6 +197,31 @@ function corridor(s, u, D) {
   if (s.captions?.length) floorShade(.9, 700); say(s, u, D, IT);
 }
 /** Nearly black, for a scene that is all words, props or drawn effects. */
+/** The table a die rolls on: dark leather in the light of one candle. */
+const TABLE = () => canvas(W, H, (x) => {
+  x.fillStyle = '#1d120e'; x.fillRect(0, 0, W, H); [[90, .5, 'overlay'], [260, .5, 'soft-light'], [520, .35, 'overlay']].forEach(([n, a, how], i) => { x.globalAlpha = a; x.globalCompositeOperation = how; x.imageSmoothingQuality = 'high'; const q = noiseTile(40 + i, n), z = H / n * (i ? 1 : .4); for (let y = 0; y < H; y += n * z) for (let c = 0; c < W; c += n * z) x.drawImage(q, c, y, n * z, n * z); });
+  x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+});
+const SPIN = unit([.82, .52, -.24]);
+/** A twenty-sided die tumbles in and lands on a number. A 20 shines gold, and a 1 goes cold and red. */
+function roll(s, u, D) {
+  const no = s.roll ?? 20, k = cl(u / LANDS, 0, 1), left = 1 - k, r = Math.min(W * .3, H * .245), cx = W / 2, cy = TALL ? H * .42 : H * .385, since = u - LANDS, soft = LOOK.calm ? .5 : 0;
+  g.drawImage(once('table', TABLE), 0, 0); const f = 1 + .03 * Math.sin(u * 6.1) + .02 * Math.sin(u * 10.7), best = no === 20, worst = no === 1, hit = ss(since, -.02 - soft, .1 + soft), warm = worst ? [255, 176 - 116 * hit, 96 - 56 * hit] : [255, 176, 96];
+  const pool = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * .62 * f); pool.addColorStop(0, `rgba(${warm.map((v) => v | 0)},.34)`); pool.addColorStop(.4, 'rgba(60,24,12,.2)'); pool.addColorStop(1, 'rgba(4,2,3,.94)'); g.fillStyle = pool; g.fillRect(0, 0, W, H);
+  // It comes in from the right, bounces three times, and slows until it stops.
+  const x = cx + (W * .62 + r) * left ** 1.7, high = Math.abs(Math.cos(k * Math.PI * 3.5)) * left ** 1.25 * H * .34, y = cy - high, turn = Math.PI * 7 * left ** 1.75, big = r * (1 + high / H * .5), shine = best ? hit * (.8 + .2 * Math.sin(since * 2.2)) : worst ? hit * .6 : hit * .35, gold = worst ? [255, 60, 34] : [255, 204, 110];
+  g.save(); g.translate(x + high * .35, cy + r * .82); g.scale(1, .3); const spread = r * (1.05 + high / H * 1.4), dim = .8 / (1 + high / H * 5), sh = g.createRadialGradient(0, 0, 0, 0, 0, spread); sh.addColorStop(0, `rgba(0,0,0,${dim})`); sh.addColorStop(.55, `rgba(0,0,0,${dim * .7})`); sh.addColorStop(1, 'transparent'); g.fillStyle = sh; g.fillRect(-spread, -spread, spread * 2, spread * 2); g.restore();
+  if (since > -soft) {
+    g.save(); g.globalCompositeOperation = 'lighter'; const glow = (a, size) => { const q = g.createRadialGradient(cx, cy, r * .4, cx, cy, size); q.addColorStop(0, `rgba(${gold},${a})`); q.addColorStop(.35, `rgba(${gold},${a * .32})`); q.addColorStop(1, 'transparent'); g.fillStyle = q; g.fillRect(0, 0, W, H); };
+    glow(shine * .5, r * 2.9); const burst = Math.exp(-Math.max(0, since) * 3.4) * hit; glow(burst * (LOOK.calm ? .2 : .55) * (best || worst ? 1 : .35), r * 5);
+    if (best || worst) { const ring = r * (1 + 4.4 * (1 - Math.exp(-Math.max(0, since) * 2.1))); g.strokeStyle = `rgba(${gold},${burst * .8})`; g.lineWidth = r * .05 * burst + .5; g.beginPath(); g.arc(cx, cy, ring, 0, 7); g.stroke(); }
+    if (best) { const q = rng(77); for (let i = 0; i < 90; i++) { const a = q() * 6.283, far = r * (1.1 + 3.6 * q()) * (1 - Math.exp(-Math.max(0, since) * (1.3 + q()))), life = 1.6 + 2.6 * q(), v = cl(1 - since / life, 0, 1) * hit, px = cx + Math.cos(a) * far, py = cy + Math.sin(a) * far * .85 + since * since * r * .05; g.fillStyle = `rgba(255,${200 + 40 * q() | 0},130,${v * (.5 + .5 * Math.sin(since * (5 + 6 * q()) + i))})`; g.beginPath(); g.arc(px, py, r * (.008 + .014 * q()), 0, 7); g.fill(); } }
+    g.restore();
+  }
+  const to = worst ? hit : 0, tone = worst ? { base: [44 + 4 * to, 13 - 5 * to, 46 - 32 * to], lit: [146 + 24 * to, 56 - 34 * to, 138 - 112 * to], line: hit > .5 ? '#ff8a66' : '#eac268', bright: '#ffe0d2' } : { base: [44, 13, 46], lit: [146, 56, 138] };
+  drawDie(g, x, y, big, no, turn, SPIN, { ...tone, glow: hit * (best || worst ? 2.2 : 1), font: 'CinzelBold', width: r * .017 });
+  if (s.captions?.length) floorShade(.72, 700); say(s, u, D, IT);
+}
 function dark(s, u, D) {
   const [a, b] = s.ground ?? ['#0b0d13', '#040508'], q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, a); q.addColorStop(1, b); g.fillStyle = q; g.fillRect(0, 0, W, H);
   motes(u, 40, LOOK.motes[0], .4, 6, .2); say(s, u, D, IT);
@@ -252,4 +298,4 @@ function title(s, u, D, I) {
   if (s.date) caption({ text: s.date, at: 4.6 * tempo, x: W / 2, y: y + 208, size: 62, colour: 'gold', caps: true, spacing: 8, fade: 1.1 }, u, D);
   if (s.credit) caption({ text: s.credit, at: 3.6 * tempo, x: W / 2, y: 1026, size: 24, colour: 'dim', pace: .01, shadow: 10 }, u, D);
 }
-export const EFFECTS = { backdrop, float, page, room, flow, shards, figure, shaft, corridor, mist, dark, eyes, ink, title };
+export const EFFECTS = { backdrop, float, page, room, flow, shards, figure, shaft, corridor, mist, dark, eyes, roll, ink, title };

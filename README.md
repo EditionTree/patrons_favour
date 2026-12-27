@@ -70,6 +70,8 @@ You can add:
 
 - **Painted places:** a stormy coast, a forest, mountains, ruins, a tavern, a crypt, a harbour city, a palace hall and a throne of the dead. They are old paintings and drawings cut into layers, so the camera moves through them. If you have no pictures, your first draft uses the ones your words mention.
 - **Figures:** a cloaked stranger, a knight, a robed scholar or a traveller, standing close, a few steps away or in the distance. They take on the light of the place.
+- **Creatures:** a dragon, a skeleton on horseback, a hydra, a three-headed fiend and a griffin, from old bronzes, carvings and engravings. They, or anyone else, can step out of the dark, open their eyes before you see them, or pass by as only a shadow.
+- **A dice roll:** a twenty-sided die tumbles in and lands on the number you choose. A 20 shines gold, and a 1 turns red.
 - **Light and weather:** night, dusk, firelight, mist, rain, snow or embers, on these or on your own pictures.
 
   ![Painted places, some with a figure: a knight in a palace, a stranger in a forest, a scholar in a crypt and more](docs/images/places.webp)

@@ -13,7 +13,7 @@ let scenes, board; onrestore(() => window.redraw?.());
 /** Read the storyboard again, after a change. */
 window.reload = () => window.ready = (async () => {
   const b = await (await fetch('/storyboard.json', { cache: 'no-store' })).json(); setLook(b); const f = LOOK.font;
-  await Promise.all([`40px ${f.body}`, ...(f.italic ? [`italic 40px ${f.body}`] : []), `40px ${f.caps}`].map((x) => document.fonts.load(x)));
+  await Promise.all([`40px ${f.body}`, ...(f.italic ? [`italic 40px ${f.body}`] : []), `40px ${f.caps}`, '40px CinzelBold'].map((x) => document.fonts.load(x)));
   const next = await Promise.all(b.scenes.map(async (s) => {
     const I = {}; for (const k of ['image', 'backdrop', 'mask', 'emblem']) if (s[k]) I[k] = await load(s[k]);
     if (s.images) I.images = await Promise.all(s.images.map((f) => load(f)));
@@ -37,7 +37,7 @@ window.draw = (n, u) => {
 };
 /** A poster: one scene without its words, with the title across the bottom. words is { title, subtitle, date }. */
 window.poster = (n, words) => {
-  const { s, I } = scenes[n], bare = s.effect === 'ink' ? 'page' : s.effect, { coldAt, dustAt, ...kept } = s, x = { ...kept, effect: bare, bare: true, captions: [], lights: s.lights?.map(({ outAt, ...l }) => l), props: s.props?.map((p) => ({ ...p, at: 0, arrive: 'fade' })) }, u = readAt(s); LOOK.dawn = .02; LOOK.off = 0;
+  const { s, I } = scenes[n], bare = s.effect === 'ink' ? 'page' : s.effect, { coldAt, dustAt, ...kept } = s, x = { ...kept, effect: bare, bare: true, captions: [], lights: s.lights?.map(({ outAt, ...l }) => l), props: s.props?.map((p) => ({ ...p, at: 0, arrive: 'fade' })) }, u = readAt(s); if (x.arrive !== 'shadow') delete x.arrive; LOOK.dawn = .02; LOOK.off = 0;
   g.setTransform(SHARP, 0, 0, SHARP, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); EFFECTS[bare](x, u, s.seconds, I); finish(u);
   const said = { title: String(words.title ?? '').trim() || ' ', subtitle: String(words.subtitle ?? '').trim(), date: String(words.date ?? '').trim() }, tall = titleBlock(said, -1, 1e6, 0, 1, 126), top = Math.max(H * .3, H - 110 - tall);
   const q = g.createLinearGradient(0, top - 340, 0, H); q.addColorStop(0, 'rgba(4,2,6,0)'); q.addColorStop(Math.min(.9, 340 / (H - top + 340)), 'rgba(4,2,6,.72)'); q.addColorStop(1, 'rgba(4,2,6,.95)'); g.fillStyle = q; g.fillRect(0, 0, W, H); titleBlock(said, 1e5, 1e6, top, 1, 126);

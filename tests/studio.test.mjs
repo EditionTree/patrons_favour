@@ -173,7 +173,7 @@ test('the sorting page shows every note, changes only what was chosen, and undoe
 });
 
 test('the die has twenty numbers, with opposite faces adding up to 21', async () => {
-  globalThis.matchMedia ??= () => ({ matches: false }); const { FACES } = await import('../engine/studio/die.js'); assert.deepEqual(FACES.map((f) => f.no).sort((a, b) => a - b), Array.from({ length: 20 }, (_, i) => i + 1));
+  const { FACES } = await import('../engine/d20.js'); assert.deepEqual(FACES.map((f) => f.no).sort((a, b) => a - b), Array.from({ length: 20 }, (_, i) => i + 1));
   for (const f of FACES) { const back = FACES.find((g) => g.n.every((x, i) => Math.abs(x + f.n[i]) < 1e-9)); assert.equal(f.no + back.no, 21); }
 });
 test('every picture and font the pages ask for is there', () => {

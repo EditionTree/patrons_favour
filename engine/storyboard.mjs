@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { QUALITIES } from './frames.js';
-import { FIGURES, NEARNESS, STANDS } from './figures.js';
+import { ENTRANCES, FIGURES, NEARNESS, STANDS } from './figures.js';
 import { LIGHTS, MOVES, PLACES, WEATHER } from './backdrops.js';
 import { flashes, LIMIT, open } from './drawing.js';
 import { ARRIVALS, MOST, PROPS } from './props.js';
@@ -14,7 +14,7 @@ import { guard } from './withheld.mjs';
 
 export const ENGINE = path.dirname(fileURLToPath(import.meta.url));
 export const SFX = path.join(ENGINE, '../skills/trailer/assets/sfx');
-export const NEEDS = { backdrop: ['place'], float: [], page: [], room: ['image'], flow: ['image'], shards: ['images'], figure: ['image'], shaft: [], corridor: [], mist: [], dark: [], eyes: [], ink: [], title: ['title'] };
+export const NEEDS = { backdrop: ['place'], float: [], page: [], room: ['image'], flow: ['image'], shards: ['images'], figure: ['image'], shaft: [], corridor: [], mist: [], dark: [], eyes: [], roll: [], ink: [], title: ['title'] };
 const VOICE_TYPES = ['.wav', '.mp3', '.m4a', '.ogg', '.flac', '.webm'];
 const PICTURES = ['image', 'backdrop', 'mask', 'emblem'];
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -62,7 +62,7 @@ export function check({ board, root }) {
     if (!num(s.seconds) || s.seconds < 1) errors.push(`${at}: "seconds" must be 1 or more.`);
     for (const k of NEEDS[s.effect]) if (!s[k]?.length) errors.push(`${at}: the ${s.effect} effect needs "${k}".`);
     if (s.effect === 'backdrop' && s.place && !Object.hasOwn(PLACES, s.place)) { errors.push(`${at}: there is no backdrop called "${s.place}". Choose from: ${Object.keys(PLACES).join(', ')}.`); continue; }
-    for (const [k, list, what] of [['light', LIGHTS, 'light'], ['weather', WEATHER, 'weather'], ['move', MOVES, 'camera move'], ['who', FIGURES, 'figure'], ['stand', STANDS, 'place to stand'], ['near', NEARNESS, 'distance']]) if (s[k] != null && !Object.hasOwn(list, s[k])) errors.push(`${at}: there is no ${what} called "${s[k]}". Choose from: ${Object.keys(list).join(', ')}.`);
+    for (const [k, list, what] of [['light', LIGHTS, 'light'], ['weather', WEATHER, 'weather'], ['move', MOVES, 'camera move'], ['who', FIGURES, 'figure'], ['stand', STANDS, 'place to stand'], ['near', NEARNESS, 'distance'], ['arrive', ENTRANCES, 'way to arrive']]) if (s[k] != null && !Object.hasOwn(list, s[k])) errors.push(`${at}: there is no ${what} called "${s[k]}". Choose from: ${Object.keys(list).join(', ')}.`);
     if (s.images != null && !Array.isArray(s.images)) errors.push(`${at}: "images" must be a list.`);
     for (const p of [...PICTURES.map((k) => s[k]).filter(Boolean), ...(Array.isArray(s.images) ? s.images : [])]) if (!inside(root, p)) errors.push(`${at}: can't find the picture "${p}" inside the project folder.`);
     if (s.transition != null && !Object.hasOwn(TRANSITIONS, s.transition)) errors.push(`${at}: there is no transition called "${s.transition}". Choose from: ${Object.keys(TRANSITIONS).join(', ')}.`);
@@ -76,6 +76,7 @@ export function check({ board, root }) {
     if (s.ground != null && !(Array.isArray(s.ground) && s.ground.length === 2 && s.ground.every((c) => /^#[0-9a-f]{6}$/i.test(c)))) errors.push(`${at}: "ground" must be two colours, such as ["#0b0d13", "#040508"].`);
     if (s.drawings != null && !Array.isArray(s.drawings)) errors.push(`${at}: "drawings" must be a list.`);
     else { if (s.drawings?.length > LIMIT.drawings) errors.push(`${at}: a scene can have at most ${LIMIT.drawings} drawn effects.`); for (const d of s.drawings ?? []) for (const e of open(d).wrong.slice(0, 3)) errors.push(`${at}, effect "${String(d?.name ?? d?.ready ?? '').slice(0, 60)}": ${e}`); }
+    if (s.effect === 'roll' && s.roll != null && !(Number.isInteger(s.roll) && s.roll >= 1 && s.roll <= 20)) errors.push(`${at}: a die can only land on a whole number from 1 to 20.`);
     if (s.sounds != null && !Array.isArray(s.sounds)) { errors.push(`${at}: "sounds" must be a list.`); continue; }
     if (flashes(s, board.calm) > 3) warnings.push(`${at}: it flashes more than three times in a second, which can trigger seizures in some people. Turn on "Reduce flashing".`);
     if (s.effect === 'room' && s.lights?.some((l) => !num(l.x) || !num(l.y))) errors.push(`${at}: every light needs an x and a y.`);
