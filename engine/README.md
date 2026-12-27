@@ -121,6 +121,8 @@ These work on any look except `page`, `ink` and `title`, so they suit your own p
 
 `"transition"` at the top of the storyboard sets how every scene becomes the next: `fade` (through black, the default), `blend`, `cut` or `mist`. On a scene, it sets how that one arrives.
 
+`"quality": "best"` at the top makes a 1440p video at 60 frames a second, with lighter compression. Leave it out for 1080p at the storyboard's own `fps`. Best takes about four times as long, and the file is about four times the size.
+
 `"calm": true` at the top reduces flashing: lightning, candles and drawn effects change slowly and softly. `check` warns about a scene that flashes more than three times in a second.
 
 ### Props

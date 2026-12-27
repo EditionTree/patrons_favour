@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { QUALITIES } from './frames.js';
 import { FIGURES, NEARNESS, STANDS } from './figures.js';
 import { LIGHTS, MOVES, PLACES, WEATHER } from './backdrops.js';
 import { flashes, LIMIT, open } from './drawing.js';
@@ -51,6 +52,7 @@ export function check({ board, root }) {
   if (board.style != null && !Object.hasOwn(STYLES, board.style)) errors.push(`There is no style called "${board.style}". Choose from: ${Object.keys(STYLES).join(', ')}.`);
   if (board.font != null && !Object.hasOwn(FONTS, board.font)) errors.push(`There is no lettering called "${board.font}". Choose from: ${Object.keys(FONTS).join(', ')}.`);
   if (board.transition != null && !Object.hasOwn(TRANSITIONS, board.transition)) errors.push(`There is no transition called "${board.transition}". Choose from: ${Object.keys(TRANSITIONS).join(', ')}.`);
+  if (board.quality != null && !Object.hasOwn(QUALITIES, board.quality)) errors.push(`There is no quality called "${board.quality}". Use "best", or leave it out.`);
   if (board.calm != null && typeof board.calm !== 'boolean') errors.push('"calm" must be true or false.');
   for (const s of board.scenes) {
     const at = `Scene "${s.id}"`;

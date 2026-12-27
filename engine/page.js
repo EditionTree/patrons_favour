@@ -31,7 +31,7 @@ function paint(n, u) {
 }
 window.draw = (n, u) => {
   const { s } = scenes[n], { enter, leave, seconds: T } = joins(board, n);
-  if (enter === 'blend' && u < T) { paint(n - 1, scenes[n - 1].s.seconds + u); under ??= canvas(W, H); const x = under.getContext('2d'); x.drawImage(cv, 0, 0); paint(n, u); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1 - ss(u, 0, T); g.drawImage(under, 0, 0); g.restore(); } else paint(n, u);
+  if (enter === 'blend' && u < T) { paint(n - 1, scenes[n - 1].s.seconds + u); under ??= canvas(cv.width, cv.height); const x = under.getContext('2d'); x.drawImage(cv, 0, 0); paint(n, u); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1 - ss(u, 0, T); g.drawImage(under, 0, 0); g.restore(); } else paint(n, u);
   const a = enter === 'fade' ? s.fadeIn ?? .9 : 0, b = leave === 'fade' ? s.fadeOut ?? .8 : 0; if (a) wash(1 - ss(u, 0, a)); if (b) wash(ss(u, s.seconds - b, s.seconds));
   const tint = (STYLES[board.style] ?? STYLES.mysterious).tints[0]; if (enter === 'mist') fog(u, 1 - ss(u, 0, T), tint); if (leave === 'mist') fog(u - s.seconds, ss(u, s.seconds - T, s.seconds), tint); finish(u);
 };
@@ -48,7 +48,7 @@ window.propPlace = (n, i) => { const s = scenes[n].s, b = box(s, s.props[i]); re
 window.nudge = (n, i, x, y) => { Object.assign(scenes[n].s.props[i], { x, y }); };
 /** A scene at its best moment. */
 window.still = (n) => window.draw(n, readAt(scenes[n].s));
-window.picture = () => new Promise((r) => cv.toBlob(r, 'image/jpeg', .93));
+window.picture = () => new Promise((r) => cv.toBlob(r, 'image/jpeg', SHARP > 1 ? .97 : .93));
 window.shot = async (n, u, words) => {
   if (words) window.poster(n, words); else window.draw(n, u);
   const blob = await window.picture(), d = new Uint8Array(await blob.arrayBuffer()); let o = ''; for (let i = 0; i < d.length; i += 32768) o += String.fromCharCode(...d.subarray(i, i + 32768)); return btoa(o);

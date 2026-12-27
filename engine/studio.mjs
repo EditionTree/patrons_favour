@@ -10,6 +10,7 @@ import { CANVAS } from '../skills/trailer/scripts/dashboard.mjs';
 import { dashboard, newVault } from '../skills/trailer/scripts/setup_vault.mjs';
 import { prepare as filter, parseNote, secretReason } from '../skills/trailer/scripts/prepare_source.mjs';
 import { PLACES } from './backdrops.js';
+import { QUALITIES } from './frames.js';
 import { FIGURES, NEARNESS, STANDS } from './figures.js';
 import { ffmpeg, hasFfmpeg } from './ffmpeg.mjs';
 import * as narrator from './narrator.mjs';
@@ -256,9 +257,9 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
     forget: async (_, body) => { await made.forget(body.id); return { deleted: made.deleted() }; },
     save: (_, body) => (need(), idle(), save(body)),
     look: (_, body) => {
-      need(); idle(); const b = board(), of = { style: STYLES, pace: PACES, voice: VOICES, font: FONTS, soundtrack: STYLES, calm: { true: 1 }, flow: b.tune ? { ...FLOWS, own: true } : FLOWS, ends: ENDS, transition: TRANSITIONS };
+      need(); idle(); const b = board(), of = { style: STYLES, pace: PACES, voice: VOICES, font: FONTS, soundtrack: STYLES, calm: { true: 1 }, quality: QUALITIES, flow: b.tune ? { ...FLOWS, own: true } : FLOWS, ends: ENDS, transition: TRANSITIONS };
       for (const [k, v] of Object.entries(body)) if (!Object.hasOwn(of, k) || (v !== null && !Object.hasOwn(of[k], v))) throw new Refused('That isn\'t one of the choices.');
-      return save({ board: restyled(b, body), changed: 'all' });
+      return save({ board: restyled(b, body), changed: Object.keys(body).join() === 'quality' ? [] : 'all' });
     },
     voice: (q, body, raw, type) => {
       need(); idle(); const b = board(), s = b.scenes.find((x) => x.id === q.get('scene')), c = s?.captions?.[Number(q.get('line'))]; if (!c) throw new Refused('That line isn\'t there any more.');
@@ -291,7 +292,7 @@ need(); if (body.on !== true) { unshare(); leavePass(); return view(); } unshare
     /** Another copy of the finished trailer: "small" for Discord, or "phone". Its words are the ones already checked, so the trailer must be up to date. */
     version: (_, body) => {
       need(); const v = view(); if (!['small', 'phone'].includes(body.what)) throw new Refused('There is no such version.'); if (!v.video || v.video.stale) throw new Refused('Make the trailer first, so its words have been checked.'); if (v.errors.length) throw new Refused(v.errors[0]); const root = project;
-      return begin(body.what, body.what === 'small' ? (t) => { t.log('Making a smaller copy'); return shrink(root, v.seconds, t); } : (t) => { t.log('Opening the drawing board'); return drawing(t, [path.join(root, 'trailer.json'), path.join(root, SHARED.phone), '--phone']); });
+      return begin(body.what, body.what === 'small' ? (t) => { t.log('Making a smaller copy'); return shrink(root, v.seconds, { ...t, fps: v.board.fps }); } : (t) => { t.log('Opening the drawing board'); return drawing(t, [path.join(root, 'trailer.json'), path.join(root, SHARED.phone), '--phone']); });
     },
     /** Which part of a scene's picture a phone shows. Nothing else about the trailer changes, so its video stays up to date. */
     crop: (_, body) => { need(); idle(); const b = board(), s = b.scenes.find((x) => x.id === body.id); if (!s) throw new Refused('That scene isn\'t there any more.'); if (['left', 'middle', 'right'].includes(body.side)) s.phone = body.side; else delete s.phone; writeJson(file(), b); mark(b); return view(); },

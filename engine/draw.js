@@ -2,10 +2,10 @@
 import { frameOf } from './frames.js';
 import { FONTS, STYLES } from './styles.js';
 /** The frame is wide for a trailer, or tall for a phone or a poster. SHARP is how many pixels each unit gets. */
-export const { W, H, sharp: SHARP } = frameOf(new URLSearchParams(location.search).get('frame')), TALL = H > W;
+export const { W, H, sharp: SHARP } = frameOf(...['frame', 'quality'].map((k) => new URLSearchParams(location.search).get(k))), TALL = H > W;
 /** A place on the wide frame, moved to the matching place on this one. */
 export const X = (x) => x / 1920 * W, Y = (y) => y / 1080 * H;
-export const cv = document.getElementById('c'); cv.width = W * SHARP; cv.height = H * SHARP;
+export const cv = document.getElementById('c'); cv.width = Math.round(W * SHARP); cv.height = Math.round(H * SHARP);
 export const g = cv.getContext('2d');
 export const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const lin = (t, a, b) => cl((t - a) / (b - a));

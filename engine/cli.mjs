@@ -51,7 +51,7 @@ try {
   if (cmd === 'check') { console.log(`Ready to render: ${project.board.scenes.length} scenes, ${project.seconds.toFixed(1)} seconds.`); process.exit(0); }
   if (!hasFfmpeg()) throw new Error('FFmpeg is missing. Install it from https://ffmpeg.org/download.html, then open a new terminal.');
   const { DISCORD, SHARED, shrink } = await import('./share.mjs');
-  if (cmd === 'discord') { const f = path.join(project.root, SHARED.wide); if (!fs.existsSync(f)) throw new Error('Make the video first.'); console.log(fs.statSync(f).size <= DISCORD ? 'trailer.mp4 is already small enough.' : `Done: ${await shrink(project.root, project.seconds)}`); process.exit(0); }
+  if (cmd === 'discord') { const f = path.join(project.root, SHARED.wide); if (!fs.existsSync(f)) throw new Error('Make the video first.'); console.log(fs.statSync(f).size <= DISCORD ? 'trailer.mp4 is already small enough.' : `Done: ${await shrink(project.root, project.seconds, { fps: project.board.fps })}`); process.exit(0); }
   const { render, stills } = await import('./render.mjs');
   if (cmd === 'stills') { const times = rest.map(Number); if (times.some((t) => !(t >= 0))) throw new Error('Times must be numbers of seconds.'); const out = path.join(project.root, 'stills'); await stills(project, out, times); console.log(`Pictures are in ${out}`); }
   else { const phone = rest.includes('--phone'), [to] = rest.filter((x) => x !== '--phone'), r = await render(project, to ?? path.join(project.root, SHARED[phone ? 'phone' : 'wide']), { log: console.log, ...(phone ? { frame: 'phone' } : {}) }); console.log(`Done: ${r.out} (${r.seconds.toFixed(1)} s)`); }

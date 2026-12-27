@@ -20,11 +20,11 @@ export function shared(root, board, changed) {
 /** How to fit a video of this many seconds into so many bytes: bits a second for picture and sound, and how tall to make it. */
 export function budget(seconds, bytes = DISCORD) { const all = bytes * 8 * .96 / Math.max(1, seconds), sound = all < 9e5 ? 96e3 : 128e3, picture = Math.max(12e4, Math.min(8e6, all - sound)); return { picture: Math.floor(picture), sound, height: picture >= 3e6 ? 1080 : picture >= 9e5 ? 720 : 480 }; }
 /** Make the smaller copy, in two passes so the quality goes where it is needed. It is only put in place once it is known to fit. */
-export async function shrink(root, seconds, { onStart, percent = () => {}, bytes = DISCORD } = {}) {
+export async function shrink(root, seconds, { onStart, percent = () => {}, bytes = DISCORD, fps = 30 } = {}) {
   const from = path.join(root, SHARED.wide), cache = path.join(root, '.trailer-cache'), tmp = path.join(cache, 'small.tmp.mp4'), log = path.join(cache, 'small'); fs.mkdirSync(cache, { recursive: true });
   try {
     for (let aim = bytes, go = 0; go < 3; go++, aim *= .9 * Math.min(1, bytes / fs.statSync(tmp).size)) {
-      const b = budget(seconds, aim), pass = (n, rest) => run(FFMPEG, ['-v', 'error', '-y', '-nostats', '-progress', 'pipe:1', '-i', from, '-vf', `scale=-2:${b.height}`, '-c:v', 'libx264', '-preset', 'medium', '-b:v', String(b.picture), '-maxrate', String(b.picture * 2), '-bufsize', String(b.picture * 3), '-pix_fmt', 'yuv420p', '-pass', String(n), '-passlogfile', log, ...rest], { onStart, onLine: (l) => { const t = /^out_time_us=(\d+)/.exec(l); if (t) percent(Math.min(99, (t[1] / 1e6 / seconds * .5 + (n - 1) * .5) * 100)); } });
+      const b = budget(seconds, aim), pass = (n, rest) => run(FFMPEG, ['-v', 'error', '-y', '-nostats', '-progress', 'pipe:1', '-i', from, '-vf', `fps=${fps},scale=-2:${b.height}`, '-c:v', 'libx264', '-preset', 'medium', '-b:v', String(b.picture), '-maxrate', String(b.picture * 2), '-bufsize', String(b.picture * 3), '-pix_fmt', 'yuv420p', '-pass', String(n), '-passlogfile', log, ...rest], { onStart, onLine: (l) => { const t = /^out_time_us=(\d+)/.exec(l); if (t) percent(Math.min(99, (t[1] / 1e6 / seconds * .5 + (n - 1) * .5) * 100)); } });
       await pass(1, ['-an', '-f', 'null', process.platform === 'win32' ? 'NUL' : '/dev/null']); await pass(2, ['-c:a', 'aac', '-b:a', String(b.sound), '-movflags', '+faststart', tmp]); if (fs.statSync(tmp).size <= bytes) { fs.renameSync(tmp, path.join(root, SHARED.small)); return path.join(root, SHARED.small); }
     }
     throw new Error('This trailer is too long to fit Discord\'s limit. Make a shorter one, or share it another way.');

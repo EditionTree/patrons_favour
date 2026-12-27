@@ -58,7 +58,7 @@ To see one filled in, open [examples/vault](examples/vault/) in Obsidian.
 4. Edit the scenes and play them back. Each scene has a tab for its **Words**, **Picture**, **Props**, **Effects** and **Sounds**. Mood, voice, music, lettering and transitions are set below the preview.
 
    ![The scene editor: scenes on the left, the preview in the middle, and the tabs for one scene on the right](docs/images/scenes.webp)
-5. Check the words for spoilers, then make the video.
+5. Check the words for spoilers, then make the video. **Standard** quality is 1080p. **Best** is 1440p at 60 frames a second, for a big screen or YouTube. It takes about four times as long.
 6. Share it. The app can also make:
    - **a copy for Discord**, which takes files of up to 20 MB from people without a paid plan
    - **a tall version for phones**, with every scene laid out again rather than cropped. You can choose which part of each picture shows.
