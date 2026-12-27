@@ -1,6 +1,7 @@
 // The start page, and the trailer Studio. Vault setup is in vault.js.
 import { cues, SOUNDS } from '/engine/sounds.js';
 import { FREE, loudness, paceFor, STYLES, TRACKS, VOICES } from '/engine/styles.js';
+import { LIGHTS, MOVES, PLACES, PLAIN, placeFor, setPlace, WEATHER } from '/engine/backdrops.js';
 import { LOOKS, canInk, mist, setLook, setPicture } from '/engine/looks.js';
 import { inkRows, isLabel, readAt } from '/engine/timing.js';
 
@@ -230,7 +231,7 @@ function paint() {
   desk.list.replaceChildren(...desk.cards); marks(); editor(); extras();
 }
 const newId = () => { const have = new Set(B().scenes.map((s) => s.id)); let i = 1; while (have.has(`extra-${i}`)) i++; return `extra-${i}`; };
-function addScene(text) { const id = newId(), n = B().scenes.filter((s) => s.effect === 'mist').length, at = Math.min(S.scene + 1, B().scenes.length - 1); return edit((b) => { b.scenes.splice(at, 0, { id, effect: 'mist', ...mist(b, n), seconds: 4, captions: [{ text, at: 1 }] }); if (b.unused) { const u = b.unused.indexOf(text); if (u >= 0) b.unused.splice(u, 1); if (!b.unused.length) delete b.unused; } S.scene = at; }, [id]); }
+function addScene(text) { const id = newId(), n = B().scenes.filter((s) => s.effect === 'mist').length, at = Math.min(S.scene + 1, B().scenes.length - 1); return edit((b) => { b.scenes.splice(at, 0, { id, effect: 'mist', ...mist(b, n), seconds: 4, captions: [{ text, at: 1 }] }); const place = placeFor(text), x = b.scenes[at]; if (place) { delete x.tint; delete x.seed; setPlace(x, place); } if (b.unused) { const u = b.unused.indexOf(text); if (u >= 0) b.unused.splice(u, 1); if (!b.unused.length) delete b.unused; } S.scene = at; }, [id]); }
 function extras() { const { unused = [], notes = [] } = B(); desk.more.replaceChildren(h('section', { className: 'panel' }, h('h3', {}, 'Add a scene after this one'), h('div', { className: 'row' }, h('button', { onclick: () => addScene('New words') }, 'New scene')), unused.length > 0 && h('details', { open: true }, h('summary', {}, `From your note, not used yet (${unused.length})`), h('ul', { className: 'list' }, unused.map((t) => h('li', { className: 'row' }, h('button', { 'aria-label': `Add: ${t}`, onclick: () => addScene(t) }, 'Add'), h('span', { className: 'grow' }, t))))), notes.length > 0 && h('details', { open: true }, h('summary', {}, 'Trailer beats you wrote'), h('ul', {}, notes.map((t) => h('li', {}, t)))))); }
 
 function editor() {
@@ -258,9 +259,17 @@ function editor() {
   const swap = (id) => edit((b) => setLook(b, mine(b), S.scene, id, S.view.pictures), [me]);
   const showsPicture = LOOKS[s.effect]?.[1] || s.effect === 'page';
   show(`Scene ${i + 1}`, [label && text('Name shown above', label[0].text, (x, v) => { x.captions[label[1]].text = v || ' '; }), lines.filter(([c]) => !isLabel(c)).map(line), (B().voice ?? 'none') === 'none' && h('p', { className: 'small quiet' }, 'To record these words or have them read out, choose a voice under "Whole trailer".'), !isInk && h('button', { onclick: () => edit((b) => { const x = mine(b); (x.captions ??= []).push({ text: 'More words', at: 1 }); }, [me]) }, 'Add more words'), desk.length, arrives],
-    [choose('What we see', lookList, s.effect, swap, false),
-      s.effect === 'shards' ? pictures('Pictures', s.images, (x, p) => { const a = x.images ?? []; x.images = a.includes(p) ? a.filter((y) => y !== p) : [...a, p]; if (!x.images.length) x.images = [p]; }) : showsPicture ? pictures('Picture', s.image, setPicture, s.effect === 'page') : null, s.effect === 'room' && lamps(s, mine)]);
+    [choose('What we see', lookList, s.effect, swap, false), s.effect === 'backdrop' && places(s, change),
+      s.effect === 'shards' ? pictures('Pictures', s.images, (x, p) => { const a = x.images ?? []; x.images = a.includes(p) ? a.filter((y) => y !== p) : [...a, p]; if (!x.images.length) x.images = [p]; }) : showsPicture ? pictures('Picture', s.image, setPicture, s.effect === 'page') : null, s.effect === 'room' && lamps(s, mine),
+      !PLAIN.includes(s.effect) && h('div', { className: 'pair', style: 'margin-top:16px' }, choose('Light', options(LIGHTS), s.light ?? 'own', (v) => change((x) => { if (v === 'own') delete x.light; else x.light = v; }), false), choose('In the air', options(WEATHER), s.weather ?? 'none', (v) => change((x) => { if (v === 'none') delete x.weather; else x.weather = v; }), false)),
+      s.effect === 'backdrop' && h('div', { className: 'pair', style: 'margin-top:16px' }, choose('Camera', Object.entries(MOVES).map(([id, label]) => ({ id, label })), s.move ?? 'in', (v) => change((x) => { if (v === 'in') delete x.move; else x.move = v; }), false))]);
   desk.length.textContent = `${s.seconds.toFixed(1)} seconds, set by the words and the pace`;
+}
+const options = (o) => Object.entries(o).map(([id, { label }]) => ({ id, label }));
+/** The painted places, to pick from. */
+function places(s, change) {
+  const [title, by, when] = PLACES[s.place].from;
+  return h('div', { style: 'margin-top:16px' }, h('h3', {}, 'Place'), h('div', { className: 'pics places' }, Object.entries(PLACES).map(([id, p]) => h('button', { 'aria-pressed': String(s.place === id), onclick: () => change((x) => setPlace(x, id)) }, h('img', { src: `/engine/backdrops/${id}-small.webp`, alt: '', loading: 'lazy' }), h('span', {}, p.label)))), h('p', { className: 'small quiet', style: 'margin-top:8px' }, `From "${title}" by ${by}, ${when}. It is in the public domain, so no credit is needed.`));
 }
 function pictures(label, value, pick, none) {
   const me = sceneNow().id, put = (p) => edit((b) => pick(b.scenes.find((x) => x.id === me), p), [me]), on = (p) => Array.isArray(value) ? value.includes(p) : value === p, file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true, onchange: act(async () => { const f = file.files[0]; if (!f) return; const r = await api('picture', f, f.type || 'application/octet-stream'); S.view.pictures = r.pictures; await put(r.picture); }) });

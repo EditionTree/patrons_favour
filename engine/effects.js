@@ -2,11 +2,12 @@
 // Options are described in engine/README.md. Defaults must always give a usable picture.
 import { W, H, TALL, X, Y, stacked, evenly, g, cl, lin, ss, mix, rng, canvas, noiseTile, flicker, wander, cover, wash, floorShade, motes, parchmentBg, lightPool, caption, COLOURS, LOOK, type } from './draw.js';
 import { drawProps } from './prop-art.js';
+import { LIGHTS, PLACES, PLAIN, WEATHER } from './backdrops.js';
 import { shade, forget as forgetTextures } from './shaders.js';
 export const memo = new Map(), forget = () => { memo.clear(); forgetTextures(); }, once = (key, f) => { if (!memo.has(key)) memo.set(key, f()); return memo.get(key); };
 /** Props, then the words on top of them. */
 const BAND = { page: 'page', centre: 'centre', high: 'high' };
-const say = (s, u, D, base) => { drawProps(s, u); words(s, u, D, base); };
+const say = (s, u, D, base) => { if (!PLAIN.includes(s.effect)) { light(s); weather(s, u); } drawProps(s, u); words(s, u, D, base); };
 function words(s, u, D, base) {
   if (!TALL) { (s.captions ?? []).forEach((c) => caption(c, u, D, base)); return; }
   once(s.captions ?? s, () => stacked(s.captions ?? [], base ?? {}, D, BAND[s.effect === 'page' ? s.image ? 'page' : 'centre' : base?.place] ?? 'low')).forEach((c) => caption(c, u, D, base));
@@ -20,6 +21,33 @@ function camera(s, img, u, D) {
   if (side) return [cl(img.width * side, W / 2 / fill / 1.1, img.width - W / 2 / fill / 1.1), img.height / 2, fill * mix(1.02, 1.1, k)];
   const z = Math.max(1, mix(a[2], b[2], k)) * fill, hw = W / 2 / z, hh = H / 2 / z;
   return [cl(mix(a[0], b[0], k), hw, img.width - hw), cl(mix(a[1], b[1], k), hh, img.height - hh), z];
+}
+
+let lit = [], glow; const lampLight = [1, .74, .46];
+/** Change the light of whatever has been drawn. Lamps in it, as [x, y, how far, how bright], keep their own colour. */
+function light(s) {
+  const L = LIGHTS[s.light], room = s.effect === 'backdrop' ? PLACES[s.place].dark : null, lamps = lit; lit = []; if (!L?.mul && !room) return;
+  const mul = L?.mul ? room ? L.mul.map((v, i) => (v + room[i]) * .5) : L.mul : room, a = L?.grey ?? 0; g.save(); if (a) { g.globalCompositeOperation = 'saturation'; g.globalAlpha = a; g.fillStyle = '#808080'; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+  glow ??= canvas(W / 8, H / 8); const x = glow.getContext('2d'), css = (c, k = 1) => `rgb(${c.map((v) => Math.min(255, v * k * 255) | 0)})`; x.globalCompositeOperation = 'source-over'; x.fillStyle = css(mul); x.fillRect(0, 0, W, H); x.globalCompositeOperation = s.light === 'dusk' && !room ? 'lighten' : 'lighter';
+  for (const [X, Y, r, v] of lamps) { const q = x.createRadialGradient(X / 8, Y / 8, 0, X / 8, Y / 8, r / 8); q.addColorStop(0, css(lampLight, .95 * v)); q.addColorStop(.35, css(lampLight, .5 * v)); q.addColorStop(.7, css(lampLight, .13 * v)); q.addColorStop(1, '#000'); x.fillStyle = q; x.fillRect((X - r) / 8, (Y - r) / 8, r / 4, r / 4); }
+  g.imageSmoothingQuality = 'high'; g.globalCompositeOperation = 'multiply'; g.drawImage(glow, 0, 0, W, H); g.globalCompositeOperation = 'lighter';
+  for (const [X, Y, r, v] of lamps) { const q = g.createRadialGradient(X, Y, 0, X, Y, r * .55); q.addColorStop(0, `rgba(255,150,60,${.26 * v})`); q.addColorStop(.4, `rgba(255,130,50,${.07 * v})`); q.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = q; g.fillRect(X - r, Y - r, r * 2, r * 2); }
+  g.restore();
+}
+/** The colour of mist in a light. */
+const air = (s) => { const m = LIGHTS[s.light]?.mul ?? (s.effect === 'backdrop' && PLACES[s.place].dark ? [.5, .56, .62] : [.80, .84, .88]), top = Math.max(...m); return m.map((v) => (v / top * .7 + .3) * (.3 + .7 * top)); };
+function weather(s, u) {
+  const a = WEATHER[s.weather]?.air; if (!a?.some(Boolean)) return; g.save(); g.globalCompositeOperation = 'screen'; const small = a.slice(1).some(Boolean) ? 1 : 4; // mist alone has no fine detail
+  shade('air', u + 4, W / small, H / small, { air: a.slice(0, 4), tint: air(s), dust: a[4] }); g.restore();
+}
+/** A painted place, with near things that move past far ones. */
+function backdrop(s, u, D, I) {
+  const P = PLACES[s.place], k = u / D - .5, z = H / 562.5, hand = [.9 * (wander(u * .35, 3) - .5), .7 * (wander(u * .31, 8) - .5)], to = s.move ?? 'in', side = to === 'right' ? 1 : to === 'left' ? -1 : 0, up = to === 'up' ? 1 : 0, go = to === 'out' ? -k : to === 'in' ? k : 0;
+  const push = side || up ? .05 : .07 + .11 * go, zoom = (side || up ? 1.1 : 1.085 + .05 * go) * Math.max(1, W / H / (16 / 9)), Z = z * zoom, hw = W / 2 / Z, hh = H / 2 / Z, pan = [hand[0] - side * k * 34, hand[1] + up * k * 20 + go * -5];
+  const x = cl((TALL ? s.phone ? SIDES[s.phone] * 1000 : P.focus : 500) + side * k * 26, hw + 20, 980 - hw), y = cl(281 - up * k * 14, hh + 10, 552 - hh), seen = ([X, Y, , d]) => { const q = [X + pan[0] * d + (X - x) * push * d, Y + pan[1] * d + (Y - y) * push * d]; return [W / 2 + (q[0] - x) * Z, H / 2 + (q[1] - y) * Z]; };
+  const lamps = new Float32Array(24), dark = P.dark || ['night', 'dusk', 'fire', 'dread'].includes(s.light); if (dark) P.lamps.forEach((l, i) => { lamps.set([l[0], l[1], l[2], l[4]], i * 4); lit.push([...seen(l), l[2] * Z, (P.dark ? 1 : .8) * flicker(u + 5, i + 1)]); });
+  shade('place', u + 5, W, H, { cam: [x, y, 1 / Z, push], pan, near: P.near ?? [0, 0, 0], drift: [...P.flow, P.ripple, P.sky], burst: P.burst ?? [0, 0, 0], L: lamps, cut: P.near ? 1 : 0, sway: P.sway, haze: WEATHER[s.weather]?.air[0] ?? 0, tint: air({ ...s, light: null }) }, I.place);
+  if (s.captions?.length) floorShade(.78, 660); say(s, u, D, IT);
 }
 
 /** An object (book, letter, relic) floating over a backdrop. */
@@ -44,6 +72,7 @@ function room(s, u, D, I) {
   (s.lights ?? []).slice(0, 16).forEach((l, i) => {
     let v = flicker(u + 5, i + 1); const o = l.outAt; if (o != null) v = LOOK.calm ? Math.max(.012, v * (1 - ss(u, o - .4, o + .6))) : u < o ? v * (1 + .35 * ss(u, o - .18, o)) : Math.max(.012, 1.3 * Math.exp(-(u - o) * 13));
     a.set([l.x, l.y, l.radius ?? 110 * k0, v], i * 4);
+    if (s.light) { const [x, y, z] = camera(s, im, u, D); lit.push([W / 2 + (l.x - x) * z, H / 2 + (l.y - y) * z, (l.radius ?? 110 * k0) * z * 2.4, v]); }
   });
   shade('room', u + 5, W, H, { cam: camera(s, im, u, D), L: a, dim: [im.width, im.height], k0 }, { A: im });
   motes(u, 50, '#ffcf8a', .7, 5, .4); if (s.captions?.length) floorShade(); say(s, u, D, IT);
@@ -198,4 +227,4 @@ function title(s, u, D, I) {
   if (s.date) caption({ text: s.date, at: 4.6 * tempo, x: W / 2, y: y + 208, size: 62, colour: 'gold', caps: true, spacing: 8, fade: 1.1 }, u, D);
   if (s.credit) caption({ text: s.credit, at: 3.6 * tempo, x: W / 2, y: 1026, size: 24, colour: 'dim', pace: .01, shadow: 10 }, u, D);
 }
-export const EFFECTS = { float, page, room, flow, shards, figure, shaft, corridor, mist, dark, eyes, ink, title };
+export const EFFECTS = { backdrop, float, page, room, flow, shards, figure, shaft, corridor, mist, dark, eyes, ink, title };

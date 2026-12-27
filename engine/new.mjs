@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { prepare as filter, REDACTED, write } from '../skills/trailer/scripts/prepare_source.mjs';
 import { check, load } from './storyboard.mjs';
+import { placeFor, setPlace } from './backdrops.js';
 import { score } from './score.mjs';
 import { LENGTHS, moodFor, PACES, paceFor, STYLES, VOICES } from './styles.js';
 import { count, inkRows, timed } from './timing.js';
@@ -103,8 +104,10 @@ export function draft(source, name, pictures = {}, { mood = 'mysterious', pace =
     if (p.map) return { effect: 'page', image: p.file }; const [w, h] = p.size; if (h > w * 1.1) return { effect: 'float', image: p.file, ...(main && main !== p.file ? { backdrop: main } : {}) };
     const c = [Math.round(w / 2), Math.round(h / 2)]; return { effect: 'room', image: p.file, camera: shots++ % 2 ? { from: [...c, 1.22], to: [...c, 1.08] } : { from: [...c, 1.06], to: [...c, 1.2] } };
   };
+  /** With no picture to show, words that name a kind of place are set in a painted one. No place comes up twice. */
+  const painted = (v, lines) => { const id = v.effect === 'mist' && placeFor(lines.join(' ')); if (!id || scenes.some((x) => x.place === id)) return v; const x = {}; setPlace(x, id); mists--; return x; };
   const story = (id, note, lines, max) => { leftOut.push(...lines.slice(max)); const l = lines.slice(0, max); const groups = l.reduce((a, c) => { const g = a.at(-1); if (g && (g.length < (pace === 'fast' ? 1 : 2) || (g.length < 3 && /^\p{Ll}/u.test(c)))) g.push(c); else a.push([c]); return a; }, []); // a sentence cut in two stays in one scene
-    groups.forEach((g, k) => { const n = k + 1, seen = look(note), v = !scenes.length && seen.effect === 'mist' ? { effect: 'page' } : seen; add(`${id}-${n}`, v, g); }); };
+    groups.forEach((g, k) => { const n = k + 1, seen = painted(look(note), g), v = !scenes.length && seen.effect === 'mist' ? { effect: 'page' } : seen; add(`${id}-${n}`, v, g); }); };
 
   if (name === 'recap') {
     // A session can recap itself, once it has been played. Otherwise the last session is the one before it.
@@ -126,13 +129,13 @@ export function draft(source, name, pictures = {}, { mood = 'mysterious', pace =
   const cast = source.featured.filter((n) => !n.isThreat && (n.shown ? usable(n.name) || n.text || pics(n).length : !['session', 'campaign'].includes(n.type) && usable(n.name)) && (n.shown || usable(n.hook) || usable(n.quote) || pics(n).length)).sort((a, b) => rank(a) - rank(b));
   const words = (n) => [...cut(usable(n.hook)), ...(n.shown ? cut(n.text) : []), ...(usable(n.quote) ? cut(usable(n.quote)).map((q, i, a) => a.length === 1 ? quoted(q) : i ? i === a.length - 1 ? q.replace(/["”]*$/, '”') : q : q.replace(/^["“]*/, '“')) : [])];
   cast.slice(0, T.cast).forEach((n, i) => {
-    const v = look(n), all = words(n), id = `cast-${i + 1}`; if (!all.length) return usable(n.name) ? add(id, v, [n.name]) : scenes.push({ id, ...v, captions: [] }); const most = pace === 'fast' ? 2 : n.shown ? 4 : 99, lines = all.slice(0, most); if (n.shown) leftOut.push(...all.slice(most));
+    const all = words(n), v = painted(look(n), n.type === 'location' ? [...all, usable(n.name) ?? ''] : all), id = `cast-${i + 1}`; if (!all.length) return usable(n.name) ? add(id, v, [n.name]) : scenes.push({ id, ...v, captions: [] }); const most = pace === 'fast' ? 2 : n.shown ? 4 : 99, lines = all.slice(0, most); if (n.shown) leftOut.push(...all.slice(most));
     add(id, v, lines); if (usable(n.name)) scenes.at(-1).captions.push({ text: n.name, caps: true, italic: false, silent: true });
   });
   const missing = cast.slice(T.cast), missed = missing.map((n) => n.name || 'someone unnamed');
   let turn = -1; const foe = source.featured.find((n) => n.isThreat && (usable(n.name) || (n.shown && words(n).length)));
-  if (foe) { const every = words(foe), l = foe.shown ? every.slice(0, 4) : every, at = scenes.length; leftOut.push(...every.slice(l.length)); if (add('threat', look(foe), l.length ? l : [foe.name])) { turn = at; Object.assign(scenes[at], sound('threat')); } }
-  if (usable(s.stakes) && T.stakes !== false) { const at = scenes.length; add('stakes', plain(behind(main)), cut(s.stakes)); if (turn < 0 && scenes.length > at) turn = at; }
+  if (foe) { const every = words(foe), l = foe.shown ? every.slice(0, 4) : every, at = scenes.length; leftOut.push(...every.slice(l.length)); if (add('threat', painted(look(foe), l), l.length ? l : [foe.name])) { turn = at; Object.assign(scenes[at], sound('threat')); } }
+  if (usable(s.stakes) && T.stakes !== false) { const at = scenes.length; add('stakes', painted(plain(behind(main)), cut(s.stakes)), cut(s.stakes)); if (turn < 0 && scenes.length > at) turn = at; }
   if (usable(s.tagline)) {
     const rows = inkRows(usable(s.tagline)); if (rows) scenes.push({ id: 'tagline', effect: 'ink', captions: [{ text: rows }] }); else story('tagline', s, cut(s.tagline), 2);
   }

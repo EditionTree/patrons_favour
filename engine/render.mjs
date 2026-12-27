@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { ffmpeg, ffmpegPipe } from './ffmpeg.mjs';
+import { filesOf } from './backdrops.js';
 import { frameOf } from './frames.js';
 import { mix } from './mix.mjs';
 import { remember } from './share.mjs';
@@ -45,7 +46,7 @@ const hash = (...parts) => { const h = createHash('sha256'); for (const p of par
 function sceneKey(board, n, root, engine, frame) {
   const { fps, style, font, calm } = board, join = joins(board, n), shown = [n, ...(join.enter === 'blend' ? [n - 1] : [])].map((i) => board.scenes[i]), files = shown.flatMap((s) => ['image', 'backdrop', 'mask', 'emblem'].map((k) => s[k]).concat(s.images ?? [], (s.props ?? []).map((p) => p.image))).filter(Boolean);
   const look = shown.map(({ captions, sounds, id, start, firstFrame, transition, phone, ...x }) => [x, (captions ?? []).map(({ voice, delivery, ...c }) => c), ...(frame && phone ? [phone] : [])]);
-  return hash(engine, String(fps), JSON.stringify([style, font, join, look, ...(calm ? ['calm'] : []), ...(frame ? [frame] : [])]), ...files.map((f) => fs.readFileSync(inside(root, f))));
+  return hash(engine, String(fps), JSON.stringify([style, font, join, look, ...(calm ? ['calm'] : []), ...(frame ? [frame] : [])]), ...files.map((f) => fs.readFileSync(inside(root, f))), ...shown.flatMap((s) => s.effect === 'backdrop' ? filesOf(s.place) : []).map((f) => fs.readFileSync(path.join(ENGINE, f))));
 }
 const workers = () => Number(process.env.TRAILER_WORKERS) || Math.max(1, Math.min(4, Math.floor(os.cpus().length * .75), Math.floor(os.totalmem() / 2 ** 31)));
 
@@ -64,7 +65,7 @@ export async function poster(project, out, scene, words) { const server = await 
 /** Render the video. A scene that hasn't changed is reused from the cache. frame is another shape, such as "phone". */
 export async function render(project, out, { frame, log = () => {}, cache = path.join(project.root, '.trailer-cache') } = {}) {
   const { board, root } = project, { fps } = board; fs.mkdirSync(cache, { recursive: true }); fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-  const engine = hash(...['frames.js', 'draw.js', 'props.js', 'prop-art.js', 'drawing.js', 'drawing-art.js', 'ready.js', 'fits.js', 'shaders.js', 'effects.js', 'page.js', 'page.html', 'styles.js', 'render.mjs'].map((f) => fs.readFileSync(path.join(ENGINE, f)))), clips = [], todo = [];
+  const engine = hash(...['frames.js', 'draw.js', 'props.js', 'prop-art.js', 'drawing.js', 'drawing-art.js', 'ready.js', 'fits.js', 'backdrops.js', 'shaders.js', 'effects.js', 'page.js', 'page.html', 'styles.js', 'render.mjs'].map((f) => fs.readFileSync(path.join(ENGINE, f)))), clips = [], todo = [];
   board.scenes.forEach((s, n) => { const key = sceneKey(board, n, root, engine, frame); for (let a = 0, i = 0; a < s.frames; a += 90, i++) { const file = path.join(cache, `${key}-${i}.mp4`); clips.push(file); if (!fs.existsSync(file)) todo.push({ n, from: a, to: Math.min(a + 90, s.frames), file }); } });
   const jobs = [...new Map(todo.map((j) => [j.file, j])).values()], total = jobs.length, changed = new Set(jobs.map((j) => j.n)).size; let done = 0;
   log(total ? `Drawing ${changed} of ${board.scenes.length} scenes` : 'No scene has changed, so only the sound is remade');

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LIGHTS, MOVES, PLACES, WEATHER } from './backdrops.js';
 import { flashes, LIMIT, open } from './drawing.js';
 import { ARRIVALS, MOST, PROPS } from './props.js';
 import { FONTS, FREE, STYLES, TRANSITIONS } from './styles.js';
@@ -11,7 +12,7 @@ import { guard } from './withheld.mjs';
 
 export const ENGINE = path.dirname(fileURLToPath(import.meta.url));
 export const SFX = path.join(ENGINE, '../skills/trailer/assets/sfx');
-export const NEEDS = { float: [], page: [], room: ['image'], flow: ['image'], shards: ['images'], figure: ['image'], shaft: [], corridor: [], mist: [], dark: [], eyes: [], ink: [], title: ['title'] };
+export const NEEDS = { backdrop: ['place'], float: [], page: [], room: ['image'], flow: ['image'], shards: ['images'], figure: ['image'], shaft: [], corridor: [], mist: [], dark: [], eyes: [], ink: [], title: ['title'] };
 const VOICE_TYPES = ['.wav', '.mp3', '.m4a', '.ogg', '.flac', '.webm'];
 const PICTURES = ['image', 'backdrop', 'mask', 'emblem'];
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -57,6 +58,8 @@ export function check({ board, root }) {
     if (!Object.hasOwn(NEEDS, s.effect)) { errors.push(`${at}: there is no effect called "${s.effect}". Choose from: ${known}.`); continue; }
     if (!num(s.seconds) || s.seconds < 1) errors.push(`${at}: "seconds" must be 1 or more.`);
     for (const k of NEEDS[s.effect]) if (!s[k]?.length) errors.push(`${at}: the ${s.effect} effect needs "${k}".`);
+    if (s.effect === 'backdrop' && s.place && !Object.hasOwn(PLACES, s.place)) { errors.push(`${at}: there is no backdrop called "${s.place}". Choose from: ${Object.keys(PLACES).join(', ')}.`); continue; }
+    for (const [k, list, what] of [['light', LIGHTS, 'light'], ['weather', WEATHER, 'weather'], ['move', MOVES, 'camera move']]) if (s[k] != null && !Object.hasOwn(list, s[k])) errors.push(`${at}: there is no ${what} called "${s[k]}". Choose from: ${Object.keys(list).join(', ')}.`);
     if (s.images != null && !Array.isArray(s.images)) errors.push(`${at}: "images" must be a list.`);
     for (const p of [...PICTURES.map((k) => s[k]).filter(Boolean), ...(Array.isArray(s.images) ? s.images : [])]) if (!inside(root, p)) errors.push(`${at}: can't find the picture "${p}" inside the project folder.`);
     if (s.transition != null && !Object.hasOwn(TRANSITIONS, s.transition)) errors.push(`${at}: there is no transition called "${s.transition}". Choose from: ${Object.keys(TRANSITIONS).join(', ')}.`);

@@ -1,10 +1,11 @@
 // What a scene can show, and how to change it. Used by the Studio's page and by a connected AI, so both do exactly the same thing.
+import { PLACES, placeFor, setPlace } from './backdrops.js';
 import { STYLES } from './styles.js';
 import { inkRows, isLabel } from './timing.js';
 /** Each look: its name, and whether it needs a picture. */
-export const LOOKS = { room: ['Picture, slow camera move', 1], float: ['Picture floating in the dark', 1], page: ['Old page', 0], flow: ['Picture that swirls (sea, sky, magic)', 1], figure: ['Figure of light (needs a drawing on black)', 1], shards: ['Broken pieces of pictures', 1], mist: ['Mist over dark water', 0], dark: ['Plain darkness, for words, props or effects', 0], corridor: ['Winding stone corridor', 0], shaft: ['Falling down a shaft', 0], eyes: ['Eyes in the dark', 0], ink: ['Written by hand as you watch', 0] };
+export const LOOKS = { backdrop: ['Painted place', 0], room: ['Picture, slow camera move', 1], float: ['Picture floating in the dark', 1], page: ['Old page', 0], flow: ['Picture that swirls (sea, sky, magic)', 1], figure: ['Figure of light (needs a drawing on black)', 1], shards: ['Broken pieces of pictures', 1], mist: ['Mist over dark water', 0], dark: ['Plain darkness, for words, props or effects', 0], corridor: ['Winding stone corridor', 0], shaft: ['Falling down a shaft', 0], eyes: ['Eyes in the dark', 0], ink: ['Written by hand as you watch', 0] };
 /** Settings that belong to one look, and make no sense in the next. */
-const EXTRA = ['image', 'images', 'backdrop', 'lights', 'camera', 'mask', 'opening', 'centre', 'speed', 'swirl', 'flashes', 'flashAt', 'clockwise', 'side', 'scale', 'coldAt', 'dustAt', 'vein', 'stone', 'tint', 'seed', 'where', 'openAt', 'closeAt', 'colour', 'pupil', 'ground', 'phone'];
+const EXTRA = ['image', 'images', 'backdrop', 'lights', 'camera', 'mask', 'opening', 'centre', 'speed', 'swirl', 'flashes', 'flashAt', 'clockwise', 'side', 'scale', 'coldAt', 'dustAt', 'vein', 'stone', 'tint', 'seed', 'where', 'openAt', 'closeAt', 'colour', 'pupil', 'ground', 'phone', 'move'];
 /** The colour of a new misty scene: the mood's, in turn. */
 export const mist = (board, n) => { const L = STYLES[board.style] ?? STYLES.mysterious; return { tint: L.tints[n % L.tints.length], seed: n }; };
 /** The words of a scene, without the name above them. */
@@ -14,6 +15,7 @@ export const canInk = (s) => { const l = linesOf(s); return l.length === 1 && Bo
 /** Give scene x, the nth on the board, another look. pictures are the ones in the project. */
 export function setLook(board, x, n, look, pictures) {
   const was = x.effect, pic = x.image ?? x.backdrop ?? x.images?.[0] ?? pictures[0]; for (const k of EXTRA) delete x[k]; x.effect = look;
+  if (look === 'backdrop') setPlace(x, placeFor(linesOf(x).map((c) => c.text).join(' ')) ?? Object.keys(PLACES)[n % 4]); else if (x.place) { if (x.weather === PLACES[x.place].weather) delete x.weather; delete x.place; }
   if (look === 'shards') x.images = pictures.slice(0, 6); else if (LOOKS[look][1]) x.image = pic; if (look === 'mist') Object.assign(x, mist(board, n));
   if (look === 'ink') x.captions = linesOf(x).map((c) => ({ text: inkRows(c.text.replace(/\n/g, ' ')) ?? c.text, at: 1, ...(c.voice ? { voice: c.voice, recorded: c.recorded } : {}) })); else if (was === 'ink') for (const c of x.captions ?? []) { c.text = c.text.replace(/\n/g, ' '); delete c.perLetter; }
 }

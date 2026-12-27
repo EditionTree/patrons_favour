@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { LAYERS, LIMIT, nameOf, open } from './drawing.js';
 import { ffmpeg } from './ffmpeg.mjs';
+import { LIGHTS, MOVES, PLACES, PLAIN, setPlace, WEATHER } from './backdrops.js';
 import { fits, NotAllowed } from './fits.js';
 import { canInk, linesOf, LOOKS, setLook, setPicture } from './looks.js';
 import { ARRIVALS, MOST, PROPS, SPOTS } from './props.js';
@@ -39,6 +40,10 @@ const PARTS = {
   name: T(60, 'A name shown in small letters above the words, such as a place or person. Leave it empty to remove it. Not for the title card.'),
   title: T(80, 'Title card only.', { minLength: 1 }), subtitle: T(120, 'Title card only. Leave it empty to remove it.'), date: T(80, 'Title card only. Leave it empty to remove it.'),
   look: pick(LOOKS, `What the scene shows: ${list(LOOKS, (x) => x[0])}. room, float, flow, figure and shards need a picture. Not for the title card.`),
+  backdrop: pick(PLACES, `For the backdrop look, which needs no picture of the GM's: ${list(PLACES)}. These are moving old paintings. Giving one also sets the look.`),
+  light: pick(LIGHTS, `The light on the scene: ${list(LIGHTS)}. Works on any look but page and ink.`),
+  weather: pick(WEATHER, `What is in the air: ${list(WEATHER)}. Works on any look but page and ink.`),
+  camera: pick(MOVES, `How the camera moves through a backdrop: ${list(MOVES, (x) => x)}.`),
   picture: T(200, 'One of the pictures listed by read_trailer. Leave it empty for none, where the look allows that.'),
   pictures: { type: 'array', minItems: 1, maxItems: 6, items: T(200, 'A picture'), description: 'For the shards look: which pictures to break into pieces.' },
   eyes: { type: 'object', additionalProperties: false, description: 'For the eyes look.', properties: { where: { type: 'string', enum: ['bed', 'dark'], description: 'Under a bed, or in open darkness' }, pupil: { type: 'string', enum: ['slit', 'round'] }, colour: { type: 'array', minItems: 3, maxItems: 3, items: N(0, 255), description: 'Red, green and blue, 0 to 255' } } },
@@ -52,7 +57,7 @@ export const TOOLS = [
   tool('read_notes', 'Read the shared notes', 'The words and facts the GM chose for this trailer. This is all you may draw on.', {}, [], true),
   tool('look_at_scene', 'Look at a scene', 'A still picture of a scene as players will see it, or several moments of it side by side, to see how it moves. Takes a few seconds.', { scene: SCENE, at: N(0, 120, 'Seconds into the scene. Leave it out for the moment its words are up.'), moments: { type: 'integer', minimum: 2, maximum: 6, description: 'In place of at: this many moments, evenly spread from start to end, left to right and then down' } }, ['scene'], true),
   tool('change_scene', 'Change a scene', 'Change one scene. Give only the parts you want to change. Its length is worked out from its words.', { scene: SCENE, what: WHAT, ...PARTS }, ['scene', 'what']),
-  tool('add_scene', 'Add a scene', 'Add a scene. The title card stays last.', { what: WHAT, after: T(80, 'The id of the scene it follows. Leave it out to put it first.'), ...Object.fromEntries(['words', 'name', 'look', 'picture', 'pictures', 'eyes', 'transition', 'props', 'sounds'].map((k) => [k, PARTS[k]])) }, ['what', 'words']),
+  tool('add_scene', 'Add a scene', 'Add a scene. The title card stays last.', { what: WHAT, after: T(80, 'The id of the scene it follows. Leave it out to put it first.'), ...Object.fromEntries(['words', 'name', 'look', 'backdrop', 'light', 'weather', 'camera', 'picture', 'pictures', 'eyes', 'transition', 'props', 'sounds'].map((k) => [k, PARTS[k]])) }, ['what', 'words']),
   tool('remove_scene', 'Remove a scene', 'Take a scene out. The GM can undo it.', { scene: SCENE, what: WHAT }, ['scene', 'what']),
   tool('move_scene', 'Move a scene', 'Move a scene to another place. The title card stays last.', { scene: SCENE, to: { type: 'integer', minimum: 1, maximum: 200, description: 'Its new place, where 1 is first' }, what: WHAT }, ['scene', 'to', 'what']),
   tool('draw_effect', 'Draw an effect', 'Put a drawn effect in a scene, over its look and under its props and words: either a ready-made one, or your own drawing made of layers. Using a name or ready-made effect that is already in the scene replaces it.', { scene: SCENE, what: WHAT, ready: pick(READY, `A ready-made effect: ${list(READY, (x) => `${x.label}, ${x.about}`)}.`), name: T(60, 'With layers: what to call your drawing, such as "Hand under the door"', { minLength: 1 }), layers: LAYERS, x: N(-1920, 1920, 'Move all of it across, in pixels'), y: N(-1080, 1080, 'Move all of it down, in pixels'), size: N(.2, 4, '1 is as drawn'), strength: N(.1, 1, 'How solid it is. 1 if left out.'), ground: { type: 'array', minItems: 2, maxItems: 2, items: T(7, 'A colour such as #0b0d13', { pattern: '^#[0-9a-fA-F]{6}$', say: 'must be a colour such as #0b0d13.' }), description: 'Only for the dark look: the colours at the top and bottom behind the drawing. Keep them dark.' } }, ['scene', 'what']),
@@ -77,7 +82,7 @@ const own = (c) => Boolean(c.voice && !/^voice\/auto-/.test(c.voice));
 function sceneFor(s, i) {
   const o = { id: s.id, place: i + 1, seconds: +s.seconds.toFixed(1) };
   if (s.effect === 'title') Object.assign(o, { title_card: true, title: s.title, subtitle: s.subtitle, date: s.date, picture: s.backdrop });
-  else { const l = linesOf(s), rec = l.map((c, k) => own(c) ? k + 1 : 0).filter(Boolean); Object.assign(o, { look: s.effect, words: l.map((c) => s.effect === 'ink' ? c.text.replace(/\n/g, ' ') : c.text), name: (s.captions ?? []).find(isLabel)?.text.trim() || undefined, recorded_lines: rec.length ? rec : undefined, picture: s.image ?? s.backdrop, pictures: s.images, eyes: s.effect === 'eyes' ? { where: s.where ?? 'bed', pupil: s.pupil ?? 'slit', colour: s.colour } : undefined }); }
+  else { const l = linesOf(s), rec = l.map((c, k) => own(c) ? k + 1 : 0).filter(Boolean); Object.assign(o, { look: s.effect, words: l.map((c) => s.effect === 'ink' ? c.text.replace(/\n/g, ' ') : c.text), name: (s.captions ?? []).find(isLabel)?.text.trim() || undefined, recorded_lines: rec.length ? rec : undefined, picture: s.image ?? s.backdrop, pictures: s.images, backdrop: s.place, light: s.light, weather: s.weather, camera: s.effect === 'backdrop' ? s.move ?? 'in' : undefined, eyes: s.effect === 'eyes' ? { where: s.where ?? 'bed', pupil: s.pupil ?? 'slit', colour: s.colour } : undefined }); }
   return { ...o, ground: s.ground, effects: s.drawings?.map((d) => ({ name: nameOf(d), ready: d.ready, x: d.x, y: d.y, size: d.size, strength: d.strength })), transition: s.transition, props: s.props?.map(({ name, image, x, y, size, turn, at, arrive }) => ({ name, picture: image, x, y, size, turn, at, arrive })), sounds: s.sounds?.map(({ name, when, at, gain }) => ({ name, when, at: when ? undefined : at, gain })) };
 }
 const hidden = (t) => /\[REDACTED\]/i.test(t);
@@ -98,7 +103,7 @@ export async function answer(name, input, on) {
   /** Put the parts an AI gave into scene x. */
   const put = (b, x, n) => {
     const v = on.view(), pic = (p) => { if (!v.pictures.includes(p)) throw new NotAllowed(`There is no picture "${p}". ${v.pictures.length ? `Use one of: ${v.pictures.join(', ')}.` : 'This trailer has none.'}`); return p; }, has = (k) => input[k] !== undefined, card = x.effect === 'title';
-    for (const k of card ? ['words', 'name', 'look', 'pictures', 'eyes'] : ['title', 'subtitle', 'date']) if (has(k)) throw new NotAllowed(card ? `The title card has no "${k}". It has title, subtitle, date and picture.` : `Only the title card has a "${k}".`);
+    for (const k of card ? ['words', 'name', 'look', 'backdrop', 'light', 'weather', 'camera', 'pictures', 'eyes'] : ['title', 'subtitle', 'date']) if (has(k)) throw new NotAllowed(card ? `The title card has no "${k}". It has title, subtitle, date and picture.` : `Only the title card has a "${k}".`);
     if (card) { if (has('title')) x.title = clean(input.title); for (const k of ['subtitle', 'date']) if (has(k)) { if (flat(input[k])) x[k] = flat(input[k]); else delete x[k]; } if (has('picture')) { if (input.picture) x.backdrop = pic(input.picture); else delete x.backdrop; } }
     if (has('words')) {
       const old = linesOf(x), names = (x.captions ?? []).filter(isLabel), left = [...old], level = old.length === input.words.length;
@@ -107,6 +112,9 @@ export async function answer(name, input, on) {
       x.captions = [...input.words.map((w, i) => { if (!clean(w)) throw new NotAllowed('A line is empty.'); return kept[i] ?? { ...(level && left.includes(old[i]) ? old[i] : { at: 1 }), text: clean(w) }; }), ...names];
     }
     if (has('look') && input.look !== x.effect) { if (LOOKS[input.look][1] && !v.pictures.length) throw new NotAllowed('That look needs a picture, and this trailer has none.'); if (input.look === 'ink' && !canInk(x)) throw new NotAllowed('The ink look needs a single line of about 80 letters or fewer.'); setLook(b, x, n, input.look, v.pictures); }
+    if (has('backdrop')) { if (has('look') && input.look !== 'backdrop') throw new NotAllowed('A backdrop is a look of its own. Leave out one of them.'); if (x.effect !== 'backdrop') setLook(b, x, n, 'backdrop', v.pictures); setPlace(x, input.backdrop); }
+    for (const [k, plain] of [['light', 'own'], ['weather', 'none']]) if (has(k)) { if (PLAIN.includes(x.effect)) throw new NotAllowed(`The ${x.effect} look has no ${k}.`); if (input[k] === plain) delete x[k]; else x[k] = input[k]; }
+    if (has('camera')) { if (x.effect !== 'backdrop') throw new NotAllowed('Only a backdrop has a camera move to choose.'); x.move = input.camera; }
     if (x.effect === 'ink') { const l = linesOf(x); if (!canInk(x)) throw new NotAllowed('The ink look needs a single line of about 80 letters or fewer.'); l[0].text = inkRows(flat(l[0].text)); x.captions = l; }
     if (has('name')) { const c = (x.captions ??= []).find(isLabel), to = flat(input.name); if (x.effect === 'ink' && to) throw new NotAllowed('The ink look can\'t show a name.'); if (!to) x.captions = x.captions.filter((y) => !isLabel(y)); else if (c) c.text = to; else x.captions.push({ text: to, caps: true, italic: false, silent: true, at: 1 }); }
     if (!card && has('picture')) { if (x.effect === 'shards') throw new NotAllowed('The shards look uses "pictures".'); if (!LOOKS[x.effect][1] && x.effect !== 'page') { if (input.picture) throw new NotAllowed(`The ${x.effect} look doesn't show a picture. Choose another look.`); } else if (!input.picture && x.effect !== 'page') throw new NotAllowed('That look needs a picture.'); else if (x.image !== (input.picture || undefined)) setPicture(x, input.picture ? pic(input.picture) : null); }
@@ -132,7 +140,7 @@ export async function answer(name, input, on) {
   if (name === 'add_scene') {
     let id; const r = on.edit(what, (b) => {
       if (b.scenes.length >= 40) throw new NotAllowed('That is a lot of scenes. Remove one first.'); const have = new Set(b.scenes.map((s) => s.id)), at = input.after === undefined ? 0 : find(b, input.after) + 1; if (at && b.scenes[at - 1].effect === 'title') throw new NotAllowed('The title card stays last. Put the scene after an earlier one.');
-      for (let i = 1; have.has(id = `extra-${i}`); i++); const x = { id, effect: 'none', seconds: 4 }; const look = input.look ?? (input.pictures ? 'shards' : input.picture ? 'room' : 'mist');
+      for (let i = 1; have.has(id = `extra-${i}`); i++); const x = { id, effect: 'none', seconds: 4 }; const look = input.look ?? (input.backdrop ? 'backdrop' : input.pictures ? 'shards' : input.picture ? 'room' : 'mist');
       input = { ...input, look }; put(b, x, at); b.scenes.splice(at, 0, x); if (b.unused) { b.unused = b.unused.filter((u) => !input.words.some((w) => flat(w) === flat(u))); if (!b.unused.length) delete b.unused; } return [id];
     }); return done(r, id);
   }

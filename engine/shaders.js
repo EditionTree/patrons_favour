@@ -30,6 +30,32 @@ vec2 d=vec2(t*.055,t*.012)+seed*7.;float a=fb(q*1.2+d),b=fb(q*1.1+vec2(a*1.9-t*.
 vec2 l=vec2(u.x-(.46*sin(seed*2.4)),y*1.5-.10);float lamp=exp(-dot(l,l)*5.5)*(.94+.06*sin(t*.7));float column=exp(-l.x*l.x*22.)*(.45+.55*no(vec2(u.x*26.,y*90.+t*1.1)));
 vec3 c=tint*(.055+.62*lamp*(.35+m)+.17*m*exp(-abs(y)*3.2));c=mix(c,tint*(.03+.10*m+.42*column*exp(y*3.4)),sea);
 c+=tint*.16*exp(-y*y*420.)*(.5+m);c*=1.-.55*dot(u,u);gl_FragColor=vec4(max(c*seen,0.),1);}`,
+  // A painting in layers: the nearer something is, the more it moves. A is the picture, B what is behind its near things, C the near things, M how near, water and sky.
+  place: COMMON + `uniform sampler2D A,B,C,M;uniform vec4 cam,drift,L[6];uniform vec2 pan;uniform vec3 near,burst,tint;uniform float cut,sway,haze;const vec2 S=vec2(1000.,562.5);
+vec2 at(vec2 p,float d){return (p-pan*d+cam.xy*cam.w*d)/(1.+cam.w*d);}
+float gone(vec2 p){return smoothstep(.03,.25,max(texture2D(C,p/S).r,max(texture2D(C,(p+vec2(2.4,1.6))/S).r,texture2D(C,(p-vec2(2.4,1.6))/S).r)));}
+vec3 far(vec2 p){vec3 c=texture2D(A,p/S).rgb;return cut>.5?mix(c,texture2D(B,p/S).rgb,gone(p)):c;}
+void main(){vec2 f=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y),o=cam.xy+(f-R*.5)*cam.z,p=at(o,.3);vec3 m;for(int i=0;i<5;i++){m=texture2D(M,p/S).rgb;p=at(o,m.r);}
+vec2 q=p;for(int i=0;i<6;i++){if(L[i].w<.5)continue;vec2 d=p-L[i].xy;float r=L[i].z*.16,k=exp(-dot(d,d)/(r*r));q.x+=k*sin(t*7.+p.y*.5+float(i)*2.)*.7;q.y+=k*sin(t*5.3+float(i)*4.)*.7;}
+float deep=.25+m.r;q+=m.g*drift.z*deep*vec2(no(vec2(p.x*.02,p.y*.32/deep-t*1.1))-.5+.5*(no(vec2(p.x*.05+9.,p.y*.7/deep+t*1.7))-.5),.35*(no(vec2(p.x*.04+t*.6,p.y*.3))-.5));
+vec2 v=drift.xy*m.g*(.4+m.r)+vec2(drift.w,0.)*m.b;if(burst.z>0.){vec2 d=(q-burst.xy)/burst.z;float b=m.g*exp(-dot(d,d)*1.6);v=mix(v,vec2(d.x*34.+4.,d.y*26.-13.),min(1.,b*1.5));}
+vec3 c;float e=dot(v,v);if(e>.02){float a=fract(t*.13+no(p*.02)*.8),b=fract(a+.5),k=abs(a*2.-1.);c=mix(far(q-v*(a-.5)*2.),far(q-v*(b-.5)*2.),k);}else c=far(q);
+float mi=haze*(1.-.75*m.r)*smoothstep(.25,.75,fb(vec2(p.x*.006-t*.05,p.y*.017+t*.012)+3.))*smoothstep(0.,.5,p.y/S.y);c=mix(c,tint*(.25+.75*dot(c,vec3(.33))+.18),mi*.75);
+if(cut>.5){float d=near.x;vec2 n=at(o,d);for(int i=0;i<3;i++){d=near.x+near.y*n.x/1000.+near.z*n.y/562.5;n=at(o,d);}
+if(sway>0.){float up=1.-smoothstep(150.,430.,n.y);n+=sway*up*vec2(fb(n*.012+vec2(t*.32,0.))-.47+.35*(no(n*.07+t*.9)-.5),.5*(fb(n*.013+vec2(5.,t*.28))-.47));}
+float a=texture2D(C,n/S).r;c=mix(c,texture2D(A,n/S).rgb,smoothstep(.12,.88,a));}
+gl_FragColor=vec4(c,1);}`,
+  // Weather, as light on black, to be added to whatever is already there. air is mist, rain, snow and embers. dust is with the wind.
+  air: COMMON + `uniform vec4 air;uniform vec3 tint;uniform float dust;
+float rain(vec2 u,float n,float s,float seed){u.x+=u.y*.16;float x=u.x*n,c=floor(x),r=h1(vec2(c,seed));float y=u.y*.62+t*s*(.8+.4*r)+r*17.,k=floor(y),a=h1(vec2(c*1.7+k,seed+3.));float l=fract(y),g=smoothstep(.0,.02,l)*(1.-smoothstep(.04,.13+.12*a,l));return step(.42,a)*(.45+.55*a)*g*exp(-pow((fract(x)-.5)*9.,2.));}
+float bits(vec2 u,float n,vec2 v,float size,float seed){u=u*n+v*t;u.x+=.35*sin(t*.7+u.y*.8+seed);vec2 c=floor(u);float s=0.;vec2 r=vec2(h1(c+seed),h1(c+seed+7.3));vec2 d=fract(u)-.2-.6*r;return step(.45,h1(c+seed+3.1))*smoothstep(size,size*.15,length(d))*(.5+.5*r.x);}
+void main(){vec2 u=vec2(gl_FragCoord.x-R.x*.5,gl_FragCoord.y)/min(R.x,R.y);vec3 c=vec3(0);float low=1.-smoothstep(.0,.95,gl_FragCoord.y/R.y);
+if(air.x>0.){float m=fb(vec2(u.x*1.1+t*.045,u.y*2.7-t*.015)+4.);m=smoothstep(.2,.8,fb(vec2(u.x*1.7-t*.06,u.y*3.2)+vec2(m*1.7,0.)));c+=tint*air.x*m*(.10+.34*low);}
+if(air.y>0.)c+=vec3(.62,.72,.82)*air.y*(.34*rain(u,34.,2.1,1.)+.26*rain(u+.3,62.,1.8,5.)+.17*rain(u+.7,115.,1.4,9.)+.10*rain(u+.1,190.,1.1,13.));
+if(air.z>0.)c+=vec3(.82,.87,.95)*air.z*(.75*bits(u,3.6,vec2(.35,.85),.085,1.)+.62*bits(u+3.,6.5,vec2(.5,1.1),.10,5.)+.5*bits(u+7.,12.,vec2(.7,1.5),.11,9.)+.35*bits(u+11.,21.,vec2(.9,1.9),.12,13.));
+if(air.w>0.){float a=bits(u,5.,vec2(-.2,-.75),.045,2.)+.8*bits(u+4.,8.5,vec2(-.35,-1.1),.05,6.)+.6*bits(u+8.,14.,vec2(-.5,-1.5),.06,11.);c+=vec3(1.,.48,.14)*a*air.w*(.45+.75*low)*(.75+.25*sin(t*3.+u.x*30.))*1.3;}
+if(dust>0.)c+=vec3(1.,.86,.62)*dust*(.30*bits(u,5.,vec2(.07,-.05),.05,3.)+.24*bits(u+5.,10.,vec2(.12,-.08),.06,8.)+.16*bits(u+9.,19.,vec2(.2,-.1),.08,12.));
+gl_FragColor=vec4(c,1);}`,
   corridor: COMMON + `uniform float z0,seen;uniform vec3 stone;
 float cx(float z){return 1.9*sin(z*.36)+1.2*sin(z*.61+1.3);}
 float map(vec3 p){p.x-=cx(p.z);float rb=.13*smoothstep(.30,.24,abs(mod(p.z,3.4)-1.7));float r=1.12-rb;float w=p.y>.55?r-length(vec2(p.x,p.y-.55)):r-abs(p.x);

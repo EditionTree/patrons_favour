@@ -2,11 +2,12 @@
 import { W, H, SHARP, g, cv, canvas, ss, wash, finish, fog, LOOK, setLook } from './draw.js';
 import { onrestore } from './shaders.js';
 import { EFFECTS, forget, titleBlock } from './effects.js';
+import { KINDS, PLACES } from './backdrops.js';
 import { box, OWN, propAt } from './prop-art.js';
 import { joins, STYLES } from './styles.js';
 import { readAt } from './timing.js';
 const pictures = new Map();
-const load = (src) => { if (!pictures.has(src)) pictures.set(src, new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error(`Can't open picture: ${src}`)); i.src = '/project/' + src.split('/').map(encodeURIComponent).join('/'); })); return pictures.get(src); };
+const load = (src, from = '/project/') => { if (!pictures.has(src)) pictures.set(src, new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error(`Can't open picture: ${src}`)); i.src = from + src.split('/').map(encodeURIComponent).join('/'); })); return pictures.get(src); };
 let scenes, board; onrestore(() => window.redraw?.());
 /** Read the storyboard again, after a change. */
 window.reload = () => window.ready = (async () => {
@@ -14,7 +15,9 @@ window.reload = () => window.ready = (async () => {
   await Promise.all([`40px ${f.body}`, ...(f.italic ? [`italic 40px ${f.body}`] : []), `40px ${f.caps}`].map((x) => document.fonts.load(x)));
   const next = await Promise.all(b.scenes.map(async (s) => {
     const I = {}; for (const k of ['image', 'backdrop', 'mask', 'emblem']) if (s[k]) I[k] = await load(s[k]);
-    if (s.images) I.images = await Promise.all(s.images.map(load)); for (const p of s.props ?? []) if (p.image) OWN.set(p.image, await load(p.image)); return { s, I };
+    if (s.images) I.images = await Promise.all(s.images.map((f) => load(f)));
+    if (s.effect === 'backdrop') { const P = PLACES[s.place], [A, B, C, M] = await Promise.all(KINDS.map((k) => k === '' || k === '-map' || P.near ? load(`backdrops/${s.place}${k}.webp`, '/engine/') : null)); I.place = { A, B: B ?? A, C: C ?? A, M }; }
+    for (const p of s.props ?? []) if (p.image) OWN.set(p.image, await load(p.image)); return { s, I };
   }));
   forget(); scenes = next; board = b;
 })();
