@@ -5,14 +5,14 @@ const sentence = (list) => list.length < 2 ? list.join('') : `${list.slice(0, -1
 /** What a saved look brings besides the mood, pace and voice, which show in their own lists. */
 export const brings = (l) => l.brings.length ? `Also brings ${sentence(l.brings)}.` : 'Its mood, pace and voice are filled in below.';
 
-/** Keep the open trailer's look for next time. before() finishes saving first. took(looks) hears about the new list. */
+/** Keep the open trailer's look for next time. before() finishes saving first. took(result) hears about the new list. */
 export function lookSaver({ before, took }) {
   const body = h('div'), box = h('details', { className: 'keeps', ontoggle: act(async () => { if (box.open) await load(); }) }, h('summary', {}, 'Keep this look for next time'), body); let made = false;
   async function load() { await before(); show(await api('looks')); }
   function show(r) {
     const last = r.looks.find((l) => l.id === r.last), name = h('input', { type: 'text', maxLength: 60, value: last?.name ?? '', placeholder: 'For example: your campaign\'s name' }), picture = h('input', { type: 'checkbox' }), button = h('button', { className: 'main' }), same = () => r.looks.find((l) => l.name.toLowerCase() === name.value.trim().toLowerCase());
     const label = () => { button.textContent = same() ? `Replace “${same().name}”` : 'Keep this look'; }; name.addEventListener('input', () => { made = false; label(); }); label();
-    button.addEventListener('click', act(async () => { await before(); const x = await api('keeplook', { id: same()?.id ?? null, name: name.value, picture: picture.checked }); made = true; took(x.looks); show(x); say('Kept. It will be ready when you make your next trailer.'); }));
+    button.addEventListener('click', act(async () => { await before(); const x = await api('keeplook', { id: same()?.id ?? null, name: name.value, picture: picture.checked }); made = true; await took(x); show(x); say('Kept. It will be ready when you make your next trailer.'); }));
     fill(body, h('p', { className: 'small quiet' }, 'This keeps the mood, pace, voice, lettering and music, and the title card\'s props, sounds and subtitle. The title and date stay with this trailer.'), h('label', {}, h('span', {}, 'Name'), name),
       r.picture && (r.allowed ? h('label', { className: 'check', style: 'margin:12px 0 0' }, picture, h('span', {}, 'Keep the title card\'s picture too. Players will see it at the end of every trailer with this look.'), h('img', { className: 'tiny', src: `/project/${r.picture}`, alt: 'The title card\'s picture' })) : h('p', { className: 'small quiet' }, 'The title card\'s picture came from a secret note you unlocked for this trailer only, so it isn\'t kept.')),
       h('div', { className: 'row', style: 'margin-top:12px' }, button, made && h('span', { className: 'small good' }, 'Kept')));

@@ -66,10 +66,10 @@ function notePage() {
   const recent = S.start.vaults.filter((v) => v !== S.vault);
   const box = h('div'), open = async (p) => { await openVault(p); pick.box.value = S.vault; pick.close(); list(); };
   const pick = folderPicker({ label: 'Vault folder', value: vaultNow, want: 'vault', onpick: (p, typing) => typing ? null : open(p), extra: h('button', { className: 'main', onclick: act(() => open(pick.box.value)) }, 'Open vault') });
-  const use = (n, recap) => { if (S.note?.path !== n.path || S.recap !== recap) S.shown = null; S.note = n; S.recap = recap; S.choice = fitting(n, S.look); go('players'); };
+  const use = async (n, recap) => { S.look = await lastLook(); if (S.note?.path !== n.path || S.recap !== recap) S.shown = null; S.note = n; S.recap = recap; S.choice = fitting(n, S.look); go('players'); };
   function list() {
     if (!S.notes) return box.replaceChildren();
-    box.replaceChildren(h('h2', {}, S.way === 'recap' ? 'Which session do you want to recap?' : 'What is the trailer about?'), (S.way === 'recap' ? S.notes.filter((n) => n.type === 'session') : S.notes).length ? h('ul', { className: 'list' }, S.notes.filter((n) => S.way !== 'recap' || n.type === 'session').map((n) => h('li', {}, h('button', { className: 'pick', disabled: Boolean(n.blocked), onclick: () => use(n, S.way === 'recap') }, h('b', {}, n.title ? `${n.title} (${n.name})` : n.name), h('span', {}, n.blocked ?? [n.type === 'campaign' ? 'Whole campaign' : 'Session', n.date].filter(Boolean).join(' · ')))))) : [h('p', {}, 'No session or campaign notes yet. If this vault has imported notes, say which ones are sessions first.'), h('button', { onclick: () => go('sort', S.vault) }, 'Sort my notes')]);
+    box.replaceChildren(h('h2', {}, S.way === 'recap' ? 'Which session do you want to recap?' : 'What is the trailer about?'), (S.way === 'recap' ? S.notes.filter((n) => n.type === 'session') : S.notes).length ? h('ul', { className: 'list' }, S.notes.filter((n) => S.way !== 'recap' || n.type === 'session').map((n) => h('li', {}, h('button', { className: 'pick', disabled: Boolean(n.blocked), onclick: act(() => use(n, S.way === 'recap')) }, h('b', {}, n.title ? `${n.title} (${n.name})` : n.name), h('span', {}, n.blocked ?? [n.type === 'campaign' ? 'Whole campaign' : 'Session', n.date].filter(Boolean).join(' · ')))))) : [h('p', {}, 'No session or campaign notes yet. If this vault has imported notes, say which ones are sessions first.'), h('button', { onclick: () => go('sort', S.vault) }, 'Sort my notes')]);
   }
   list();
   /** Vault owners can recap a session note straight away. */
@@ -170,7 +170,9 @@ function scenesPage() {
     h('div', { className: 'side' }, desk.editor, desk.more)), h('div', { className: 'foot' }, desk.facts, h('button', { className: 'main', onclick: act(async () => { await settle(); go('make'); }) }, 'Next →')))];
   paint(); facts(); return page;
 }
-const keepLook = () => lookSaver({ before: settle, took: (looks) => { S.start.looks = looks; } });
+const lastLook = async () => (await api(`lastlook?vault=${encodeURIComponent(S.vault)}`)).look;
+/** After keeping a look, the Style page for the same story starts with it too. */
+const keepLook = () => lookSaver({ before: settle, took: async (r) => { S.start.looks = r.looks; const l = r.looks.find((x) => x.id === r.last); if (l && S.choice && S.vault && await lastLook() === l.id) Object.assign(S.choice, { look: l.id, mood: l.mood, pace: l.pace, voice: l.voice }); } });
 /** Mood, pace, voice, music and lettering, for the whole trailer. */
 function styleBar() {
   const o = S.start, b = B(), open = desk.style.querySelector('details')?.open ?? true, same = (label) => ({ id: '', label: `Same as mood (${label})` });

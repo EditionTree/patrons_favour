@@ -193,6 +193,8 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
     read: (q) => readNote(vaultAt(q.get('vault')), q.get('note')),
     people: (q) => { const v = vaultAt(q.get('vault')); return { notes: listNotes(v).map(({ note, name, folder: at, type }) => ({ note, name: written.names(v)?.[note] ?? name, folder: at, type })) }; },
     project: () => (need(), view()), job: status,
+    /** The look a vault or story used last, asked for afresh because one may just have been kept. */
+    lastlook: (q) => ({ look: lookFor(folder(q.get('vault'))) }),
     /** What keeping this trailer's look would keep, and the look it would take the place of. */
     looks: () => { const b = board(), v = fromVault(), id = v && lookFor(v); return { looks: looks.list(), last: id, ...cardPictures(need(), b) }; },
     /** Whether an AI app is connected, and what one needs to know to connect. */
