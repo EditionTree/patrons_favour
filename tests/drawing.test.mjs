@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { CHANGES, curves, LIMIT, open, placed, shaped, specks, state } from '../engine/drawing.js';
+import { CHANGES, curves, flashes, LIMIT, open, placed, shaped, specks, state } from '../engine/drawing.js';
 import { ffmpeg, hasFfmpeg } from '../engine/ffmpeg.mjs';
 import { READY } from '../engine/ready.js';
 import { check, prepare } from '../engine/storyboard.mjs';
@@ -49,4 +49,12 @@ test('drawing: effects show in the picture, stay the same each time, and one wit
   const p = prepare({ scenes: list.map(([id, d]) => scene(id, d)) }, dir), times = list.map((_, i) => i * 6 + 2.6), a = await stills(p, path.join(dir, 'a'), times), b = await stills(p, path.join(dir, 'b'), times.slice(-4)), at = Object.fromEntries(list.map(([id], i) => [id, light(a[i])]));
   assert.ok(at.empty < 25); assert.ok(at.broken < 25); assert.ok(at.moved < 25); assert.ok(at.inside < 40); for (const k of ['plain', 'soft', 'lit']) assert.ok(at[k] > 200, `${k} ${at[k]}`); assert.ok(at.half > 80 && at.half < 190, `half ${at.half}`); b.forEach((f, i) => assert.ok(fs.readFileSync(f).equals(fs.readFileSync(a.at(i - 4))), 'the same every time'));
   const none = fs.statSync(a[0]).size; Object.keys(READY).forEach((k, i) => { if (k !== 'lightning') assert.ok(fs.statSync(a[8 + i]).size > none * 1.03, `${k} can be seen`); });
+});
+test('drawing: strong flashing is spotted, and "Reduce flashing" takes it out', needsFfmpeg, async (t) => {
+  const all = { path: 'M0 0H1920V1080H0Z', fill: ['#ffffff'] }, strobe = one({ ...all, opacity: .5, sway: [{ change: 'opacity', by: 1, every: .2 }] }), scene = (d, more) => ({ id: 's', effect: 'dark', seconds: 5, drawings: [].concat(d), ...more }), tell = (board) => check(prepare(board, os.tmpdir())).warnings.filter((w) => /seizures/.test(w)).length;
+  assert.ok(flashes(scene(strobe)) > 3); assert.equal(tell({ scenes: [scene(strobe)] }), 1); assert.equal(tell({ calm: true, scenes: [scene(strobe)] }), 0); assert.ok(flashes({ effect: 'flow', seconds: 5, flashes: [1, 1.2, 1.4, 1.6] }) > 3);
+  for (const id of Object.keys(READY)) for (const seconds of [4.5, 8, 20]) assert.ok(flashes(scene({ ready: id }, { seconds })) <= 3, `${id} stays within the guideline`); assert.ok(flashes(scene({ ready: 'lightning' })) > 0, 'the GM is still told that lightning flashes'); assert.equal(flashes(scene({ ready: 'snow' })), 0);
+  const l = open(strobe).layers[0], bolt = open({ ready: 'lightning' }).layers[0]; for (const [x, D] of [[l, 5], [bolt, 5]]) for (let f = 0; f < D * 30; f++) assert.ok(Math.abs(placed(x, (f + 1) / 30, D, 0, true).solid - placed(x, f / 30, D, 0, true).solid) < .05, 'light only ever changes slowly');
+  const { stills } = await import('../engine/render.mjs'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'calm-')); t.after(() => fs.rmSync(dir, { recursive: true, force: true })); const light = (f) => ffmpeg(['-i', f, '-vf', 'scale=1:1', '-pix_fmt', 'gray', '-f', 'rawvideo', '-'])[0], times = Array.from({ length: 13 }, (_, i) => 1.5 + i / 30);
+  const swing = async (calm) => { const v = (await stills(prepare({ ...(calm ? { calm } : {}), scenes: [scene(strobe)] }, dir), path.join(dir, `${calm}`), times)).map(light); return Math.max(...v) - Math.min(...v); }; const was = await swing(false), now = await swing(true); assert.ok(was > 60 && now < 8, `${was}, then ${now}`);
 });

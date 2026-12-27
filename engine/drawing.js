@@ -98,8 +98,11 @@ export const nameOf = (d) => d?.ready ? READY[d.ready]?.label ?? 'Effect' : d?.n
 
 const wander = (x, seed) => { const f = (i) => { const v = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return v - Math.floor(v); }, i = Math.floor(x), k = x - i; return f(i) + (f(i + 1) - f(i)) * k * k * (3 - 2 * k); };
 const EASE = { smooth: (k) => k * k * (3 - 2 * k), steady: (k) => k, sudden: (k) => 1 - (1 - k) ** 4, spring: (k) => k >= 1 ? 1 : 1 - Math.exp(-6 * k) * Math.cos(k * 11) };
-/** How far along everything about a layer is, t seconds into a scene that lasts D. copy is which of its copies. */
-export function state(l, t, D, copy = 0) {
+/** Weights for looking at the second around a moment, close enough together that even the shortest flash is caught. */
+const AROUND = Array.from({ length: 41 }, (_, i) => [(i - 20) * .03, .5 + .5 * Math.cos((i - 20) / 21 * Math.PI)]), ALL = AROUND.reduce((n, [, w]) => n + w, 0);
+/** How far along everything about a layer is, t seconds into a scene that lasts D. copy is which of its copies. calm evens it out over about a second, so nothing can flash. */
+export function state(l, t, D, copy = 0, calm = false) {
+  if (calm && (l.moves?.length || l.sway?.length)) { const v = {}; for (const [d, w] of AROUND) for (const [k, x] of Object.entries(state(l, t + d, D, copy))) v[k] = (v[k] ?? 0) + x * w / ALL; return v; }
   const u = t - copy * (l.later ?? 0), v = {};
   for (const [k, [start, lo, hi]] of Object.entries(CHANGES)) {
     let x = null; for (const m of l.moves ?? []) if (m.change === k) { const a = m.at * D, from = m.from ?? x ?? start, p = m.takes ? Math.min(1, Math.max(0, (u - a) / m.takes)) : u >= a ? 1 : 0; if (x === null || u >= a) x = from + (m.to - from) * EASE[m.how ?? 'smooth'](p); }
@@ -112,10 +115,10 @@ export function state(l, t, D, copy = 0) {
 export const times = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
 const about = (px, py, turn, sx, sy, dx = 0, dy = 0) => { const a = turn * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [c * sx, s * sx, -s * sy, c * sy, px + dx - c * sx * px + s * sy * py, py + dy - s * sx * px - c * sy * py]; };
 /** Where a copy of a layer is, and how solid, with anything it follows counted in. */
-export function placed(l, t, D, copy = 0) {
-  const v = state(l, t, D, copy), [px, py] = l.pivot, r = l.repeat; let m = about(px, py, v.turn, v.size * v.width, v.size * v.height, v.x, v.y), solid = v.opacity * (l.opacity ?? 1);
+export function placed(l, t, D, copy = 0, calm = false) {
+  const v = state(l, t, D, copy, calm), [px, py] = l.pivot, r = l.repeat; let m = about(px, py, v.turn, v.size * v.width, v.size * v.height, v.x, v.y), solid = v.opacity * (l.opacity ?? 1);
   if (r) { const any = (n) => { const q = Math.sin((copy + 1) * 91.7 + n * 37.3 + l.seed * 12.9) * 43758.5453; return q - Math.floor(q); }, k = 1 + (any(3) - .5) * 1.4 * (r.vary ?? 0), [cx, cy] = r.around ?? l.pivot; m = times(about(cx, cy, (r.turn ?? 0) * copy, 1, 1, (r.step?.[0] ?? 0) * copy + (any(1) * 2 - 1) * (r.scatter?.[0] ?? 0), (r.step?.[1] ?? 0) * copy + (any(2) * 2 - 1) * (r.scatter?.[1] ?? 0)), times(m, about(px, py, 0, k, k))); }
-  if (l.parent) { const p = placed(l.parent, t, D, r ? 0 : copy); m = times(p.m, m); solid *= p.solid; } return { m, v, solid };
+  if (l.parent) { const p = placed(l.parent, t, D, r ? 0 : copy, calm); m = times(p.m, m); solid *= p.solid; } return { m, v, solid };
 }
 /** A layer's lines part of the way to what it becomes. */
 export const shaped = (l, k) => !l.to || !k ? l.curves : l.curves.map((c, i) => c.map((x, j) => j ? x + (l.to[i][j] - x) * k : x));
@@ -123,4 +126,26 @@ export const shaped = (l, k) => !l.to || !k ? l.curves : l.curves.map((c, i) => 
 export function specks({ specks: s, seed, fill }, t) {
   const [x0, y0, w, h] = s.area, [dx, dy] = s.drift ?? [0, 0], wrap = (v, n) => n ? ((v % n) + n) % n : 0, edge = (v, n) => n ? Math.min(1, v / n * 6, (n - v) / n * 6) : 1;
   return Array.from({ length: s.count }, (_, i) => { const r = (n) => { const q = Math.sin((i + 1) * 12.9898 + n * 78.233 + seed * 3.7) * 43758.5453; return q - Math.floor(q); }, z = .5 + r(3), sway = Math.hypot(dx, dy) < 250 ? Math.sin(t * .8 + r(5) * 6.3) * 24 * z : 0, x = wrap(r(1) * w + dx * t * z + sway, w), y = wrap(r(2) * h + dy * t * z, h); return [x0 + x, y0 + y, (s.size ?? 3) * z, (.45 + .55 * Math.sin(t * (1 + r(6) * 2) + r(7) * 6.3) ** 2) * edge(x, w) * edge(y, h), Math.floor(r(4) * fill.length)]; });
+}
+
+const bright = (c) => { const n = parseInt(c.slice(1, 7), 16), a = c.length > 7 ? parseInt(c.slice(7, 9), 16) / 255 : 1; return (.2126 * ((n >> 16) / 255) ** 2.2 + .7152 * ((n >> 8 & 255) / 255) ** 2.2 + .0722 * ((n & 255) / 255) ** 2.2) * a; };
+const counted = new Map();
+/**
+ * The most times a scene's effects flash within any one second. More than 3 is the point where accessibility guidelines warn of seizures.
+ * Only light covering a good part of the picture counts. It is an estimate from what the effects are told to do, not a medical test.
+ */
+export function flashes(s, calm = false) {
+  if (calm) return 0; const key = JSON.stringify([s.seconds, s.effect === 'flow' && s.flashes, s.drawings]); if (counted.has(key)) return counted.get(key);
+  const D = Math.min(60, s.seconds || 0), hits = s.effect === 'flow' && Array.isArray(s.flashes) ? s.flashes.filter(Number.isFinite) : [];
+  for (const d of Array.isArray(s.drawings) ? s.drawings : []) {
+    const k = d?.size ?? 1, lit = open(d).layers.filter((l) => (l.fill || l.stroke) && !l.specks && l.blend !== 'shade').map((l) => {
+      const [a, b, c, e] = l.box, n = Math.min(l.copies, 6), share = Math.min(1, Math.min(1920, (c - a) * k) * Math.min(1080, (e - b) * k) * l.copies / (1920 * 1080)), colours = l.fill ?? [l.stroke]; return { l, n, share, light: Math.max(...colours.map(bright)) * (l.fill ? 1 : .2) };
+    }).filter((x) => x.share >= .1 && x.light >= .1); if (!lit.length) continue;
+    let low = 0, high = 0, up = false, last = 0;
+    for (let f = 0; f <= D * 30; f++) {
+      let y = 0; for (const { l, n, light } of lit) { let q = 0; for (let i = 0; i < n; i++) { const { solid, v } = placed(l, f / 30, D, i); q = Math.max(q, solid * Math.min(1, v.size * v.size * v.width * v.height)); } y += light * q; } y = Math.min(1, y * (d.strength ?? 1));
+      if (up) { high = Math.max(high, y); if (y < high - .08) { up = false; low = y; if (f / 30 - last < 1) hits.push(last); } } else { low = Math.min(low, y); if (y > low + .08) { up = true; high = y; last = f / 30; } }
+    }
+  }
+  hits.sort((a, b) => a - b); const most = hits.reduce((m, x, i) => Math.max(m, hits.filter((y, j) => j >= i && y - x < 1).length), 0); if (counted.size > 400) counted.clear(); counted.set(key, most); return most;
 }

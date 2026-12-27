@@ -10,7 +10,7 @@ export const mix = (a, b, k) => a + (b - a) * k;
 const BASE = { ink: '#2a1608', bone: '#eadcb8', gold: '#f6e3b4', brass: '#d9b878', cold: '#dfe7f5', dim: '#a99a7d' };
 export const COLOURS = { ...BASE }, LOOK = {};
 /** Use a storyboard's colours, lettering and paper. */
-export function setLook(board) { const s = STYLES[board.style] ?? STYLES.mysterious; Object.assign(COLOURS, BASE, s.colours); LOOK.paper = s.paper; LOOK.motes = s.motes; LOOK.font = FONTS[board.font ?? s.font] ?? FONTS.fell; }
+export function setLook(board) { const s = STYLES[board.style] ?? STYLES.mysterious; Object.assign(COLOURS, BASE, s.colours); LOOK.calm = board.calm === true; LOOK.paper = s.paper; LOOK.motes = s.motes; LOOK.font = FONTS[board.font ?? s.font] ?? FONTS.fell; }
 setLook({});
 /** A canvas font: kind is body or caps. */
 export const type = (size, kind = 'body', italic = false) => `${italic && LOOK.font.italic ? 'italic ' : ''}${size * LOOK.font.scale}px ${LOOK.font[kind]}`;
@@ -25,8 +25,8 @@ export function wander(x, seed) {
   const f = (i) => { const v = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return v - Math.floor(v); };
   const i = Math.floor(x), k = x - i; return mix(f(i), f(i + 1), k * k * (3 - 2 * k));
 }
-/** Candle brightness, around 1. */
-export const flicker = (t, s) => .74 + .34 * wander(t * 3.1, s) + .22 * wander(t * 9.7, s + 9) - .3 * Math.pow(wander(t * 1.3, s + 20), 6);
+/** Candle brightness, around 1. With flashing reduced, it only breathes. */
+export const flicker = (t, s) => LOOK.calm ? .84 + .2 * wander(t * .8, s) : .74 + .34 * wander(t * 3.1, s) + .22 * wander(t * 9.7, s + 9) - .3 * Math.pow(wander(t * 1.3, s + 20), 6);
 
 export function cover(img, s = 1, x = 0, y = 0) { const k = Math.max(W / img.width, H / img.height) * s, w = img.width * k, h = img.height * k; g.drawImage(img, (W - w) / 2 + x, (H - h) / 2 + y, w, h); }
 export function wash(k, c = '#000') { if (k > 0) { g.save(); g.globalAlpha = cl(k); g.fillStyle = c; g.fillRect(0, 0, W, H); g.restore(); } }

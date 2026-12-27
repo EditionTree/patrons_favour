@@ -13,6 +13,7 @@ import { ffmpeg, hasFfmpeg } from './ffmpeg.mjs';
 import * as narrator from './narrator.mjs';
 import { answer, hush, NotAllowed } from './ai.mjs';
 import { promptFor, useAnswer } from './chatbot.mjs';
+import { flashes } from './drawing.js';
 import { extension, settings } from './extension.mjs';
 import { merge } from './merge.mjs';
 import { create, restyle, suggest, TEMPLATES } from './new.mjs';
@@ -90,7 +91,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
   const sounds = () => { const dir = path.join(project, 'sounds'); return fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => Object.values(HEARD).includes(path.extname(f).toLowerCase())).sort().map((f) => ({ file: `sounds/${f}`, seconds: seconds(project, `sounds/${f}`) })) : []; };
   function view() {
     const b = board(), p = prepare(b, project), { errors, warnings } = check(p), video = path.join(project, 'trailer.mp4');
-    return { board: b, rev, ai: { on: shared === project, changes: aiChanges.map(({ id, what }) => ({ id, what })) }, folder: project, seconds: p.seconds, starts: p.board.scenes.map((s) => s.start), errors, warnings, pictures: pictures(), sounds: sounds(), speak: narrator.toSpeak(b).filter((c) => c.voice !== narrator.spokenFile(c, b)).length, video: fs.existsSync(video) ? { made: fs.statSync(video).mtimeMs, stale: fs.statSync(video).mtimeMs < fs.statSync(file()).mtimeMs } : null };
+    return { board: b, rev, ai: { on: shared === project, changes: aiChanges.map(({ id, what }) => ({ id, what })) }, folder: project, seconds: p.seconds, starts: p.board.scenes.map((s) => s.start), flashing: p.board.scenes.some((s) => flashes(s, b.calm) > 0), errors, warnings, pictures: pictures(), sounds: sounds(), speak: narrator.toSpeak(b).filter((c) => c.voice !== narrator.spokenFile(c, b)).length, video: fs.existsSync(video) ? { made: fs.statSync(video).mtimeMs, stale: fs.statSync(video).mtimeMs < fs.statSync(file()).mtimeMs } : null };
   }
   /** Work out the timings, voices and music of an edited storyboard. Scenes named in changed get new timings; the music is laid again to fit. */
   function fit(b, changed = []) {
@@ -209,7 +210,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
     forget: async (_, body) => { await made.forget(body.id); return { deleted: made.deleted() }; },
     save: (_, body) => (need(), idle(), save(body)),
     look: (_, body) => {
-      need(); idle(); const b = board(), of = { style: STYLES, pace: PACES, voice: VOICES, font: FONTS, soundtrack: STYLES, flow: b.tune ? { ...FLOWS, own: true } : FLOWS, ends: ENDS, transition: TRANSITIONS };
+      need(); idle(); const b = board(), of = { style: STYLES, pace: PACES, voice: VOICES, font: FONTS, soundtrack: STYLES, calm: { true: 1 }, flow: b.tune ? { ...FLOWS, own: true } : FLOWS, ends: ENDS, transition: TRANSITIONS };
       for (const [k, v] of Object.entries(body)) if (!Object.hasOwn(of, k) || (v !== null && !Object.hasOwn(of[k], v))) throw new Refused('That isn\'t one of the choices.');
       return save({ board: restyled(b, body), changed: 'all' });
     },

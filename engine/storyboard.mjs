@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { LIMIT, open } from './drawing.js';
+import { flashes, LIMIT, open } from './drawing.js';
 import { ARRIVALS, MOST, PROPS } from './props.js';
 import { FONTS, FREE, STYLES, TRANSITIONS } from './styles.js';
 import { WHEN } from './sounds.js';
@@ -46,6 +46,7 @@ export function check({ board, root }) {
   if (board.style != null && !Object.hasOwn(STYLES, board.style)) errors.push(`There is no style called "${board.style}". Choose from: ${Object.keys(STYLES).join(', ')}.`);
   if (board.font != null && !Object.hasOwn(FONTS, board.font)) errors.push(`There is no lettering called "${board.font}". Choose from: ${Object.keys(FONTS).join(', ')}.`);
   if (board.transition != null && !Object.hasOwn(TRANSITIONS, board.transition)) errors.push(`There is no transition called "${board.transition}". Choose from: ${Object.keys(TRANSITIONS).join(', ')}.`);
+  if (board.calm != null && typeof board.calm !== 'boolean') errors.push('"calm" must be true or false.');
   for (const s of board.scenes) {
     const at = `Scene "${s.id}"`;
     if (ids.has(s.id)) errors.push(`${at}: another scene has the same id.`); ids.add(s.id);
@@ -67,6 +68,7 @@ export function check({ board, root }) {
     if (s.drawings != null && !Array.isArray(s.drawings)) errors.push(`${at}: "drawings" must be a list.`);
     else { if (s.drawings?.length > LIMIT.drawings) errors.push(`${at}: a scene can have at most ${LIMIT.drawings} drawn effects.`); for (const d of s.drawings ?? []) for (const e of open(d).wrong.slice(0, 3)) errors.push(`${at}, effect "${String(d?.name ?? d?.ready ?? '').slice(0, 60)}": ${e}`); }
     if (s.sounds != null && !Array.isArray(s.sounds)) { errors.push(`${at}: "sounds" must be a list.`); continue; }
+    if (flashes(s, board.calm) > 3) warnings.push(`${at}: it flashes more than three times in a second, which can trigger seizures in some people. Turn on "Reduce flashing".`);
     if (s.effect === 'room' && s.lights?.some((l) => !num(l.x) || !num(l.y))) errors.push(`${at}: every light needs an x and a y.`);
     if (s.lights?.length > 16) errors.push(`${at}: a room can have at most 16 lights.`);
     for (const k of ['title', 'subtitle', 'date', 'credit']) if (/\[REDACTED\]/i.test(s[k] ?? '') || secret(s[k])) errors.push(`${at}: the ${k} names something you marked secret. Change it.`);

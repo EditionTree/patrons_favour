@@ -1,5 +1,5 @@
 // Puts drawn effects on the canvas. What they hold is checked in drawing.js first, and one with a mistake in it isn't drawn.
-import { W, H, g, canvas, floorShade } from './draw.js';
+import { W, H, g, canvas, floorShade, LOOK } from './draw.js';
 import { open, placed, shaped, specks, times } from './drawing.js';
 
 const still = new WeakMap(), pads = [];
@@ -15,8 +15,8 @@ function fill(x, l, p) {
 function layer(x, l, t, D) {
   x.save(); x.lineJoin = x.lineCap = 'round'; x.lineWidth = l.line ?? 4;
   for (let i = 0; i < l.copies; i++) {
-    const { m, v, solid } = placed(l, t, D, i); if (solid <= .002) continue; x.save();
-    if (l.mask) { const q = placed(l.mask, t, D, l.mask.copies > i ? i : 0), was = x.getTransform(); if (q.solid <= .002) { x.restore(); continue; } x.transform(...q.m); x.clip(pathOf(l.mask, q.v), 'evenodd'); x.setTransform(was); }
+    const { m, v, solid } = placed(l, t, D, i, LOOK.calm); if (solid <= .002) continue; x.save();
+    if (l.mask) { const q = placed(l.mask, t, D, l.mask.copies > i ? i : 0, LOOK.calm), was = x.getTransform(); if (q.solid <= .002) { x.restore(); continue; } x.transform(...q.m); x.clip(pathOf(l.mask, q.v), 'evenodd'); x.setTransform(was); }
     x.transform(...m); x.globalAlpha = solid;
     if (l.specks) { const [dx, dy] = l.specks.drift ?? [0, 0], fast = Math.hypot(dx, dy) > 250; for (const [px, py, r, a, c] of specks(l, t)) { if (a <= .01) continue; x.globalAlpha = solid * a; x.beginPath(); if (fast) { x.strokeStyle = l.fill[c]; x.lineWidth = r * 1.4; x.moveTo(px, py); x.lineTo(px - dx * .035, py - dy * .035); x.stroke(); } else { x.fillStyle = l.fill[c]; x.arc(px, py, r, 0, 7); x.fill(); } } }
     else { const p = pathOf(l, v); if (l.fill) fill(x, l, p); if (l.stroke && v.draw > 0) { if (v.draw < 1) x.setLineDash([l.long * v.draw, l.long * 2]); x.strokeStyle = l.stroke; x.stroke(p); } }
@@ -27,7 +27,7 @@ function layer(x, l, t, D) {
 /** The part of the frame a layer covers, with room for its soft edge, or null if none of it shows: [left, top, width, height]. */
 function area(l, t, D, base, soft) {
   const b = [Infinity, Infinity, -Infinity, -Infinity], [x0, y0, x1, y1] = l.box, edge = Math.max(l.stroke ? (l.line ?? 4) : 0, (l.specks?.size ?? 0) * 3) + 100 * (l.specks ? 1 : 0), boxes = [[x0, y0, x1, y1], ...(l.toBox ? [l.toBox] : [])];
-  for (let i = 0; i < l.copies; i++) { const { m, solid } = placed(l, t, D, i); if (solid <= .002) continue; const n = times(base, m); for (const [a, c, d, e] of boxes) for (const [x, y] of [[a - edge, c - edge], [d + edge, c - edge], [a - edge, e + edge], [d + edge, e + edge]]) { const X = n[0] * x + n[2] * y + n[4], Y = n[1] * x + n[3] * y + n[5]; b[0] = Math.min(b[0], X); b[1] = Math.min(b[1], Y); b[2] = Math.max(b[2], X); b[3] = Math.max(b[3], Y); } }
+  for (let i = 0; i < l.copies; i++) { const { m, solid } = placed(l, t, D, i, LOOK.calm); if (solid <= .002) continue; const n = times(base, m); for (const [a, c, d, e] of boxes) for (const [x, y] of [[a - edge, c - edge], [d + edge, c - edge], [a - edge, e + edge], [d + edge, e + edge]]) { const X = n[0] * x + n[2] * y + n[4], Y = n[1] * x + n[3] * y + n[5]; b[0] = Math.min(b[0], X); b[1] = Math.min(b[1], Y); b[2] = Math.max(b[2], X); b[3] = Math.max(b[3], Y); } }
   // What is just outside the frame still spills light into it.
   const far = soft * 3, x = Math.floor(Math.max(-far, b[0] - far)), y = Math.floor(Math.max(-far, b[1] - far)), w = Math.ceil(Math.min(W + far, b[2] + far)) - x, h = Math.ceil(Math.min(H + far, b[3] + far)) - y; return w > 0 && h > 0 ? [x, y, w, h] : null;
 }

@@ -41,9 +41,9 @@ async function open(server) {
 const hash = (...parts) => { const h = createHash('sha256'); for (const p of parts) h.update(p).update('\0'); return h.digest('hex').slice(0, 20); };
 /** Everything that decides how scene n looks. While one scene blends into the next, that includes the scene before. */
 function sceneKey(board, n, root, engine) {
-  const { fps, style, font } = board, join = joins(board, n), shown = [n, ...(join.enter === 'blend' ? [n - 1] : [])].map((i) => board.scenes[i]), files = shown.flatMap((s) => ['image', 'backdrop', 'mask', 'emblem'].map((k) => s[k]).concat(s.images ?? [], (s.props ?? []).map((p) => p.image))).filter(Boolean);
+  const { fps, style, font, calm } = board, join = joins(board, n), shown = [n, ...(join.enter === 'blend' ? [n - 1] : [])].map((i) => board.scenes[i]), files = shown.flatMap((s) => ['image', 'backdrop', 'mask', 'emblem'].map((k) => s[k]).concat(s.images ?? [], (s.props ?? []).map((p) => p.image))).filter(Boolean);
   const look = shown.map(({ captions, sounds, id, start, firstFrame, transition, ...x }) => [x, (captions ?? []).map(({ voice, delivery, ...c }) => c)]);
-  return hash(engine, String(fps), JSON.stringify([style, font, join, look]), ...files.map((f) => fs.readFileSync(inside(root, f))));
+  return hash(engine, String(fps), JSON.stringify([style, font, join, look, ...(calm ? ['calm'] : [])]), ...files.map((f) => fs.readFileSync(inside(root, f))));
 }
 const workers = () => Number(process.env.TRAILER_WORKERS) || Math.max(1, Math.min(4, Math.floor(os.cpus().length * .75), Math.floor(os.totalmem() / 2 ** 31)));
 

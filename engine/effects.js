@@ -34,7 +34,7 @@ function page(s, u, D, I) {
 function room(s, u, D, I) {
   const im = I.image, k0 = im.width / 1536, a = new Float32Array(64);
   (s.lights ?? []).slice(0, 16).forEach((l, i) => {
-    let v = flicker(u + 5, i + 1); const o = l.outAt; if (o != null) v = u < o ? v * (1 + .35 * ss(u, o - .18, o)) : Math.max(.012, 1.3 * Math.exp(-(u - o) * 13));
+    let v = flicker(u + 5, i + 1); const o = l.outAt; if (o != null) v = LOOK.calm ? Math.max(.012, v * (1 - ss(u, o - .4, o + .6))) : u < o ? v * (1 + .35 * ss(u, o - .18, o)) : Math.max(.012, 1.3 * Math.exp(-(u - o) * 13));
     a.set([l.x, l.y, l.radius ?? 110 * k0, v], i * 4);
   });
   shade('room', u + 5, W, H, { cam: camera(s, im, u, D), L: a, dim: [im.width, im.height], k0 }, { A: im });
@@ -50,7 +50,7 @@ function flow(s, u, D, I) {
     const fill = canvas(...dim, (x) => { x.drawImage(im, 0, 0); for (const b of [90, 45, 22, 10, 4]) { x.filter = `blur(${b * k0}px)`; for (let i = 0; i < 5; i++) x.drawImage(cut, 0, 0); } x.filter = 'none'; x.drawImage(cut, 0, 0); });
     return { mask, fill };
   });
-  const fl = (s.flashes ?? []).reduce((a, x) => a + (u > x ? Math.exp(-(u - x) * 5) : 0), 0), c = s.centre ?? [im.width / 2, im.height / 2], fa = s.flashAt ?? [...c, 250 * k0];
+  const fl = (s.flashes ?? []).reduce((a, x) => a + (LOOK.calm ? .3 * ss(u, x - .5, x + .3) * (1 - ss(u, x + .3, x + 1.8)) : u > x ? Math.exp(-(u - x) * 5) : 0), 0), c = s.centre ?? [im.width / 2, im.height / 2], fa = s.flashAt ?? [...c, 250 * k0];
   shade('flow', u + 3, W, H, { cam: camera(s, im, u, D), dim, k0, speed: s.speed ?? 1, swirl: [...c, s.clockwise ? -1 : 1], flash: [fa[0], fa[1], fa[2] ?? 250 * k0, Math.min(1.2, fl)] }, { A: im, B: fill, M: mask });
   if (s.captions?.length) floorShade(.95, 620); say(s, u, D, IT);
 }

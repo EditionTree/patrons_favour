@@ -4,7 +4,7 @@ Status: draft for the GM to review. It replaces the original one-command brief.
 
 ## What it is
 
-A free tool that turns an Obsidian vault into a cinematic trailer that never spoils the story. It runs on the user's own computer. AI makes it quicker to use, but is never required.
+A free tool that turns a GM's story into a cinematic trailer that never spoils it. The story can be written or pasted in, or come from an Obsidian vault. It runs on the user's own computer. AI makes it quicker to use, but is never required.
 
 For version one, the user is a **D&D or tabletop GM** making something for their players: a session intro, a "previously on", a campaign promo or a one-shot teaser. Fantasy writers are next, and nothing in the design should rule them out.
 
@@ -65,16 +65,21 @@ Built so far: trailers without AI from the command line, the start page and Stud
 | **1. Player view** (0.3), built | choose what players may see in your notes, inside the app | an imported note makes a full trailer without editing it in Obsidian |
 | **2. Scene toolkit** (0.3), built | 16 props, 14 new sounds and your own, four transitions, music that needs no credit beside the credited tracks | all can be added to a scene and previewed |
 | **3. Real campaign** (fixes go out as 0.3.x), under way | the GM's own notes, then two or three other GMs, then fixes; timed on an ordinary PC | they finish a trailer without help |
-| **4. Connect your own AI** (0.4), next | a connector so the GM's own Claude can help with a trailer, and effects drawn to order; see [the plan](#plan-for-04-connect-your-own-ai) | from a chat, Claude adds something like eyes opening under a bed to a scene, the GM sees it in the preview and can undo it, and everything still works with no AI |
+| **4. Connect your own AI** (0.4), built, unreleased | a connector so the GM's own Claude can help with a trailer, effects drawn to order, copy and paste for other chatbots, and **Reduce flashing**; see [the plan](#plan-for-04-connect-your-own-ai) | from a chat, Claude adds something like eyes opening under a bed to a scene, the GM sees it in the preview and can undo it, and everything still works with no AI |
 | **5. Restyle** (0.3.1), built early | the look and layout of the app | the GM is happy to show it off |
-| **6. Launch** (1.0) | signing, a showcase trailer, licences checked, the repository made public | a stranger installs it and makes a trailer |
+| **6. Start without Obsidian** (0.5), under way | write, paste or open a story; see [the plan](#plan-for-05-start-without-obsidian). Also a notice when there's a new version, and a way to report a problem that shows exactly what it sends and never includes notes | a tester who has never used Obsidian makes a trailer without help |
+| **7. Getting it to players** (0.6) | a smaller file for Discord, a vertical version for phones, and a still picture for a poster | each opens properly where it is meant to be shared |
+| **8. Every week** (0.7) | quick "Previously on…" recaps, and a campaign's look, music, title card and voice kept for next time | a recap takes a few minutes from the write-up |
+| **9. Launch** (1.0) | signing, a showcase trailer, licences checked, and Mac if testers ask for it | a stranger installs it and makes a trailer |
+
+After 1.0: sharing an effect or a style with another GM as a file. No more props, sounds or effects until testers say what is missing.
 
 Rules for every phase:
 
 - It stays free. Nothing may depend on a paid service or an API key.
 - New pictures and sounds must be made here or CC0, so nobody has to credit them. The Kevin MacLeod music (CC BY 4.0) stays, with its credit added automatically.
 - No official D&D logos, art or monsters.
-- Mac has no phase yet. It is untested.
+- Mac is untested.
 
 ## Plan for 0.4: connect your own AI
 
@@ -112,6 +117,21 @@ The GM connects the Claude they already use to Patron's Favour, much as a plugin
 - If their Claude can also read their vault another way, such as through an Obsidian plugin, it may already know the secrets. We can't prevent that, so the page must warn them.
 - Checked in December 2026: Claude Desktop on Windows opens extension files directly, though Anthropic now steers makers towards plugins, so choose the format when building. ChatGPT mostly accepts online connectors only, so it gets the prompt at first. LM Studio, which runs models on the user's own PC, can use the same connector, but small models may use it badly.
 - Still to check: whether a free Claude account can use it.
+
+## Plan for 0.5: start without Obsidian
+
+Not every GM uses Obsidian, and nothing after the first page needs it. So **Make a trailer** starts with a choice, and every way in leads to the same **What players see** page:
+
+1. **Write or paste it.** A title, the story, the people and places in it, and pictures.
+2. **Open a file.** Word documents, plain text and Markdown. Google Docs can be saved as Word. PDFs wait, because their text often comes out jumbled. **Not built.**
+3. **Choose from an Obsidian vault**, as now.
+
+**Rules:**
+
+- Nothing written or pasted is shown until the GM highlights it, the same as in a vault. A person's name counts as secret until the GM says players know it.
+- The app writes the story as ordinary notes in a folder of its own, so the one spoiler filter reads everything.
+- A story is kept, with its people and pictures, so the next trailer doesn't start from nothing. This is also the groundwork for weekly recaps.
+- Someone with no pictures still gets a good trailer.
 
 ## Known limits
 
