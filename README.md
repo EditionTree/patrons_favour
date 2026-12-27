@@ -68,10 +68,11 @@ To see one filled in, open [examples/vault](examples/vault/) in Obsidian.
 
 You can add:
 
-- **Painted places:** a stormy coast, a forest, mountains, ruins, a tavern, a crypt, a harbour city and a throne of the dead. They are old paintings and drawings cut into layers, so the camera moves through them. If you have no pictures, your first draft uses the ones your words mention.
+- **Painted places:** a stormy coast, a forest, mountains, ruins, a tavern, a crypt, a harbour city, a palace hall and a throne of the dead. They are old paintings and drawings cut into layers, so the camera moves through them. If you have no pictures, your first draft uses the ones your words mention.
+- **Figures:** a cloaked stranger, a knight, a robed scholar or a traveller, standing close, a few steps away or in the distance. They take on the light of the place.
 - **Light and weather:** night, dusk, firelight, mist, rain, snow or embers, on these or on your own pictures.
 
-  ![The eight painted places: coast, forest, mountains, ruins, tavern, crypt, city and throne](docs/images/places.webp)
+  ![Painted places, some with a figure: a knight in a palace, a stranger in a forest, a scholar in a crypt and more](docs/images/places.webp)
 
 - **Props:** 16 line drawings, such as a d20, a scroll or a lantern, or your own pictures.
 - **Effects:** 10 that move, such as a rune that lights up, a portal, lightning or watching eyes. A connected AI can draw new ones.
@@ -138,7 +139,7 @@ Use Obsidian's official [Importer](https://obsidian.md/help/import/onenote) plug
 | `skills/trailer-slim/` | single-file version for newer models, which `/trailer` switches to on its own |
 | `skills/trailer/scripts/prepare_source.mjs` | the spoiler filter |
 | `skills/trailer/assets/` | music and sound effects; the default music there needs a [credit](skills/trailer/assets/README.md) |
-| `scripts/` | tools that made the bundled music, sounds, textures, painted places and example art |
+| `scripts/` | tools that made the bundled music, sounds, textures, painted places, figures and example art |
 | `tests/` | `node --test tests/*.test.mjs` |
 
 `trailer/slim.md` and the filter script are duplicated into `trailer-slim/`. After changing either, copy it across; a test fails if they differ.
@@ -170,7 +171,7 @@ The code is under the [MIT licence](LICENSE). The rest has its own terms:
 
 | What | Terms |
 |---|---|
-| The painted places, from [The Metropolitan Museum of Art](engine/backdrops/README.md) | Public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)): no credit needed |
+| The [painted places](engine/backdrops/README.md) and [figures](engine/figures/README.md), from The Metropolitan Museum of Art | Public domain ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)): no credit needed |
 | Sounds, props, drawn effects, and the music written for this project | [CC0](https://creativecommons.org/publicdomain/zero/1.0/): no credit needed |
 | Music by Kevin MacLeod | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): keep the credit. See the [list of tracks](engine/music/README.md) |
 | Fonts | [SIL Open Font License](engine/fonts/OFL.txt) |

@@ -6,6 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { answer, TOOLS } from '../engine/ai.mjs';
 import { filesOf, LIGHTS, MOVES, PLACES, placeFor, PLAIN, setPlace, WEATHER } from '../engine/backdrops.js';
+import { FIGURES, NEARNESS, ROOMY, STANDS } from '../engine/figures.js';
 import { ffmpeg, hasFfmpeg } from '../engine/ffmpeg.mjs';
 import { LOOKS, setLook } from '../engine/looks.js';
 import { draft } from '../engine/new.mjs';
@@ -22,11 +23,11 @@ test('every backdrop has its pictures, a credit and settings that exist', () => 
   for (const x of PLAIN) assert.ok(Object.hasOwn(NEEDS, x));
 });
 test('mistakes with a backdrop, light and weather are explained', () => {
-  for (const [s, want] of [[{ effect: 'backdrop' }, /needs "place"/], [{ effect: 'backdrop', place: 'constructor' }, /no backdrop called/], [{ effect: 'mist', light: 'noon' }, /no light called "noon"/], [{ effect: 'mist', weather: 'toString' }, /no weather called/], [{ effect: 'backdrop', place: 'city', move: 'spin' }, /no camera move called/]]) assert.match(errors(s), want);
+  for (const [s, want] of [[{ effect: 'backdrop' }, /needs "place"/], [{ effect: 'backdrop', place: 'constructor' }, /no backdrop called/], [{ effect: 'mist', light: 'noon' }, /no light called "noon"/], [{ effect: 'mist', weather: 'toString' }, /no weather called/], [{ effect: 'backdrop', place: 'city', move: 'spin' }, /no camera move called/], [{ effect: 'mist', who: 'toString' }, /no figure called/], [{ effect: 'mist', who: 'knight', stand: 'up' }, /no place to stand called/], [{ effect: 'mist', who: 'knight', near: '3' }, /no distance called/]]) assert.match(errors(s), want);
   for (const light of Object.keys(LIGHTS)) for (const weather of Object.keys(WEATHER)) assert.equal(errors({ effect: 'backdrop', place: 'coast', light, weather }), '');
 });
 test('words choose a place only when they name one', () => {
-  for (const [t, id] of [['The harbour drowned in a single tide.', 'coast'], ['Deep in the forest, an old grove stirs.', 'forest'], ['A letter waits at the inn.', 'tavern'], ['Something is moving in the crypt.', 'crypt'], ['The necromancer has raised an army.', 'throne'], ['The king wears his crown.', null], ['Friends become enemies.', null], ['', null]]) assert.equal(placeFor(t), id, t);
+  for (const [t, id] of [['The harbour drowned in a single tide.', 'coast'], ['Deep in the forest, an old grove stirs.', 'forest'], ['A letter waits at the inn.', 'tavern'], ['Something is moving in the crypt.', 'crypt'], ['The necromancer has raised an army.', 'throne'], ['The king wears his crown.', 'palace'], ['The lich king waits.', 'throne'], ['Friends become enemies.', null], ['', null]]) assert.equal(placeFor(t), id, t);
 });
 test('a place brings its weather, and gives way to the GM\'s choice', () => {
   const x = { effect: 'mist', tint: [1, 1, 1] }; setPlace(x, 'coast'); assert.equal(x.weather, 'rain'); setPlace(x, 'tavern'); assert.equal(x.weather, undefined); setPlace(x, 'crypt'); x.weather = 'embers'; setPlace(x, 'forest'); assert.equal(x.weather, 'embers');
@@ -51,4 +52,20 @@ test('every place is drawn in every shape, fills the frame, and moves', { ...nee
     const out = path.join(dir, frame ?? 'wide'), f = await stills(p, out, ids.flatMap((_, i) => frame ? [i * 6 + 3] : [i * 6 + .1, i * 6 + 5.8]), frame);
     f.forEach((x) => { assert.ok(mean(at(x, '')) > 8, `${x} is nearly black`); }); if (!frame) for (let i = 0; i < f.length; i += 2) { const a = at(f[i], ''), b = at(f[i + 1], ''); assert.ok(a.some((v, k) => Math.abs(v - b[k]) > 3), `${ids[i / 2]} stands still`); }
   }));
+});
+test('every figure has its picture and a credit, and a look with no room for one loses it', () => {
+  assert.deepEqual(fs.readdirSync(path.join(ENGINE, 'figures')).filter((f) => f.endsWith('.webp')).sort(), Object.keys(FIGURES).flatMap((id) => [`${id}.webp`, `${id}-small.webp`]).sort());
+  for (const [id, f] of Object.entries(FIGURES)) assert.match(fs.readFileSync(path.join(ENGINE, 'figures/README.md'), 'utf8'), new RegExp(`/${f.from[3]}\\)`), id); for (const x of ROOMY) assert.ok(Object.hasOwn(NEEDS, x));
+  const x = { effect: 'mist', who: 'knight', stand: 'left', near: 'far', captions: [] }; setLook({}, x, 0, 'dark', []); assert.equal(x.who, 'knight'); setLook({}, x, 0, 'page', []); assert.ok(!('who' in x) && !('stand' in x) && !('near' in x));
+});
+test('a draft never adds a figure, and an AI can, where there is room', async () => {
+  const text = '## Premise\nA cloaked stranger waits at the inn. The knight has not come home.'; assert.ok(draft({ session: { type: 'session', title: 'Night', text }, featured: [] }, 'intro').board.scenes.every((s) => !s.who));
+  const board = { fps: 30, scenes: [{ id: 'a', effect: 'mist', seconds: 5, captions: [{ text: 'Wait here.', at: 1 }] }, { id: 'title', effect: 'title', title: 'X', seconds: 5 }] }, view = () => ({ board, pictures: [], sounds: [], seconds: 10, errors: [], warnings: [] }), on = { root: () => os.tmpdir(), idle: () => {}, view, edit: (what, f) => ({ change: 1, changed: f(board), view: view() }) }, go = (o) => answer('change_scene', { scene: 'a', what: 'x', ...o }, on), [a] = board.scenes;
+  await assert.rejects(go({ person_near: 'far' }), /nobody in that scene/); await go({ person: 'stranger', person_where: 'left', person_near: 'far' }); assert.deepEqual([a.who, a.stand, a.near], ['stranger', 'left', 'far']); assert.match((await answer('read_trailer', {}, on)).content[0].text, /"person": "stranger"/);
+  await go({ person: 'none' }); assert.ok(!('who' in a) && !('stand' in a)); await assert.rejects(go({ look: 'page', person: 'knight' }), /Nobody can stand in the page look/); await assert.rejects(go({ person: 'dragon' }), /must be one of/);
+});
+test('a figure is drawn in every look with room for one, in every shape, and moves', { ...needsFfmpeg, timeout: 180000 }, async (t) => {
+  const dir = tmp(t), who = Object.keys(FIGURES), stand = Object.keys(STANDS), near = Object.keys(NEARNESS), looks = ROOMY.filter((x) => !NEEDS[x].includes('image')), grey = (f) => ffmpeg(['-i', f, '-vf', 'scale=96:96,format=gray', '-f', 'rawvideo', '-']), differ = (a, b) => a.reduce((n, v, i) => n + (Math.abs(v - b[i]) > 6), 0);
+  const scenes = [...looks, ...who.map(() => 'backdrop')].map((effect, i) => ({ id: `s${i}`, effect, ...(effect === 'backdrop' ? { place: 'mountains' } : {}), who: who[i % 4], stand: stand[i % 3], near: near[(i / 2 | 0) % 3], seconds: 6 }));
+  await Promise.all([undefined, 'phone', 'poster'].map(async (frame) => { const [withThem, without] = await Promise.all([scenes, scenes.map(({ who, ...s }) => s)].map((s, i) => stills(prepare({ fps: 30, scenes: s }, dir), path.join(dir, `${frame}${i}`), undefined, frame))); withThem.forEach((f, i) => assert.ok(differ(grey(f), grey(without[i])) > 60, `${scenes[i].who} in ${scenes[i].effect}, ${frame ?? 'wide'}`)); }));
 });

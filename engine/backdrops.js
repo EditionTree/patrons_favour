@@ -2,7 +2,7 @@
 // The pictures are public domain (CC0), from The Metropolitan Museum of Art. scripts/make_backdrops.py cuts them into layers.
 // Positions are on a frame 1000 wide and 562.5 high.
 /** words: what it suits. near: how near the cut-out is, as [here, more to the right, more lower down], or null when nothing is cut out.
- *  flow: which way water goes, ripple: how much it shivers, sky: how fast clouds go, burst: spray thrown out from [x, y, how far], sway: how much leaves move.
+ *  flow: which way water goes (sideways by more than 2 is open water, and figures stand on the near shore), ripple: how much it shivers, sky: how fast clouds go, burst: spray thrown out from [x, y, how far], sway: how much leaves move.
  *  dark: the light in the room without its lamps. lamps: [x, y, how far, how near, a flame that shimmers], lit in the dark only when dark is null.
  *  focus: the middle of a tall frame. weather: what it starts with. */
 export const PLACES = {
@@ -14,6 +14,7 @@ export const PLACES = {
   crypt: { label: 'Crypt', words: /\b(crypts?|tombs?|graves?|dungeons?|cellars?|catacombs?|buried|undead|prisons?|cells?|underground|sewers?)\b/i, near: [.86, 0, 0], flow: [0, 0], ripple: 0, sky: 0, burst: null, sway: 0, dark: [.36, .42, .50], lamps: [[577, 425, 300, .22, 1], [345, 425, 170, .22, 1], [715, 200, 260, .2, 0]], focus: 640, weather: 'mist', from: ['Design for a Stage Set of a Crypt', 'Carlo Ferrario', '1800s', 344911] },
   city: { label: 'Harbour city', words: /\b(city|cities|towns?|ports?|harbou?rs?|docks?|markets?|streets?|merchants?|guilds?|canals?)\b/i, near: null, flow: [2.5, 0], ripple: 1.7, sky: 5, burst: null, sway: 0, dark: null, lamps: [[62, 345, 62, .6, 0], [148, 345, 50, .45, 0], [262, 372, 56, .45, 0], [418, 382, 60, .45, 0], [742, 366, 48, .3, 0], [925, 318, 74, .6, 0]], focus: 460, weather: 'none', from: ['Venice, from the Porch of Madonna della Salute', 'J. M. W. Turner', 'about 1835', 437853] },
   throne: { label: 'Throne of the dead', words: /\b(lich(es)?|necromanc\w*|undead king|dead king|king of the dead|lord of the dead|death itself)\b/i, near: [.9, 0, 0], flow: [0, 0], ripple: 0, sky: 0, burst: null, sway: 0, dark: [.26, .27, .36], lamps: [[496, 172, 420, .24, 1], [885, 450, 90, .55, 1], [200, 520, 170, .5, 0]], focus: 500, weather: 'embers', from: ['Tomb with Death Enthroned as a Sphinx', 'Louis Jean Desprez', 'about 1779 to 1784', 405473] },
+  palace: { label: 'Palace hall', words: /\b(kings?|queens?|princ(e|es|ess|esses)|emperors?|empress(es)?|thrones?|courts?|courtiers?|palaces?|castles?|crowns?|crowned|coronation|royal|dukes?|duchess(es)?|lords?|lad(y|ies)|nobles?)\b/i, near: [.72, 0, 0], flow: [0, 0], ripple: 0, sky: 0, burst: null, sway: 0, dark: [.52, .46, .44], lamps: [[590, 330, 260, .42, 1], [230, 330, 240, .3, 1], [90, 330, 220, .7, 1], [905, 330, 220, .7, 1]], focus: 640, weather: 'dust', from: ['Design for a Stage Set Showing the Interior of a Palace', 'Josef Platzer', 'late 1700s', 335795] },
 };
 export const KINDS = ['', '-behind', '-cut', '-map'];
 /** The picture files a place is drawn from. */

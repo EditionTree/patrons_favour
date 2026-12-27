@@ -83,7 +83,7 @@ Times are seconds from the start of the scene. Positions are in pixels of your p
 
 | Effect | What it does | Options (**bold** is required) |
 |---|---|---|
-| `backdrop` | a painted place in layers, with near things moving past far ones: water runs, clouds drift, lamps flicker | **`place`** (`coast`, `forest`, `mountains`, `ruins`, `tavern`, `crypt`, `city` or `throne`), `move` (`in`, `out`, `left`, `right` or `up`) |
+| `backdrop` | a painted place in layers, with near things moving past far ones: water runs, clouds drift, lamps flicker | **`place`** (`coast`, `forest`, `mountains`, `ruins`, `tavern`, `crypt`, `city`, `palace` or `throne`), `move` (`in`, `out`, `left`, `right` or `up`) |
 | `room` | a picture whose lamps flicker, and can go out; with no lights, a slow push-in | **`image`**, `lights` (`x`, `y`, `radius`, `outAt`; up to 16) |
 | `flow` | part of a picture swirls: sea, sky, portal | **`image`**, `opening` (outline points) or `mask` (white moves), `centre`, `clockwise`, `speed`, `flashes` (times), `flashAt` (`[x, y, radius]`) |
 | `page` | candlelit parchment with an engraving; best with light-coloured drawings | `image`, `side`, `scale` |
@@ -99,6 +99,16 @@ Times are seconds from the start of the scene. Positions are in pixels of your p
 | `title` | the last card | **`title`**, `subtitle`, `date`, `credit`, `emblem` (light on black), `spin`, `backdrop` |
 
 `room` and `flow` also take `camera`: `{ "from": [x, y, zoom], "to": [x, y, zoom] }`, where zoom 1 just fills the frame. Every scene takes `fadeIn` and `fadeOut`.
+
+### Someone in the scene
+
+A figure can stand in a `backdrop`, `room`, `flow`, `mist`, `dark` or `corridor`. The list is in [figures.js](figures.js).
+
+- `"who"`: `stranger`, `knight`, `keeper` or `traveller`.
+- `"stand"`: `left`, `middle` or `right` (usual).
+- `"near"`: `near`, `middle` (usual) or `far`.
+
+A first draft never adds one, because a stranger in a scene can give something away.
 
 ### Light and weather
 
@@ -172,4 +182,4 @@ An AI app that supports MCP can work on the trailer that is open in the Studio. 
 
 ## Licences
 
-Code is MIT. The props and drawn effects are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The fonts are under the [SIL Open Font License](fonts/OFL.txt). The [painted places](backdrops/README.md) are public domain. Music and sounds have [their own](music/README.md) [terms](../skills/trailer/assets/README.md).
+Code is MIT. The props and drawn effects are [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The fonts are under the [SIL Open Font License](fonts/OFL.txt). The [painted places](backdrops/README.md) and [figures](figures/README.md) are public domain. Music and sounds have [their own](music/README.md) [terms](../skills/trailer/assets/README.md).

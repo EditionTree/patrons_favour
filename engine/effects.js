@@ -3,11 +3,12 @@
 import { W, H, TALL, X, Y, stacked, evenly, g, cl, lin, ss, mix, rng, canvas, noiseTile, flicker, wander, cover, wash, floorShade, motes, parchmentBg, lightPool, caption, COLOURS, LOOK, type } from './draw.js';
 import { drawProps } from './prop-art.js';
 import { LIGHTS, PLACES, PLAIN, WEATHER } from './backdrops.js';
+import { FIGURES, NEARNESS, ROOMY, STANDS } from './figures.js';
 import { shade, forget as forgetTextures } from './shaders.js';
 export const memo = new Map(), forget = () => { memo.clear(); forgetTextures(); }, once = (key, f) => { if (!memo.has(key)) memo.set(key, f()); return memo.get(key); };
 /** Props, then the words on top of them. */
 const BAND = { page: 'page', centre: 'centre', high: 'high' };
-const say = (s, u, D, base) => { if (!PLAIN.includes(s.effect)) { light(s); weather(s, u); } drawProps(s, u); words(s, u, D, base); };
+const say = (s, u, D, base) => { if (s.who && s.effect !== 'backdrop' && ROOMY.includes(s.effect)) { person(s, u, D); if (s.captions?.length) floorShade(.6, 620); } if (!PLAIN.includes(s.effect)) { light(s); weather(s, u); } drawProps(s, u); words(s, u, D, base); };
 function words(s, u, D, base) {
   if (!TALL) { (s.captions ?? []).forEach((c) => caption(c, u, D, base)); return; }
   once(s.captions ?? s, () => stacked(s.captions ?? [], base ?? {}, D, BAND[s.effect === 'page' ? s.image ? 'page' : 'centre' : base?.place] ?? 'low')).forEach((c) => caption(c, u, D, base));
@@ -40,6 +41,28 @@ function weather(s, u) {
   const a = WEATHER[s.weather]?.air; if (!a?.some(Boolean)) return; g.save(); g.globalCompositeOperation = 'screen'; const small = a.slice(1).some(Boolean) ? 1 : 4; // mist alone has no fine detail
   shade('air', u + 4, W / small, H / small, { air: a.slice(0, 4), tint: air(s), dust: a[4] }); g.restore();
 }
+const PEOPLE = new Map();
+/** Somebody standing in the scene. seen, in a painted place, moves them with the camera. */
+function person(s, u, D, seen) {
+  const im = PEOPLE.get(s.who), F = FIGURES[s.who], N = NEARNESS[s.near ?? 'middle'], [tall, floor] = N[TALL ? 'tall' : 'wide'], foot = !TALL && s.effect === 'backdrop' && PLACES[s.place].flow[0] > 2 ? Math.max(floor, 1.05) : floor, [, a, b] = STANDS[s.stand ?? 'right'], mist = air(s), h = tall * H, w = h * im.width / im.height, turn = (s.stand ?? 'right') === 'left';
+  const body = once(`${s.who} ${h | 0} ${turn} ${mist} ${s.light} ${s.place}`, () => canvas(Math.ceil(w) + 40, Math.ceil(h) + 20, (x, cw, ch) => {
+    const put = (c) => { c.save(); if (turn) { c.translate(cw, 0); c.scale(-1, 1); } c.imageSmoothingQuality = 'high'; c.drawImage(im, 20, 10, w, h); c.restore(); }; put(x);
+    const day = s.effect === 'backdrop' && !PLACES[s.place].dark, k = day ? .5 : s.effect === 'backdrop' ? .95 : { mist: .36, corridor: .34 }[s.effect] ?? .5;
+    // Darker than what is behind it, more so lower down, so it belongs to the scene rather than being stuck on.
+    x.globalCompositeOperation = 'multiply'; const q = x.createLinearGradient(0, 0, 0, ch), c = (v) => `rgb(${mist.map((m) => Math.min(255, 255 * v * (.55 + .45 * m)) | 0)})`; q.addColorStop(0, c(k)); q.addColorStop(.45, c(k * .82)); q.addColorStop(1, c(k * .34)); x.fillStyle = q; x.fillRect(0, 0, cw, ch);
+    if (N.haze) { x.globalCompositeOperation = 'source-over'; x.globalAlpha = N.haze * (day ? .8 : .45); x.fillStyle = `rgb(${mist.map((m) => m * (day ? 150 : 90) | 0)})`; x.fillRect(0, 0, cw, ch); x.globalAlpha = 1; }
+    // A thin line of light down the edge nearest the middle, where the light comes from.
+    const r = Math.max(2, h / 260), rim = canvas(cw, ch, (c) => { put(c); c.globalCompositeOperation = 'source-in'; c.fillStyle = `rgb(${(PLACES[s.place]?.dark ? [1, .78, .5] : mist).map((m) => Math.min(255, 70 + m * 190) | 0)})`; c.fillRect(0, 0, cw, ch); c.globalCompositeOperation = 'destination-out'; const e = c.createLinearGradient(0, ch * .5, 0, ch); e.addColorStop(0, 'transparent'); e.addColorStop(1, 'rgba(0,0,0,.85)'); c.fillStyle = e; c.fillRect(0, 0, cw, ch); c.filter = `blur(${r}px)`; c.translate(turn ? -r * 1.7 : r * 1.7, r * 1.2); put(c); });
+    x.globalCompositeOperation = 'lighter'; x.globalAlpha = day ? .42 : .6; x.drawImage(rim, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'destination-in'; put(x);
+  }));
+  const push = 1 + (seen ? 0 : .05 * N.move * u / D); let [X, Y, z] = seen ? seen(TALL ? b : a, foot, N.move) : [W * (TALL ? b : a), H * foot, push]; const cw = body.width * z, ch = body.height * z, step = Math.max(4, Math.round(h / 150)), breath = 1 + .0022 * Math.sin(u * 1.5);
+  if (foot < 1) { g.save(); g.translate(X, Y - 6 * z); g.scale(1, .16); const q = g.createRadialGradient(0, 0, 0, 0, 0, w * z * .8); q.addColorStop(0, 'rgba(0,0,0,.7)'); q.addColorStop(.5, 'rgba(0,0,0,.4)'); q.addColorStop(1, 'transparent'); g.fillStyle = q; g.fillRect(-w * z, -w * z, w * z * 2, w * z * 2); g.restore(); }
+  for (const l of lit) l[3] *= .12 + .88 * ss(Math.max(Math.abs(l[0] - X) - w * z * .45, Y - ch - l[1]), 0, w * z * .25); // a lamp behind them doesn't shine through
+  g.save(); g.imageSmoothingQuality = 'high'; g.globalAlpha = ss(u, -.2, .9); // cloth stirs more towards the hem
+  for (let y = 0; y < body.height; y += step) { const v = y / body.height, low = ss(v, .3, 1), d = F.cloth * low * h / 900 * z * (5 * Math.sin(u * 1.1 + v * 5) + 3 * Math.sin(u * 1.9 + v * 9 + 1)), e = Math.min(step, body.height - y); g.drawImage(body, 0, y, body.width, e, X - cw / 2 + d * .6, Y - ch * breath + v * ch * breath, cw, e * z * breath + .7); }
+  g.restore();
+}
+export const cast = (who, picture) => PEOPLE.set(who, picture);
 /** A painted place, with near things that move past far ones. */
 function backdrop(s, u, D, I) {
   const P = PLACES[s.place], k = u / D - .5, z = H / 562.5, hand = [.9 * (wander(u * .35, 3) - .5), .7 * (wander(u * .31, 8) - .5)], to = s.move ?? 'in', side = to === 'right' ? 1 : to === 'left' ? -1 : 0, up = to === 'up' ? 1 : 0, go = to === 'out' ? -k : to === 'in' ? k : 0;
@@ -47,6 +70,7 @@ function backdrop(s, u, D, I) {
   const x = cl((TALL ? s.phone ? SIDES[s.phone] * 1000 : P.focus : 500) + side * k * 26, hw + 20, 980 - hw), y = cl(281 - up * k * 14, hh + 10, 552 - hh), seen = ([X, Y, , d]) => { const q = [X + pan[0] * d + (X - x) * push * d, Y + pan[1] * d + (Y - y) * push * d]; return [W / 2 + (q[0] - x) * Z, H / 2 + (q[1] - y) * Z]; };
   const lamps = new Float32Array(24), dark = P.dark || ['night', 'dusk', 'fire', 'dread'].includes(s.light); if (dark) P.lamps.forEach((l, i) => { lamps.set([l[0], l[1], l[2], l[4]], i * 4); lit.push([...seen(l), l[2] * Z, (P.dark ? 1 : .8) * flicker(u + 5, i + 1)]); });
   shade('place', u + 5, W, H, { cam: [x, y, 1 / Z, push], pan, near: P.near ?? [0, 0, 0], drift: [...P.flow, P.ripple, P.sky], burst: P.burst ?? [0, 0, 0], L: lamps, cut: P.near ? 1 : 0, sway: P.sway, haze: WEATHER[s.weather]?.air[0] ?? 0, tint: air({ ...s, light: null }) }, I.place);
+  if (s.who) { const base = z * 1.085; person(s, u, D, (a, foot, d) => { const [px, py] = seen([500 + (a - .5) * W / base + (TALL ? x - 500 : 0), 281 + (foot - .5) * H / base, 0, d]); return [px, py, Z / base * (1 + push * d)]; }); }
   if (s.captions?.length) floorShade(.78, 660); say(s, u, D, IT);
 }
 

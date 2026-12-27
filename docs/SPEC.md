@@ -72,7 +72,7 @@ Built so far: trailers without AI from the command line, the start page and Stud
 | **6. Start without Obsidian** (0.5), built | write, paste or open a story; see [the plan](#plan-for-05-start-without-obsidian). Also a notice when there's a new version (**built**). Feedback comes from talking to the testers, so there is no report button | a tester who has never used Obsidian makes a trailer without help |
 | **7. Getting it to players** (0.6), built | a smaller file for Discord, a vertical version for phones, and a still picture for a poster | each opens properly where it is meant to be shared |
 | **8. Every week** (0.7), built. Phases 4 to 8 go out together as 0.7.0 | quick "Previously on…" recaps, and a campaign's look, music, title card and voice kept for next time | a recap takes a few minutes from the write-up |
-| **Looks like a film** (0.8), started | painted places in layers, with light and weather for any picture (built); then figures to put in them, and a best-quality setting | someone with no pictures still gets a trailer worth watching |
+| **Looks like a film** (0.8), started | painted places in layers, figures to put in them, and light and weather for any picture (built); then a best-quality setting | someone with no pictures still gets a trailer worth watching |
 | **9. Launch** (1.0) | signing, a showcase trailer, licences checked, and Mac if testers ask for it | a stranger installs it and makes a trailer |
 
 After 1.0: sharing an effect or a style with another GM as a file. No more props, sounds or effects until testers say what is missing.
@@ -139,7 +139,7 @@ Not every GM uses Obsidian, and nothing after the first page needs it. So **Make
 ## Known limits
 
 - Without AI, results depend on the template and the user's own words. It will look good, but won't be as tailored.
-- The looks and ready-made effects are general. A connected AI can draw something unique to one story, out of simple shapes. It won't look like a painted picture. The painted places in 0.8 are real paintings, but there are eight of them.
+- The looks and ready-made effects are general. A connected AI can draw something unique to one story, out of simple shapes. It won't look like a painted picture. The painted places in 0.8 are real paintings, but there are nine of them, and four figures.
 - Landscape 1920×1080 only for now.
 - One minute of video took about 3.5 minutes to draw on a 4-core machine with no graphics card. Not yet timed on an ordinary PC.
 - No AI here can judge how the voice and music feel. The GM has to listen.

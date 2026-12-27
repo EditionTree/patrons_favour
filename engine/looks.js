@@ -1,5 +1,6 @@
 // What a scene can show, and how to change it. Used by the Studio's page and by a connected AI, so both do exactly the same thing.
 import { PLACES, placeFor, setPlace } from './backdrops.js';
+import { ROOMY, setWho } from './figures.js';
 import { STYLES } from './styles.js';
 import { inkRows, isLabel } from './timing.js';
 /** Each look: its name, and whether it needs a picture. */
@@ -14,7 +15,7 @@ export const linesOf = (s) => (s.captions ?? []).filter((c) => !isLabel(c));
 export const canInk = (s) => { const l = linesOf(s); return l.length === 1 && Boolean(inkRows(l[0].text.replace(/\n/g, ' '))); };
 /** Give scene x, the nth on the board, another look. pictures are the ones in the project. */
 export function setLook(board, x, n, look, pictures) {
-  const was = x.effect, pic = x.image ?? x.backdrop ?? x.images?.[0] ?? pictures[0]; for (const k of EXTRA) delete x[k]; x.effect = look;
+  const was = x.effect, pic = x.image ?? x.backdrop ?? x.images?.[0] ?? pictures[0]; for (const k of EXTRA) delete x[k]; x.effect = look; if (!ROOMY.includes(look)) setWho(x, null);
   if (look === 'backdrop') setPlace(x, placeFor(linesOf(x).map((c) => c.text).join(' ')) ?? Object.keys(PLACES)[n % 4]); else if (x.place) { if (x.weather === PLACES[x.place].weather) delete x.weather; delete x.place; }
   if (look === 'shards') x.images = pictures.slice(0, 6); else if (LOOKS[look][1]) x.image = pic; if (look === 'mist') Object.assign(x, mist(board, n));
   if (look === 'ink') x.captions = linesOf(x).map((c) => ({ text: inkRows(c.text.replace(/\n/g, ' ')) ?? c.text, at: 1, ...(c.voice ? { voice: c.voice, recorded: c.recorded } : {}) })); else if (was === 'ink') for (const c of x.captions ?? []) { c.text = c.text.replace(/\n/g, ' '); delete c.perLetter; }

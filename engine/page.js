@@ -1,7 +1,8 @@
 // Runs in the browser. Exposes ready (a promise) and shot(sceneIndex, seconds) for render.mjs.
 import { W, H, SHARP, g, cv, canvas, ss, wash, finish, fog, LOOK, setLook } from './draw.js';
 import { onrestore } from './shaders.js';
-import { EFFECTS, forget, titleBlock } from './effects.js';
+import { cast, EFFECTS, forget, titleBlock } from './effects.js';
+import { ROOMY } from './figures.js';
 import { KINDS, PLACES } from './backdrops.js';
 import { box, OWN, propAt } from './prop-art.js';
 import { joins, STYLES } from './styles.js';
@@ -17,6 +18,7 @@ window.reload = () => window.ready = (async () => {
     const I = {}; for (const k of ['image', 'backdrop', 'mask', 'emblem']) if (s[k]) I[k] = await load(s[k]);
     if (s.images) I.images = await Promise.all(s.images.map((f) => load(f)));
     if (s.effect === 'backdrop') { const P = PLACES[s.place], [A, B, C, M] = await Promise.all(KINDS.map((k) => k === '' || k === '-map' || P.near ? load(`backdrops/${s.place}${k}.webp`, '/engine/') : null)); I.place = { A, B: B ?? A, C: C ?? A, M }; }
+    if (s.who && ROOMY.includes(s.effect)) cast(s.who, await load(`figures/${s.who}.webp`, '/engine/'));
     for (const p of s.props ?? []) if (p.image) OWN.set(p.image, await load(p.image)); return { s, I };
   }));
   forget(); scenes = next; board = b;
