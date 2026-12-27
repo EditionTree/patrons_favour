@@ -1,5 +1,7 @@
 <h1 align="center"><img src="docs/images/patrons-favour.png" alt="Patron's Favour" width="480"></h1>
 
+<p align="center"><a href="docs/promo.mp4"><img src="docs/images/promo.webp" alt="Play the 25-second promo: a d20 showing 20 above the words Patron's Favour" width="720"></a><br><a href="docs/promo.mp4">Watch the promo</a> (25 seconds, with music)</p>
+
 Two tools for tabletop GMs. Each works without the other, and both run on your own computer.
 
 - **Make a trailer:** turn your story into a video for your players, without spoiling it. Write it, paste it from anywhere, open a Word file, or choose a note from Obsidian.
