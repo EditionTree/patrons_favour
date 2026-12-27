@@ -4,10 +4,11 @@
 
 > Music: "Magistar" by Kevin MacLeod (incompetech.com), CC BY 4.0, edited
 
-**Eight sounds** in `sfx/` were made by `scripts/make_creatures.py` from recordings that their makers released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) on Freesound, collected in [FSD50K](https://zenodo.org/records/4060432). They are slowed, layered and given an echo, and the results are CC0 too. No credit is needed, but thank you to:
+**Nine sounds** in `sfx/` were made by `scripts/make_creatures.py` from recordings that their makers released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) on Freesound, collected in [FSD50K](https://zenodo.org/records/4060432). They are slowed, layered and given an echo, and the results are CC0 too. No credit is needed, but thank you to:
 
 | Sound | Recording | By |
 |---|---|---|
+| `card` | [Index Card Flips (handle business paper mvmt) 02.wav](https://freesound.org/s/319154/) | cmorris035 |
 | `chains` | [metal on concrete](https://freesound.org/s/263619/) | zaneclampett |
 | `chains` | [Steel - Chain drop](https://freesound.org/s/386213/) | ldezem |
 | `growl` | [dragonroar](https://freesound.org/s/185069/) | juryduty |

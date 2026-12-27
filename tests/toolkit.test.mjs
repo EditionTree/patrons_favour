@@ -59,7 +59,7 @@ test('transitions: black in a fade, never black in the others', needsFfmpeg, asy
   const [fade, ...rest] = await Promise.all(['fade', 'blend', 'cut', 'mist'].map(seam)); assert.ok(fade < 20, String(fade)); for (const r of rest) assert.ok(r > 30, rest.join());
 });
 test('props draw on every kind of scene, and only what changed is drawn again', needsFfmpeg, async (t) => {
-  const pic = { image: 'images/quay.jpg', images: ['images/quay.jpg'], title: 'T', place: 'coast', play: 'journey', lead: 'knight' }, scenes = Object.keys(NEEDS).map((effect, i) => ({ effect, seconds: 2, ...pic, props: [{ name: Object.keys(PROPS)[i], x: 960, y: 540, size: 900, at: 0 }] }));
+  const pic = { image: 'images/quay.jpg', images: ['images/quay.jpg'], title: 'T', place: 'coast', play: 'journey', lead: 'knight', cards: [{ prop: 'key' }] }, scenes = Object.keys(NEEDS).map((effect, i) => ({ effect, seconds: 2, ...pic, props: [{ name: Object.keys(PROPS)[i % Object.keys(PROPS).length], x: 960, y: 540, size: 900, at: 0 }] }));
   const [bare, full] = await Promise.all([scenes.map(({ props, ...s }) => s), scenes].map((s) => stills(prepare({ scenes: s }, DEMO), tmp(t)))); bare.forEach((f, i) => assert.ok(!fs.readFileSync(f).equals(fs.readFileSync(full[i])), scenes[i].effect));
   const dir = tmp(t), b = { transition: 'cut', scenes: [1, 2, 3].map((n) => ({ effect: 'title', title: String(n), seconds: 1 })) }, go = async () => (await render(prepare(b, dir), path.join(dir, 'o.mp4'))).changed; assert.equal(await go(), 3);
   b.scenes[2].sounds = [{ name: 'dice', at: 0 }]; assert.equal(await go(), 0); b.scenes[2].transition = 'blend'; assert.equal(await go(), 2); b.scenes[1].props = [{ name: 'd20' }]; assert.equal(await go(), 2, 'the scene that blends out of it is drawn again too');

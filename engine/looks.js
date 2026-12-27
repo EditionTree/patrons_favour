@@ -2,14 +2,15 @@
 import { PLACES, placeFor, setPlace } from './backdrops.js';
 import { ROOMY, setWho } from './figures.js';
 import { SOUNDS } from './sounds.js';
+import { newCard } from './cards.js';
 import { setPlay } from './puppets.js';
 import { STYLES } from './styles.js';
 import { inkRows, isLabel } from './timing.js';
 import { INKY } from './trace.js';
 /** Each look: its name, and whether it needs a picture. */
-export const LOOKS = { backdrop: ['Painted place', 0], room: ['Picture, slow camera move', 1], float: ['Picture floating in the dark', 1], page: ['Old page', 0], flow: ['Picture that swirls (sea, sky, magic)', 1], figure: ['Figure of light (needs a drawing on black)', 1], shards: ['Broken pieces of pictures', 1], mist: ['Mist over dark water', 0], dark: ['Plain darkness, for words, props or effects', 0], corridor: ['Winding stone corridor', 0], shaft: ['Falling down a shaft', 0], eyes: ['Eyes in the dark', 0], roll: ['Dice roll, landing on a number', 0], puppets: ['Shadow puppets', 0], ink: ['Written by hand as you watch', 0] };
+export const LOOKS = { backdrop: ['Painted place', 0], room: ['Picture, slow camera move', 1], float: ['Picture floating in the dark', 1], page: ['Old page', 0], flow: ['Picture that swirls (sea, sky, magic)', 1], figure: ['Figure of light (needs a drawing on black)', 1], shards: ['Broken pieces of pictures', 1], mist: ['Mist over dark water', 0], dark: ['Plain darkness, for words, props or effects', 0], corridor: ['Winding stone corridor', 0], shaft: ['Falling down a shaft', 0], eyes: ['Eyes in the dark', 0], roll: ['Dice roll, landing on a number', 0], puppets: ['Shadow puppets', 0], cards: ['Fortune cards', 0], ink: ['Written by hand as you watch', 0] };
 /** Settings that belong to one look, and make no sense in the next. */
-const EXTRA = ['image', 'images', 'backdrop', 'lights', 'camera', 'mask', 'opening', 'centre', 'speed', 'swirl', 'flashes', 'flashAt', 'clockwise', 'side', 'scale', 'coldAt', 'dustAt', 'vein', 'stone', 'tint', 'seed', 'where', 'openAt', 'closeAt', 'colour', 'pupil', 'ground', 'phone', 'move', 'roll', 'play', 'lead', 'other', 'behind', 'lamp'];
+const EXTRA = ['image', 'images', 'backdrop', 'lights', 'camera', 'mask', 'opening', 'centre', 'speed', 'swirl', 'flashes', 'flashAt', 'clockwise', 'side', 'scale', 'coldAt', 'dustAt', 'vein', 'stone', 'tint', 'seed', 'where', 'openAt', 'closeAt', 'colour', 'pupil', 'ground', 'phone', 'move', 'roll', 'play', 'lead', 'other', 'behind', 'lamp', 'cards', 'cloth'];
 /** The colour of a new misty scene: the mood's, in turn. */
 export const mist = (board, n) => { const L = STYLES[board.style] ?? STYLES.mysterious; return { tint: L.tints[n % L.tints.length], seed: n }; };
 /** The words of a scene, without the name above them. */
@@ -21,7 +22,7 @@ export function setLook(board, x, n, look, pictures) {
   const was = x.effect, pic = x.image ?? x.backdrop ?? x.images?.[0] ?? pictures[0]; for (const k of EXTRA) delete x[k]; x.effect = look; if (!ROOMY.includes(look)) setWho(x, null); if (!INKY.includes(look)) setBegins(x, 'shown');
   if (look === 'backdrop') setPlace(x, placeFor(linesOf(x).map((c) => c.text).join(' ')) ?? Object.keys(PLACES)[n % 4]); else if (x.place) { if (x.weather === PLACES[x.place].weather) delete x.weather; delete x.place; }
   if (was === 'roll') { x.sounds = x.sounds?.filter((q) => q.name !== 'dice'); if (!x.sounds?.length) delete x.sounds; } if (look === 'roll') { x.roll = 20; if (!x.sounds?.some((q) => q.name === 'dice')) (x.sounds ??= []).push({ name: 'dice', when: 'start', at: 0, gain: 0 }); }
-  if (look === 'puppets') setPlay(x);
+  if (look === 'puppets') setPlay(x); if (was === 'cards') { x.sounds = x.sounds?.filter((q) => q.when !== 'cards'); if (!x.sounds?.length) delete x.sounds; } if (look === 'cards') { x.cards = [newCard()]; (x.sounds ??= []).push({ name: 'card', when: 'cards', gain: SOUNDS.card.gain }); }
   if (look === 'shards') x.images = pictures.slice(0, 6); else if (LOOKS[look][1]) x.image = pic; if (look === 'mist') Object.assign(x, mist(board, n));
   if (look === 'ink') x.captions = linesOf(x).map((c) => ({ text: inkRows(c.text.replace(/\n/g, ' ')) ?? c.text, at: 1, ...(c.voice ? { voice: c.voice, recorded: c.recorded } : {}) })); else if (was === 'ink') for (const c of x.captions ?? []) { c.text = c.text.replace(/\n/g, ' '); delete c.perLetter; }
 }

@@ -7,9 +7,10 @@ import { FIGURES, NEARNESS, ROOMY, STANDS } from './figures.js';
 import { drawDie, unit } from './d20.js';
 import { LANDS } from './timing.js';
 import { heldAt, inked, PARTS, pictureTime, trace } from './trace.js';
+import { cards as table, forgetCards } from './card-art.js';
 import { puppets as theatre } from './puppet-art.js';
 import { shade, forget as forgetTextures } from './shaders.js';
-export const memo = new Map(), forget = () => { memo.clear(); forgetTextures(); }, once = (key, f) => { if (!memo.has(key)) memo.set(key, f()); return memo.get(key); };
+export const memo = new Map(), forget = () => { memo.clear(); forgetCards(); forgetTextures(); }, once = (key, f) => { if (!memo.has(key)) memo.set(key, f()); return memo.get(key); };
 /** Props, then the words on top of them. */
 const BAND = { page: 'page', centre: 'centre', high: 'high' };
 const say = (s, u, D, base) => { if (s.who && s.effect !== 'backdrop' && ROOMY.includes(s.effect)) { person(s, u, D); if (s.captions?.length) floorShade(.6, 620); } if (!PLAIN.includes(s.effect)) { light(s); weather(s, u); } drawProps(s, u); if (inked(s)) drawing(s, clock); words(s, inked(s) ? clock : u, D, base); };
@@ -290,8 +291,12 @@ function ink(s, u, D) {
     });
   }
 }
-/** Shadow puppets on lamplit paper. The words sit a little lower than usual, under the puppets' feet. */
-function puppets(s, u, D) { theatre(s, u, D); say(TALL ? s : { ...s, captions: (s.captions ?? []).map((c) => ({ ...c, y: (c.y ?? 850) + 80 })) }, u, D, IT); }
+/** The words a little lower than usual, clear of what stands or lies above them. */
+const lower = (s, by) => TALL ? s : { ...s, captions: (s.captions ?? []).map((c) => ({ ...c, y: (c.y ?? 850) + by })) };
+/** Shadow puppets on lamplit paper. */
+function puppets(s, u, D) { theatre(s, u, D); say(lower(s, 80), u, D, IT); }
+/** Fortune cards, dealt and turned over. */
+function cards(s, u, D) { table(s, u); say(lower(s, 70), u, D, IT); }
 /** An emblem in gold, on nothing. */
 const gilded = (m) => once(m, () => canvas(m.width, m.height, (x, w, h) => { x.drawImage(m, 0, 0); const d = x.getImageData(0, 0, w, h); for (let i = 0; i < d.data.length; i += 4) { d.data[i + 3] = Math.max(d.data[i], d.data[i + 1], d.data[i + 2]) * d.data[i + 3] / 255; d.data[i] = 236; d.data[i + 1] = 200; d.data[i + 2] = 128; } x.putImageData(d, 0, 0); }));
 /** Title, subtitle and date, one under another, on a tall frame. from is where they start, and still draws them all at once. Returns where they end. */
@@ -321,4 +326,4 @@ function title(s, u, D, I) {
   if (s.date) caption({ text: s.date, at: 4.6 * tempo, x: W / 2, y: y + 208, size: 62, colour: 'gold', caps: true, spacing: 8, fade: 1.1 }, u, D);
   if (s.credit) caption({ text: s.credit, at: 3.6 * tempo, x: W / 2, y: 1026, size: 24, colour: 'dim', pace: .01, shadow: 10 }, u, D);
 }
-export const EFFECTS = { backdrop, float, page, room, flow, shards, figure, shaft, corridor, mist, dark, eyes, roll, ink, puppets, title };
+export const EFFECTS = { backdrop, float, page, room, flow, shards, figure, shaft, corridor, mist, dark, eyes, roll, ink, puppets, cards, title };

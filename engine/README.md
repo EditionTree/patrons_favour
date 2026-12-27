@@ -92,6 +92,7 @@ Times are seconds from the start of the scene. Positions are in pixels of your p
 | `shards` | broken pieces of pictures | **`images`** |
 | `figure` | a bright drawing on black becomes a figure of light, turns cold, crumbles to dust | **`image`**, `backdrop`, `side`, `coldAt`, `dustAt` |
 | `puppets` | a shadow play on lamplit paper | `play`, `lead`, `other`, `behind`, `lamp` (see Shadow puppets) |
+| `cards` | fortune cards dealt onto a cloth and turned over | `cards`, `cloth` (see Fortune cards) |
 | `shaft` | falling down a stone shaft | `vein` (`[r, g, b]`) |
 | `corridor` | walking through winding stone corridors | `speed`, `stone` (three numbers, 0 to 1) |
 | `mist` | mist over dark water, for when there is no picture | `tint` (three numbers, 0 to 1), `seed` (moves the light) |
@@ -133,6 +134,20 @@ With `"begins": "ink"`, a scene starts as a drawing. The pen draws it line by li
 - `"lamp"`: `amber` (the default), `moon` or `blood`.
 
 The puppets' joints are in `puppets.js`. Their pictures are the figures, pierced by `scripts/make_figures.py` so the lamp shines through.
+
+### Fortune cards
+
+```json
+{ "effect": "cards", "cloth": "crimson", "cards": [{ "who": "knight", "name": "The Drowned King" }, { "prop": "crown", "way": "reversed" }, { "prop": "d20", "way": "down" }] }
+```
+
+- `"cards"` has one to three cards, dealt left to right. Each shows exactly one of `"prop"`, `"who"`, `"place"` or `"image"`, and `"name"` is written along the bottom, in up to 30 letters.
+- `"way"` is `up` if left out, `reversed` for upside down, or `down` to stay face down. Players never see what is on a card that stays down, but the file would still say, so the app keeps nothing on it.
+- The first card turns with the first words, the second with the second, and so on. A card without words of its own turns soon after the one before.
+- `"cloth"` is `violet`, `crimson`, `green` or `black`.
+- A sound with `"when": "cards"` plays as each card lands and turns.
+
+The cards are this project's own design, drawn by `card-art.js`.
 
 ### Light and weather
 

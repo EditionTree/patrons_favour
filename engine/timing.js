@@ -1,6 +1,7 @@
 // When each caption comes and goes, and where it sits. Shared by the draft, the renderer and the Studio.
 import { placed } from './sounds.js';
 import { PACES } from './styles.js';
+import { dealt, TURN, turnsAt } from './cards.js';
 import { PLAYTIME } from './puppets.js';
 import { INKY } from './trace.js';
 /** When the die in a dice roll comes to rest, in seconds. */
@@ -19,7 +20,8 @@ export function inkRows(text) {
  * Set every time in a scene from its words, the pace and any recordings, and make the scene long enough for them.
  * voiceSeconds(caption) gives the length of its recording, or 0.
  */
-export const timed = (scene, pace, voiceSeconds) => { const s = laid(scene, pace, voiceSeconds); if (s.drawings?.length && s.effect !== 'title') s.seconds = Math.max(4.5, s.seconds); return placed(s, isLabel); }; // time for an effect to play out
+export const timed = (scene, pace, voiceSeconds) => { const s = laid(scene, pace, voiceSeconds); if (s.effect === 'cards' && s.cards?.length) s.seconds = Math.max(s.seconds, tenth(turnsAt(s.cards, (s.captions ?? []).filter((c) => !isLabel(c))).at(-1) + TURN + (PACES[pace] ?? PACES.slow).settle)); // time to look at the last card
+  if (s.drawings?.length && s.effect !== 'title') s.seconds = Math.max(4.5, s.seconds); return placed(s, isLabel); }; // time for an effect to play out
 function laid(scene, pace = 'slow', voiceSeconds = () => 0) {
   let P = PACES[pace] ?? PACES.slow; const s = { ...scene }, slow = P === PACES.slow;
   if (s.begins === 'ink' && INKY.includes(s.effect)) { s.inkFor = P.ink; P = { ...P, lead: P.ink * .9 }; } else delete s.inkFor; // the words wait for the picture
@@ -30,7 +32,7 @@ function laid(scene, pace = 'slow', voiceSeconds = () => 0) {
   if (s.effect === 'ink') {
     let at = tenth(Math.max(.3, P.lead - .2)); for (const c of lines) { c.at = at; if (slow) delete c.perLetter; else c.perLetter = P.letter; delete c.pace; delete c.until; at = tenth(at + Math.max(c.text.length * P.letter + Math.max(P.settle - .4, .3 * count(c.text)), voiceSeconds(c) + .4)); } s.seconds = tenth(at + P.tail); return s;
   }
-  const page = s.effect === 'page', width = page ? s.image ? 24 : 44 : 50, low = !page && s.effect !== 'shards'; let at = s.effect === 'roll' ? Math.max(P.lead, LANDS + .35) : P.lead;
+  const page = s.effect === 'page', width = page ? s.image ? 24 : 44 : 50, low = !page && s.effect !== 'shards'; let at = s.effect === 'roll' ? Math.max(P.lead, LANDS + .35) : s.effect === 'cards' ? Math.max(P.lead, dealt(s.cards?.length ?? 1) + .25) : P.lead;
   lines.forEach((c, i) => {
     const w = count(c.text), voice = voiceSeconds(c), hold = Math.max(.5 + .3 * w, (w - 1) * P.word + P.settle, voice ? voice + .5 : 0), rows = c.text.split('\n').reduce((n, r) => n + Math.ceil(r.length / width), 0);
     c.at = tenth(at); if (slow) delete c.pace; else c.pace = P.word;

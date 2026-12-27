@@ -2,7 +2,7 @@
 import { ARRIVALS, MOST, PROPS, shapes, SIZES, SPOTS, spotFor } from '/engine/props.js';
 import { LIMIT, nameOf } from '/engine/drawing.js';
 import { READY } from '/engine/ready.js';
-import { SOUNDS, WHEN } from '/engine/sounds.js';
+import { SOUNDS, whens } from '/engine/sounds.js';
 import { act, h } from './ui.js';
 
 const own = (name) => !Object.hasOwn(SOUNDS, name);
@@ -11,7 +11,7 @@ export const soundSource = (name) => own(name) ? `/project/${name}` : `/sfx/${na
 const text = (s) => [s.title, s.subtitle, ...(s.captions ?? []).map((c) => c.text)].filter(Boolean).join(' ');
 /** The choices, with the ones the scene's words bring to mind first. No AI: each has a list of words. */
 const suited = (all, s) => { const t = text(s), is = ([, x]) => Boolean(x.words?.test(t)); return Object.entries(all).map((e) => [...e, is(e)]).sort((a, b) => b[2] - a[2]); };
-function icon(p) {
+export function icon(p) {
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 200 200'); svg.setAttribute('aria-hidden', 'true');
   for (const s of shapes(p)) for (const [d, fill] of [[s.edge, 'var(--bg)'], ...s.lines.map((l) => [l, 'none']), ...(s.glow ? [[s.glow, 'var(--gold)']] : [])]) { const e = document.createElementNS(NS, 'path'); e.setAttribute('d', d); e.setAttribute('fill', fill); svg.append(e); }
   return svg;
@@ -48,7 +48,7 @@ export function soundsPanel({ scene: s, change, view, hear, upload }) {
   const add = (id, label) => change((x) => { const d = SOUNDS[id]; (x.sounds ??= []).push({ name: id, when: d?.long ? 'scene' : 'words', gain: d?.gain ?? 0, ...(label ? { label } : {}) }); });
   const card = (x, k) => { const set = (f) => change((y) => f(y.sounds[k])); return h('div', { className: 'thing' },
     h('div', { className: 'top' }, h('b', {}, name(x)), h('button', { 'aria-label': `Hear ${name(x)}`, onclick: () => hear(x.name, x.gain) }, 'Hear it'), h('button', { 'aria-label': `Remove ${name(x)}`, onclick: () => change((y) => { y.sounds.splice(k, 1); if (!y.sounds.length) delete y.sounds; }) }, 'Remove')),
-    h('div', { className: 'set' }, pick('Plays', [...(x.when ? [] : [['', `After ${x.at ?? 0} seconds`]]), ...Object.entries(WHEN)], x.when ?? '', (v) => v && set((y) => { y.when = v; })), h('label', {}, h('span', {}, 'Volume'), h('input', { type: 'range', min: -24, max: 12, step: 1, value: x.gain ?? 0, onchange: (e) => { const v = Number(e.target.value); hear(x.name, v); set((y) => { y.gain = v; }); } })))); };
+    h('div', { className: 'set' }, pick('Plays', [...(x.when ? [] : [['', `After ${x.at ?? 0} seconds`]]), ...whens(s)], x.when ?? '', (v) => v && set((y) => { y.when = v; })), h('label', {}, h('span', {}, 'Volume'), h('input', { type: 'range', min: -24, max: 12, step: 1, value: x.gain ?? 0, onchange: (e) => { const v = Number(e.target.value); hear(x.name, v); set((y) => { y.gain = v; }); } })))); };
   const groups = [...new Set(Object.values(SOUNDS).map((x) => x.group))], all = suited(SOUNDS, s), row = ([id, x, suits]) => h('li', {}, h('span', { className: suits ? 'suits' : '' }, x.label), h('button', { 'aria-label': `Hear ${x.label}`, onclick: () => hear(id, x.gain) }, 'Hear it'), h('button', { 'aria-label': `Add ${x.label}`, onclick: () => add(id) }, 'Add')), hits = all.filter((e) => e[2]);
   return h('div', { className: 'kit' }, list.map(card), h('h3', {}, 'Add a sound'),
     hits.length > 0 && [h('p', { className: 'small quiet', style: 'margin:8px 0 0' }, 'Suits the words in this scene'), h('ul', { className: 'heard' }, hits.map(row))],

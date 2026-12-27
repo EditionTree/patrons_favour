@@ -6,7 +6,7 @@ import { PROPS, shapes, spotFor, SPOTS } from './props.js';
 export const OWN = new Map();
 const parts = new Map(), PAPER = ['page', 'ink'];
 /** Each stroke with its length, so it can be drawn a little at a time. */
-function strokes(name) {
+export function strokes(name) {
   if (!parts.has(name)) parts.set(name, shapes(PROPS[name]).map((s) => { const cut = (d) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'path'); e.setAttribute('d', d); return { path: new Path2D(d), long: e.getTotalLength() }; }; return { edge: cut(s.edge), lines: s.lines.map(cut), glow: s.glow && new Path2D(s.glow), light: s.light }; }));
   return parts.get(name);
 }

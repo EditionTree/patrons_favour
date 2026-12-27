@@ -2,6 +2,7 @@
 import { cues, SOUNDS } from '/engine/sounds.js';
 import { FREE, loudness, paceFor, STYLES, TRACKS, VOICES } from '/engine/styles.js';
 import { ENTRANCES, FIGURES, NEARNESS, ROOMY, setWho, STANDS } from '/engine/figures.js';
+import { CLOTHS, LONGEST, MOST_CARDS, newCard, setFace, setWay, TURNS } from '/engine/cards.js';
 import { LAMPS, LAND, PLAYS, setPlay } from '/engine/puppets.js';
 import { BEGINS, INKY } from '/engine/trace.js';
 import { LIGHTS, MOVES, PLACES, PLAIN, placeFor, setPlace, WEATHER } from '/engine/backdrops.js';
@@ -15,8 +16,9 @@ import { $, act, api, fill, folderPicker, h, say, stars } from './ui.js';
 import { brings, lookList, lookSaver } from './look.js';
 import { playersPage } from './players.js';
 import { trailersPanel } from './trailers.js';
+import { PROPS } from '/engine/props.js';
 import { nameOf } from '/engine/drawing.js';
-import { dragProps, effectsPanel, fromFile, propName, propsPanel, soundName, soundSource, soundsPanel } from './toolkit.js';
+import { dragProps, effectsPanel, fromFile, icon, propName, propsPanel, soundName, soundSource, soundsPanel } from './toolkit.js';
 import { sharePage } from './share.js';
 import { sortPage } from './sort.js';
 import { carry, storyList, storyPage } from './story.js';
@@ -241,7 +243,7 @@ function editor() {
   const s = sceneNow(), i = S.scene; if (!s) return; const me = s.id, mine = (b) => b.scenes.find((x) => x.id === me); let timer, typed = false;
   /** One undo step for each burst of typing. */
   const typing = (f) => (e) => { if (!typed) { keep(); typed = true; } f(mine(B()), e.target.value); clearTimeout(timer); flush = () => { clearTimeout(timer); flush = null; typed = false; save([me], false); }; timer = setTimeout(() => flush?.(), 600); version++; };
-  const text = (label, value, f) => h('label', { style: 'margin-bottom:12px' }, h('span', {}, label), h('input', { type: 'text', value: value ?? '', oninput: typing(f) }));
+  const text = (label, value, f, more) => h('label', { style: 'margin-bottom:12px' }, h('span', {}, label), h('input', { type: 'text', value: value ?? '', oninput: typing(f), ...more }));
   desk.length = h('p', { className: 'small quiet' });
   const change = (f) => edit((b) => f(mine(b)), [me]), o = { scene: s, change, view: S.view, play: () => { if (S.step === 'scenes') player.start(S.scene, S.scene); }, ask: () => { if (S.view.ai.on) { say('Ask it in your AI\'s own window. The effect will appear here.'); return; } desk.ai.scrollIntoView({ block: 'center', behavior: 'smooth' }); desk.ai.querySelector('button')?.focus({ preventScroll: true }); }, hear: (name, gain) => sound(soundSource(name), Math.min(1, .45 * 10 ** ((gain ?? 0) / 20))), upload: async (kind, f) => { const r = await api(kind, f, f.type || 'application/octet-stream'); S.view[`${kind}s`] = r[`${kind}s`]; return r[kind]; } };
   const arrives = i > 0 && h('div', { className: 'pair' }, choose('How this scene arrives', [{ id: '', label: `Same as the rest (${S.start.transitions.find((t) => t.id === (B().transition ?? 'fade')).label})` }, ...S.start.transitions], s.transition ?? '', (v) => change((x) => { if (v) x.transition = v; else delete x.transition; }), false));
@@ -265,6 +267,7 @@ function editor() {
     [choose('What we see', lookList, s.effect, swap, false), s.effect === 'backdrop' && places(s, change),
       s.effect === 'shards' ? pictures('Pictures', s.images, (x, p) => { const a = x.images ?? []; x.images = a.includes(p) ? a.filter((y) => y !== p) : [...a, p]; if (!x.images.length) x.images = [p]; }) : showsPicture ? pictures('Picture', s.image, setPicture, s.effect === 'page') : null, s.effect === 'room' && lamps(s, mine),
       s.effect === 'puppets' && theatre(s, change),
+      s.effect === 'cards' && spread(s, change, text),
       s.effect === 'roll' && choose('The die lands on', Array.from({ length: 20 }, (_, n) => ({ id: 20 - n, label: { 20: '20, and shines gold', 1: '1, and turns red' }[20 - n] ?? String(20 - n) })), s.roll ?? 20, (v) => change((x) => { x.roll = Number(v); }), false),
       INKY.includes(s.effect) && choose('How the picture begins', options(BEGINS), s.begins ?? 'shown', (v) => change((x) => setBegins(x, v))),
       ROOMY.includes(s.effect) && people(s, change),
@@ -277,6 +280,17 @@ const options = (o) => Object.entries(o).map(([id, { label }]) => ({ id, label }
 function places(s, change) {
   const [title, by, when] = PLACES[s.place].from;
   return h('div', { style: 'margin-top:16px' }, h('h3', {}, 'Place'), h('div', { className: 'pics places' }, Object.entries(PLACES).map(([id, p]) => h('button', { 'aria-pressed': String(s.place === id), onclick: () => change((x) => setPlace(x, id)) }, h('img', { src: `/engine/backdrops/${id}-small.webp`, alt: '', loading: 'lazy' }), h('span', {}, p.label)))), h('p', { className: 'small quiet', style: 'margin-top:8px' }, `From "${title}" by ${by}, ${when}. It is in the public domain, so no credit is needed.`));
+}
+/** Fortune cards: how many, and what is on each. S.card is the one being changed. */
+function spread(s, change, text) {
+  const n = Math.min(S.card ?? 0, s.cards.length - 1), c = s.cards[n], way = c.way ?? 'up', on = (f) => change((x) => f(x.cards[n])), show = (i) => { S.card = i; paint(); }, face = (k, id, pic, label) => h('button', { 'aria-pressed': String(c[k] === id), 'aria-label': label, title: label, onclick: () => on((x) => setFace(x, { [k]: id })) }, pic);
+  const img = (src) => h('img', { src, alt: '', loading: 'lazy' }), kind = ['who', 'place', 'image'].find((k) => c[k]) ?? 'prop', first = { prop: 'crown', who: 'stranger', place: 'ruins', image: S.view.pictures[0] };
+  const faces = { prop: () => Object.entries(PROPS).map(([id, p]) => face('prop', id, icon(p), p.label)), who: () => Object.entries(FIGURES).map(([id, f]) => face('who', id, img(`/engine/figures/${id}-small.webp`), f.label)), place: () => Object.entries(PLACES).map(([id, p]) => face('place', id, img(`/engine/backdrops/${id}-small.webp`), p.label)) }, own = (label) => pictures(label, c.image, (x, p) => setFace(x.cards[n], { image: p }));
+  return h('div', { style: 'margin-top:16px' }, h('h3', {}, 'Cards'), h('div', { className: 'row', style: 'margin:8px 0 12px' }, s.cards.map((_, i) => h('button', { 'aria-pressed': String(i === n), onclick: () => show(i) }, `Card ${i + 1}`)), s.cards.length < MOST_CARDS && h('button', { onclick: () => { S.card = s.cards.length; change((x) => { x.cards.push(newCard(x.cards.length)); }); } }, 'Add a card')),
+    choose('What it does', options(TURNS), way, (v) => on((x) => setWay(x, v)), false), way === 'down' && h('p', { className: 'small quiet' }, 'It stirs and lets out some light, but players never see its face. Nothing about it is kept.'),
+    way !== 'down' && [h('div', { style: 'height:12px' }), text('Its name', c.name, (x, v) => { x.cards[n].name = v.slice(0, LONGEST); }, { maxLength: LONGEST }), choose('What it shows', [{ id: 'prop', label: 'A drawing' }, { id: 'who', label: 'Someone, or a creature' }, { id: 'place', label: 'A painted place' }, { id: 'image', label: 'Your own picture', off: !S.view.pictures.length }], kind, (v) => on((x) => setFace(x, { [v]: first[v] })), false), kind === 'image' ? own('Picture') : h('div', { className: `pics faces faces-${kind}` }, faces[kind]()), !S.view.pictures.length && own('Or use a picture of your own')],
+    s.cards.length > 1 && h('button', { onclick: () => { S.card = Math.max(0, n - 1); change((x) => { x.cards.splice(n, 1); }); } }, `Remove card ${n + 1}`),
+    h('p', { className: 'small quiet', style: 'margin-top:12px' }, 'Each card turns with its own words: the first card with the first words, and so on.'), choose('The cloth', options(CLOTHS), s.cloth ?? 'violet', (v) => change((x) => { x.cloth = v; }), false));
 }
 /** A shadow play: what happens, who is in it, and where. */
 function theatre(s, change) {
