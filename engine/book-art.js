@@ -63,9 +63,9 @@ function print(list, right, name) {
     for (; size >= 40; size -= 4) {
       x.font = type(size, 'body', true); const sp = x.measureText(' ').width, box = cap ? size * 1.95 : 0; let row = []; rows = [row]; let used = box; const indent = () => cap && rows.length <= 2 ? box : 0; let start = used;
       list.forEach((w, i) => { if (!w) { row = []; rows.push(row); start = used = indent(); return; } const text = cap && !i ? w.text.slice(1) : w.text, l = x.measureText(text).width; if (used > start && used + l > room) { row = []; rows.push(row); start = used = indent(); } row.push({ text, x: used, l, at: w.at }); used += l + sp; });
-      if (rows.length * size * 1.06 + (name ? size * .8 : 0) <= high && rows.every((q) => !q.length || q.at(-1).x + q.at(-1).l <= room)) break;
+      if (rows.length * size * 1.06 + (name ? size : 0) <= high && rows.every((q) => !q.length || q.at(-1).x + q.at(-1).l <= room)) break;
     }
-    let y = top + size * .8; if (name) { x.font = type(size * .62, 'caps'); x.fillStyle = '#8c2f1f'; x.letterSpacing = '3px'; x.fillText(name.text, X, y - size * .1); words.push({ x: X, y: y - size * .75, w: room, h: size * .85, at: name.at }); x.letterSpacing = '0px'; y += size * .8; }
+    let y = top + size * .8; if (name) { x.font = type(size * .62, 'caps'); x.fillStyle = '#8c2f1f'; x.letterSpacing = '3px'; x.fillText(name.text, X, y - size * .1); words.push({ x: X, y: y - size * .75, w: room, h: size * .85, at: name.at }); x.letterSpacing = '0px'; y += size; }
     if (cap) { const s = size * 1.72, Y = y - size * .74; x.fillStyle = '#8c2f1f'; x.fillRect(X, Y, s, s); x.strokeStyle = '#d8a64a'; x.lineWidth = 6; x.strokeRect(X + 9, Y + 9, s - 18, s - 18); x.fillStyle = '#f6e3b0'; x.font = type(s * .84, 'caps'); x.textAlign = 'center'; x.fillText(list[0].text[0].toUpperCase(), X + s / 2, Y + s * .78); x.textAlign = 'left'; words.push({ x: X - 4, y: Y - 4, w: s + 8, h: s + 8, at: list[0].at }); }
     x.font = type(size, 'body', true); x.fillStyle = INK; for (const q of rows) { for (const w of q) { x.fillText(w.text, X + w.x, y); words.push({ x: X + w.x - 8, y: y - size * .85, w: w.l + 20, h: size * 1.16, at: w.at }); } y += size * 1.06; }
   });
