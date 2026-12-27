@@ -166,7 +166,7 @@ Record each line and save it under the name `script` gives you, such as `voice/h
 
 ### Sound
 
-- **Sounds:** the 23 in [sounds.js](sounds.js), such as `rain`, `swords` and `wolves`, or your own file. `at` is in seconds. Or give `when`: `start`, `words`, `end`, `scene` (all through the scene) or `trailer` (all through the trailer). `gain` is in decibels.
+- **Sounds:** the 30 in [sounds.js](sounds.js), such as `rain`, `swords` and `roar`, or your own file. `at` is in seconds. Or give `when`: `start`, `words`, `end`, `scene` (all through the scene) or `trailer` (all through the trailer). `gain` is in decibels.
 - **Music:** `file`, `scene` and `at` (when it starts), `until` (the scene it runs to the end of), `from` (where in the track to start), `fadeIn`, `fadeOut`, `gain`, `speed`, `tone` (cuts brightness above this frequency). It dips under speech on its own. `crossIn` and `crossOut` keep two overlapping tracks equally loud. Fifteen tracks are [bundled](music/README.md). Ten need a credit.
 
 ## What worked

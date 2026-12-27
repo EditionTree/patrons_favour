@@ -64,3 +64,8 @@ test('props draw on every kind of scene, and only what changed is drawn again', 
   const dir = tmp(t), b = { transition: 'cut', scenes: [1, 2, 3].map((n) => ({ effect: 'title', title: String(n), seconds: 1 })) }, go = async () => (await render(prepare(b, dir), path.join(dir, 'o.mp4'))).changed; assert.equal(await go(), 3);
   b.scenes[2].sounds = [{ name: 'dice', at: 0 }]; assert.equal(await go(), 0); b.scenes[2].transition = 'blend'; assert.equal(await go(), 2); b.scenes[1].props = [{ name: 'd20' }]; assert.equal(await go(), 2, 'the scene that blends out of it is drawn again too');
 });
+test('every recording behind a sound is credited, though none has to be', () => {
+  const made = fs.readFileSync(path.join(SFX, '../../../../scripts/make_creatures.py'), 'utf8'), thanks = fs.readFileSync(path.join(SFX, '../README.md'), 'utf8'), clips = [...made.matchAll(/^ {4}(\d+): \("(.+)", "(.+)"\),$/gm)];
+  assert.ok(clips.length > 10); for (const [, id, title, by] of clips) assert.ok(thanks.includes(`[${title}](https://freesound.org/s/${id}/) | ${by} |`), id);
+  for (const [, name] of made.match(/^SOUNDS = .*$/m)[0].matchAll(/"([\w-]+)":/g)) assert.ok(SOUNDS[name] && thanks.includes(`\`${name}\``), name);
+});

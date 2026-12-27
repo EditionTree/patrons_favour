@@ -78,7 +78,7 @@ You can add:
 
 - **Props:** 16 line drawings, such as a d20, a scroll or a lantern, or your own pictures.
 - **Effects:** 10 that move, such as a rune that lights up, a portal, lightning or watching eyes. A connected AI can draw new ones.
-- **Sounds:** 23, such as rain, swords and wolves, or your own.
+- **Sounds:** 30, such as rain, swords, a dragon's roar and a tavern crowd, or your own.
 - **Reduce flashing:** makes lightning, candles and other quick changes of light slow and soft. The app tells you when a trailer has flashing light, so you can warn anyone with photosensitive epilepsy. It works from what the effects are told to do, so it isn't a medical test.
 - **A voice:** record yourself, use a recording, or have the computer read the lines.
 - **Music:** each mood has its own tracks. Those by Kevin MacLeod need a credit, which is added to the title card for you. Each mood also has one that needs no credit. Or use your own file: choose where it starts, how loud it is, and any credit it needs.
