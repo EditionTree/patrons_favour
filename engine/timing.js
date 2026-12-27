@@ -26,11 +26,16 @@ function laid(scene, pace = 'slow', voiceSeconds = () => 0) {
   let P = PACES[pace] ?? PACES.slow; const s = { ...scene }, slow = P === PACES.slow;
   if (s.begins === 'ink' && INKY.includes(s.effect)) { s.inkFor = P.ink; P = { ...P, lead: P.ink * .9 }; } else delete s.inkFor; // the words wait for the picture
   if (slow) { if (s.effect !== 'title') delete s.fadeOut; delete s.fadeIn; delete s.tempo; } else { s.fadeIn = P.fadeIn; if (s.effect !== 'title') s.fadeOut = P.fadeOut; }
+  if (s.effect === 'book') s.bookFor = P.book; else delete s.bookFor;
   if (s.effect === 'title') { s.seconds = P.title; if (!slow) s.tempo = P.title / PACES.slow.title; s.fadeOut = slow ? 2 : 1; return s; }
   const all = (s.captions ?? []).map((c) => ({ ...c })), lines = all.filter((c) => !isLabel(c)); s.captions = all;
-  if (!all.length) { s.seconds = Math.max(s.effect === 'roll' ? LANDS + 2.2 : s.effect === 'puppets' ? PLAYTIME : 2.5, P.settle + P.lead); return s; }
+  if (!all.length) { s.seconds = Math.max(s.effect === 'roll' ? LANDS + 2.2 : s.effect === 'puppets' ? PLAYTIME : s.bookFor ? s.bookFor + 2.5 : 2.5, P.settle + P.lead); return s; }
   if (s.effect === 'ink') {
     let at = tenth(Math.max(.3, P.lead - .2)); for (const c of lines) { c.at = at; if (slow) delete c.perLetter; else c.perLetter = P.letter; delete c.pace; delete c.until; at = tenth(at + Math.max(c.text.length * P.letter + Math.max(P.settle - .4, .3 * count(c.text)), voiceSeconds(c) + .4)); } s.seconds = tenth(at + P.tail); return s;
+  }
+  if (s.effect === 'book') { // every line stays on the page
+    let at = P.book * .97; for (const c of all) { for (const k of ['x', 'y', 'place', 'size', 'until', 'colour', 'spacing']) delete c[k]; if (slow) delete c.pace; else c.pace = P.word; if (isLabel(c)) { c.at = tenth(P.book * .9); c.size = 54; c.colour = 'brass'; c.spacing = 4; } }
+    for (const c of lines) { const w = count(c.text), voice = voiceSeconds(c); c.at = tenth(at); at = c.at + Math.max(.5 + .3 * w, (w - 1) * P.word + P.settle, voice ? voice + .5 : 0) + P.gap; } s.seconds = tenth(Math.max(at - P.gap + P.tail, P.book + 2.5)); return s;
   }
   const page = s.effect === 'page', width = page ? s.image ? 24 : 44 : 50, low = !page && s.effect !== 'shards'; let at = s.effect === 'roll' ? Math.max(P.lead, LANDS + .35) : s.effect === 'cards' ? Math.max(P.lead, dealt(s.cards?.length ?? 1) + .25) : P.lead;
   lines.forEach((c, i) => {

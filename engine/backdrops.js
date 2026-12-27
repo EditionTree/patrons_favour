@@ -42,7 +42,7 @@ export const WEATHER = {
   dust: { label: 'Dust in the light', air: [.12, 0, 0, 0, 1] },
 };
 /** Looks that light and weather have no effect on. */
-export const PLAIN = ['page', 'ink', 'puppets', 'cards', 'title'];
+export const PLAIN = ['page', 'ink', 'puppets', 'cards', 'book', 'title'];
 /** The place that suits some words best, or null. Give it only words players will see. */
 export function placeFor(text) {
   const hits = (re) => new Set((text.match(new RegExp(re.source, 'gi')) ?? []).map((w) => w.toLowerCase())).size;

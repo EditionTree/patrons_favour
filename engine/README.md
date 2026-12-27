@@ -93,6 +93,7 @@ Times are seconds from the start of the scene. Positions are in pixels of your p
 | `figure` | a bright drawing on black becomes a figure of light, turns cold, crumbles to dust | **`image`**, `backdrop`, `side`, `coldAt`, `dustAt` |
 | `puppets` | a shadow play on lamplit paper | `play`, `lead`, `other`, `behind`, `lamp` (see Shadow puppets) |
 | `cards` | fortune cards dealt onto a cloth and turned over | `cards`, `cloth` (see Fortune cards) |
+| `book` | a pop-up storybook, with the words printed on its pages | `book` (see Pop-up storybook) |
 | `shaft` | falling down a stone shaft | `vein` (`[r, g, b]`) |
 | `corridor` | walking through winding stone corridors | `speed`, `stone` (three numbers, 0 to 1) |
 | `mist` | mist over dark water, for when there is no picture | `tint` (three numbers, 0 to 1), `seed` (moves the light) |
@@ -148,6 +149,21 @@ The puppets' joints are in `puppets.js`. Their pictures are the figures, pierced
 - A sound with `"when": "cards"` plays as each card lands and turns.
 
 The cards are this project's own design, drawn by `card-art.js`.
+
+### Pop-up storybook
+
+```json
+{ "effect": "book", "book": { "title": "Tales of the Coast", "place": "coast", "front": "sea", "left": "knight", "right": "dragon" } }
+```
+
+- Each scene is two facing pages. The first opens the cover. If the scene before is a storybook too, the page turns instead, whatever `"transition"` says.
+- `"book"` needs either `"place"` (a painted place) or `"image"` (your own picture) for the back.
+- `"front"` is the cut paper in front of it: `forest`, `meadow`, `sea`, `graves` or `hall`. At sea, people stand in boats.
+- `"left"` and `"right"` are who stands there, if anyone.
+- `"title"` goes on the cover, in up to 40 letters. Only the first scene of a book shows it. Without one, the title card's title is used.
+- Two pages hold about 240 letters. On a phone video the words go under the book, where they're big enough to read.
+
+`book-art.js` draws it with WebGL 2.
 
 ### Light and weather
 

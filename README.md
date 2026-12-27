@@ -78,6 +78,7 @@ You can add:
 - **Drawn in ink:** a scene can begin as a pen drawing that appears line by line, fills with colour and then comes alive. It works on the painted places and on your own pictures.
 - **Shadow puppets:** a legend or a backstory acted out on lamplit paper. Choose from five little plays, nine jointed puppets, four settings and three lamps. In an attack, the dragon breathes fire.
 - **Fortune cards:** deal up to three cards onto a cloth, and each turns over with its own words. A card can show a drawing, a figure, a painted place or your own picture, with a name you choose. One can stay face down, to hint at something without giving it away.
+- **Pop-up storybook:** a leather book opens on a table and the scene rises out of it in cut paper, with your words printed on the pages. Put a few of these scenes together and the page turns from one to the next. Choose the place or your own picture, the cut paper in front, who stands there, and the title on the cover.
 - **Light and weather:** night, dusk, firelight, mist, rain, snow or embers, on these or on your own pictures.
 
   ![Painted places, some with a figure: a knight in a palace, a stranger in a forest, a scholar in a crypt and more](docs/images/places.webp)

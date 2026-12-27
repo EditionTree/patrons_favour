@@ -47,7 +47,7 @@ const OVER = 1.5, r = (n) => +n.toFixed(3);
 export function placed(s, isLabel = () => false) {
   if (Array.isArray(s.sounds)) s.sounds = s.sounds.map((x) => {
     if (!x || typeof x !== 'object' || !Object.hasOwn(WHEN, x.when ?? '')) return x;
-    const first = (s.captions ?? []).find((c) => !isLabel(c))?.at ?? (s.effect === 'title' ? .1 : 0); return { ...x, at: x.when === 'words' ? first : x.when === 'end' ? r(Math.max(0, s.seconds - 1)) : 0 };
+    const first = (s.captions ?? []).find((c) => !isLabel(c))?.at ?? (s.effect === 'title' ? .1 : 0); return { ...x, at: x.when === 'words' ? first : x.when === 'end' ? r(Math.max(0, s.seconds - 1)) : x.name === 'page-turn' && s.bookFor ? r(s.bookFor * .3) : 0 }; // heard as the page of a storybook moves
   });
   return s;
 }

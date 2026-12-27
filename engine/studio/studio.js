@@ -2,6 +2,7 @@
 import { cues, SOUNDS } from '/engine/sounds.js';
 import { FREE, loudness, paceFor, STYLES, TRACKS, VOICES } from '/engine/styles.js';
 import { ENTRANCES, FIGURES, NEARNESS, ROOMY, setWho, STANDS } from '/engine/figures.js';
+import { FRONTS, LONGEST_TITLE, setBook } from '/engine/book.js';
 import { CLOTHS, LONGEST, MOST_CARDS, newCard, setFace, setWay, TURNS } from '/engine/cards.js';
 import { LAMPS, LAND, PLAYS, setPlay } from '/engine/puppets.js';
 import { BEGINS, INKY } from '/engine/trace.js';
@@ -246,7 +247,7 @@ function editor() {
   const text = (label, value, f, more) => h('label', { style: 'margin-bottom:12px' }, h('span', {}, label), h('input', { type: 'text', value: value ?? '', oninput: typing(f), ...more }));
   desk.length = h('p', { className: 'small quiet' });
   const change = (f) => edit((b) => f(mine(b)), [me]), o = { scene: s, change, view: S.view, play: () => { if (S.step === 'scenes') player.start(S.scene, S.scene); }, ask: () => { if (S.view.ai.on) { say('Ask it in your AI\'s own window. The effect will appear here.'); return; } desk.ai.scrollIntoView({ block: 'center', behavior: 'smooth' }); desk.ai.querySelector('button')?.focus({ preventScroll: true }); }, hear: (name, gain) => sound(soundSource(name), Math.min(1, .45 * 10 ** ((gain ?? 0) / 20))), upload: async (kind, f) => { const r = await api(kind, f, f.type || 'application/octet-stream'); S.view[`${kind}s`] = r[`${kind}s`]; return r[kind]; } };
-  const arrives = i > 0 && h('div', { className: 'pair' }, choose('How this scene arrives', [{ id: '', label: `Same as the rest (${S.start.transitions.find((t) => t.id === (B().transition ?? 'fade')).label})` }, ...S.start.transitions], s.transition ?? '', (v) => change((x) => { if (v) x.transition = v; else delete x.transition; }), false));
+  const arrives = i > 0 && !(s.effect === 'book' && B().scenes[i - 1].effect === 'book') && h('div', { className: 'pair' }, choose('How this scene arrives', [{ id: '', label: `Same as the rest (${S.start.transitions.find((t) => t.id === (B().transition ?? 'fade')).label})` }, ...S.start.transitions], s.transition ?? '', (v) => change((x) => { if (v) x.transition = v; else delete x.transition; }), false));
   /** The scene's five tabs. The one that was open stays open when the scene changes. */
   const show = (title, wordsTab, pictureTab) => {
     const tabs = [['words', 'Words', wordsTab], ['picture', 'Picture', pictureTab], ['props', 'Props', propsPanel(o)], ['effects', 'Effects', effectsPanel(o)], ['sounds', 'Sounds', soundsPanel(o)]], bar = h('div', { className: 'tabs', role: 'tablist', 'aria-label': title }), panes = tabs.map(([id, , kids]) => h('div', { role: 'tabpanel', id: `pane-${id}`, 'aria-labelledby': `tab-${id}` }, kids));
@@ -267,6 +268,7 @@ function editor() {
     [choose('What we see', lookList, s.effect, swap, false), s.effect === 'backdrop' && places(s, change),
       s.effect === 'shards' ? pictures('Pictures', s.images, (x, p) => { const a = x.images ?? []; x.images = a.includes(p) ? a.filter((y) => y !== p) : [...a, p]; if (!x.images.length) x.images = [p]; }) : showsPicture ? pictures('Picture', s.image, setPicture, s.effect === 'page') : null, s.effect === 'room' && lamps(s, mine),
       s.effect === 'puppets' && theatre(s, change),
+      s.effect === 'book' && pageOf(s, i, change, text),
       s.effect === 'cards' && spread(s, change, text),
       s.effect === 'roll' && choose('The die lands on', Array.from({ length: 20 }, (_, n) => ({ id: 20 - n, label: { 20: '20, and shines gold', 1: '1, and turns red' }[20 - n] ?? String(20 - n) })), s.roll ?? 20, (v) => change((x) => { x.roll = Number(v); }), false),
       INKY.includes(s.effect) && choose('How the picture begins', options(BEGINS), s.begins ?? 'shown', (v) => change((x) => setBegins(x, v))),
@@ -280,6 +282,15 @@ const options = (o) => Object.entries(o).map(([id, { label }]) => ({ id, label }
 function places(s, change) {
   const [title, by, when] = PLACES[s.place].from;
   return h('div', { style: 'margin-top:16px' }, h('h3', {}, 'Place'), h('div', { className: 'pics places' }, Object.entries(PLACES).map(([id, p]) => h('button', { 'aria-pressed': String(s.place === id), onclick: () => change((x) => setPlace(x, id)) }, h('img', { src: `/engine/backdrops/${id}-small.webp`, alt: '', loading: 'lazy' }), h('span', {}, p.label)))), h('p', { className: 'small quiet', style: 'margin-top:8px' }, `From "${title}" by ${by}, ${when}. It is in the public domain, so no credit is needed.`));
+}
+/** Two pages of a storybook: what stands behind, in front and between, and the title if this is where the book opens. */
+function pageOf(s, i, change, text) {
+  const b = s.book, on = (what) => change((x) => setBook(x, what)), first = B().scenes[i - 1]?.effect !== 'book', tile = (is, what, pic, label) => h('button', { 'aria-pressed': String(is), onclick: () => on(what) }, pic, h('span', {}, label)), img = (src) => h('img', { src, alt: '', loading: 'lazy' });
+  const who = (k, label) => h('div', { style: 'margin-top:16px' }, h('h3', {}, label), h('div', { className: 'pics places people' }, tile(!b[k], { [k]: null }, h('span', { className: 'nobody' }), 'Nobody'), Object.entries(FIGURES).map(([id, f]) => tile(b[k] === id, { [k]: id }, img(`/engine/figures/${id}-small.webp`), f.label))));
+  return h('div', { style: 'margin-top:16px' }, h('p', { className: 'small quiet' }, first ? 'The book opens here. Give the next scene this look too, and the page turns to it.' : 'The page turns to this from the scene before.'),
+    first && text('Title on the cover', b.title ?? B().scenes.find((x) => x.effect === 'title')?.title ?? '', (x, v) => setBook(x, { title: v.slice(0, LONGEST_TITLE) }), { maxLength: LONGEST_TITLE }),
+    h('h3', {}, 'At the back'), h('div', { className: 'pics places' }, Object.entries(PLACES).map(([id, p]) => tile(b.place === id, { place: id }, img(`/engine/backdrops/${id}-small.webp`), p.label))), h('div', { style: 'height:14px' }), pictures('Or a picture of your own', b.image, (x, p) => setBook(x, { image: p })),
+    choose('Cut paper in front', options(FRONTS), b.front, (v) => on({ front: v }), false), who('left', 'On the left'), who('right', 'On the right'));
 }
 /** Fortune cards: how many, and what is on each. S.card is the one being changed. */
 function spread(s, change, text) {

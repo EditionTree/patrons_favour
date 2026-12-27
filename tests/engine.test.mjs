@@ -49,7 +49,7 @@ test('echo keeps the voice and adds a tail', () => {
 });
 // A candlelit page peaks near 114 and a blank frame near 0.
 test('every effect draws a picture', needsFfmpeg, async () => {
-  const pic = { image: 'images/quay.jpg', images: ['images/quay.jpg'], title: 'Title', place: 'coast', play: 'journey', lead: 'knight', cards: [{ prop: 'key' }] }, board = { scenes: Object.keys(NEEDS).map((effect) => ({ effect, seconds: 4, ...pic, captions: [{ text: 'Some words', at: .2 }] })) };
+  const pic = { image: 'images/quay.jpg', images: ['images/quay.jpg'], title: 'Title', place: 'coast', play: 'journey', lead: 'knight', cards: [{ prop: 'key' }], book: { place: 'coast', front: 'sea', left: 'knight', title: 'Tales' } }, board = { scenes: Object.keys(NEEDS).map((effect) => ({ effect, seconds: 4, ...pic, captions: [{ text: 'Some words', at: .2 }] })) };
   const files = await stills(prepare(board, DEMO), tmp()); assert.equal(files.length, Object.keys(NEEDS).length);
   for (const f of files) { const r = spawnSync('ffmpeg', ['-i', f, '-vf', 'signalstats,metadata=print:key=lavfi.signalstats.YMAX', '-f', 'null', '-'], { encoding: 'utf8' }); assert.ok(Number(/YMAX=([\d.]+)/.exec(r.stderr)[1]) > 90, path.basename(f)); }
 });

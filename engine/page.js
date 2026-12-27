@@ -5,6 +5,8 @@ import { cast, EFFECTS, forget, show, titleBlock } from './effects.js';
 import { ROOMY } from './figures.js';
 import { KINDS, PLACES } from './backdrops.js';
 import { FACE } from './card-art.js';
+import { LEAVES } from './book-art.js';
+import { bookAt, isBook } from './book.js';
 import { skin } from './puppet-art.js';
 import { box, OWN, propAt } from './prop-art.js';
 import { joins, STYLES } from './styles.js';
@@ -17,12 +19,13 @@ let scenes, board; onrestore(() => window.redraw?.());
 window.reload = () => window.ready = (async () => {
   const b = await (await fetch('/storyboard.json', { cache: 'no-store' })).json(); setLook(b); const f = LOOK.font;
   await Promise.all([`40px ${f.body}`, ...(f.italic ? [`italic 40px ${f.body}`] : []), `40px ${f.caps}`, '40px CinzelBold'].map((x) => document.fonts.load(x)));
-  const next = await Promise.all(b.scenes.map(async (s) => {
+  const next = await Promise.all(b.scenes.map(async (s, n) => {
     const I = {}; for (const k of ['image', 'backdrop', 'mask', 'emblem']) if (s[k]) I[k] = await load(s[k]);
     if (s.images) I.images = await Promise.all(s.images.map((f) => load(f)));
     if (s.effect === 'backdrop') { const P = PLACES[s.place], [A, B, C, M] = await Promise.all(KINDS.map((k) => k === '' || k === '-map' || P.near ? load(`backdrops/${s.place}${k}.webp`, '/engine/') : null)); I.place = { A, B: B ?? A, C: C ?? A, M }; }
     if (s.who && ROOMY.includes(s.effect)) cast(s.who, await load(`figures/${s.who}.webp`, '/engine/'));
     if (s.effect === 'cards') await Promise.all((s.cards ?? []).map(async (c) => { if (c.way === 'down') return; if (c.image) FACE.set(c.image, await load(c.image)); else if (c.who) FACE.set(c.who, await load(`figures/${c.who}.webp`, '/engine/')); else if (c.place) FACE.set(c.place, await load(`backdrops/${c.place}.webp`, '/engine/')); }));
+    if (isBook(s)) { const { place, image, left, right } = s.book; I.book = bookAt(b, n); for (const [k, src, from] of [[place, `backdrops/${place}.webp`, '/engine/'], [image, image], ...[left, right].map((w) => [w, `figures/${w}.webp`, '/engine/'])]) if (k) LEAVES.set(k, await load(src, from)); }
     if (s.effect === 'puppets') await Promise.all([s.lead, s.other].filter(Boolean).map(async (w) => skin(w, await load(`figures/${w}-puppet.webp`, '/engine/'))));
     for (const p of s.props ?? []) if (p.image) OWN.set(p.image, await load(p.image)); return { s, I };
   }));
@@ -31,7 +34,7 @@ window.reload = () => window.ready = (async () => {
 window.reload().catch(() => {});
 let under;
 function paint(n, u) {
-  const { s, I } = scenes[n], { enter, leave, seconds } = joins(board, n); LOOK.dawn = enter === 'fade' ? 1 : .02; LOOK.off = leave === 'blend' ? Math.min(.6, seconds) : 0;
+  const { s, I } = scenes[n], { enter, leave, seconds } = joins(board, n); LOOK.dawn = enter === 'fade' ? 1 : .02; LOOK.off = leave === 'blend' || leave === 'turn' ? Math.min(.6, seconds) : 0;
   g.setTransform(SHARP, 0, 0, SHARP, 0, 0); g.globalAlpha = 1; g.filter = 'none'; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); show(s, u, I);
 }
 window.draw = (n, u) => {

@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { QUALITIES } from './frames.js';
 import { ENTRANCES, FIGURES, NEARNESS, STANDS } from './figures.js';
+import { wrongBook } from './book.js';
 import { CLOTHS, wrongCards } from './cards.js';
 import { LAMPS, LAND, PLAYS, PUPPETS } from './puppets.js';
 import { BEGINS, INKY } from './trace.js';
@@ -17,7 +18,7 @@ import { guard } from './withheld.mjs';
 
 export const ENGINE = path.dirname(fileURLToPath(import.meta.url));
 export const SFX = path.join(ENGINE, '../skills/trailer/assets/sfx');
-export const NEEDS = { backdrop: ['place'], float: [], page: [], room: ['image'], flow: ['image'], shards: ['images'], figure: ['image'], shaft: [], corridor: [], mist: [], dark: [], eyes: [], roll: [], ink: [], puppets: ['play', 'lead'], cards: ['cards'], title: ['title'] };
+export const NEEDS = { backdrop: ['place'], float: [], page: [], room: ['image'], flow: ['image'], shards: ['images'], figure: ['image'], shaft: [], corridor: [], mist: [], dark: [], eyes: [], roll: [], ink: [], puppets: ['play', 'lead'], cards: ['cards'], book: [], title: ['title'] };
 const VOICE_TYPES = ['.wav', '.mp3', '.m4a', '.ogg', '.flac', '.webm'];
 const PICTURES = ['image', 'backdrop', 'mask', 'emblem'];
 const num = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -67,6 +68,7 @@ export function check({ board, root }) {
     if (s.effect === 'backdrop' && s.place && !Object.hasOwn(PLACES, s.place)) { errors.push(`${at}: there is no backdrop called "${s.place}". Choose from: ${Object.keys(PLACES).join(', ')}.`); continue; }
     for (const [k, list, what] of [['light', LIGHTS, 'light'], ['weather', WEATHER, 'weather'], ['move', MOVES, 'camera move'], ['who', FIGURES, 'figure'], ['stand', STANDS, 'place to stand'], ['near', NEARNESS, 'distance'], ['arrive', ENTRANCES, 'way to arrive'], ['begins', BEGINS, 'way to begin'], ['play', PLAYS, 'puppet play'], ['lead', PUPPETS, 'puppet'], ['other', PUPPETS, 'puppet'], ['behind', LAND, 'land for puppets'], ['lamp', LAMPS, 'lamp for puppets'], ['cloth', CLOTHS, 'cloth for cards']]) if (s[k] != null && !Object.hasOwn(list, s[k])) errors.push(`${at}: there is no ${what} called "${s[k]}". Choose from: ${Object.keys(list).join(', ')}.`);
     if (s.effect === 'cards' && s.cards) for (const e of wrongCards(s.cards, (p) => inside(root, p), secret)) errors.push(`${at}: ${e}`);
+    if (s.effect === 'book') for (const e of wrongBook(s, (p) => inside(root, p), secret)) errors.push(`${at}: ${e}`);
     if (s.effect === 'puppets' && Object.hasOwn(PLAYS, s.play ?? '') && PLAYS[s.play].two && !s.other) errors.push(`${at}: "${s.play}" needs a second puppet, as "other".`);
     if (s.begins === 'ink' && Object.hasOwn(NEEDS, s.effect) && !INKY.includes(s.effect)) errors.push(`${at}: the ${s.effect} effect can't begin in ink. Use it with: ${INKY.join(', ')}.`);
     if (s.images != null && !Array.isArray(s.images)) errors.push(`${at}: "images" must be a list.`);
