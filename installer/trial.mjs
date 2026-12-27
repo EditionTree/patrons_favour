@@ -30,6 +30,7 @@ try {
   await page.waitForSelector('.tool'); log('window open', JSON.stringify(await page.evaluate(() => [innerWidth, innerHeight, navigator.userAgent.match(/Edg|Chrome/g)?.at(-1)]))); await shot('1-start');
   screen('0-screen');
   const again = start(); assert.equal(await Promise.race([again.over, wait(20000)]), 0, 'opening it twice should hand over to the first'); assert.equal(JSON.parse(fs.readFileSync(note)).pid, pid); await wait(3000); log('opened twice, still one program, windows:', windows().length);
+  await page.waitForSelector('.version input'); const news = await page.evaluate(async () => (await fetch('/api/news')).json()); assert.equal(news.version, JSON.parse(fs.readFileSync(path.join(root, 'package.json'))).version); assert.equal(news.on, true); log('version shown', news.version, 'later one', news.newer?.version ?? 'none');
 
   await page.click('button:text-is("Set up a vault")'); const parent = await page.locator('label:has-text("Where to keep it") input').inputValue(); log('documents:', parent); assert.equal(parent.toLowerCase(), ps('[Environment]::GetFolderPath("MyDocuments")').toLowerCase());
   await page.locator('label:has-text("Campaign name") input').first().fill('Tëst: Ash & Embers?'); await page.click('text=Create the vault'); await page.waitForSelector('text=is ready'); assert.ok(fs.existsSync(path.join(parent, 'Tëst Ash & Embers/Campaign Dashboard.canvas'))); log('vault made');

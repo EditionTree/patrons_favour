@@ -34,10 +34,17 @@ $('#home').addEventListener('click', act(async () => { await settle(); await ref
 // -------------------------------------------------------------------- start
 function homePage() {
   const tool = (title, text, points, main, step) => h('section', { className: 'panel fine tool' }, stars(), h('div', {}, h('h2', {}, title), h('p', {}, text), h('ul', {}, points.map((x) => h('li', {}, x)))), h('button', { className: main ? 'main' : '', onclick: () => go(step) }, title));
-  return [h('div', { className: 'home' }, h('div', { className: 'mark' }, h('img', { src: '/engine/studio/mark.webp', alt: '' })), h('div', { className: 'tools' }, h('p', { className: 'patron' }, 'Your patron grants two favours.'),
+  const news = h('p', { className: 'news', role: 'status', hidden: true }), foot = h('div', { className: 'small quiet version' });
+  /** Whether there is a later version. The page doesn't wait for this. */
+  const show = (n) => {
+    news.hidden = !n.newer; if (n.newer) fill(news, h('b', {}, `Version ${n.newer.version} is ready.`), ` You have ${n.version}. `, h('a', { href: n.newer.link, target: '_blank', rel: 'noreferrer' }, 'See what\'s new and download it'));
+    fill(foot, h('span', {}, `Version ${n.version}`), h('label', { className: 'check', title: 'Asks GitHub when the app opens. Nothing about you or your stories is sent.' }, h('input', { type: 'checkbox', checked: n.on, onchange: act(async (e) => show(await api('news', { on: e.target.checked }))) }), h('span', {}, 'Tell me about new versions')));
+  };
+  api('news').then(show, () => {});
+  return [h('div', { className: 'home' }, h('div', { className: 'mark' }, h('img', { src: '/engine/studio/mark.webp', alt: '' })), h('div', { className: 'tools' }, h('p', { className: 'patron' }, 'Your patron grants two favours.'), news,
     tool('Make a trailer', 'Turn your story into a video for your players.', ['Write it, open a file, or choose a note from Obsidian', 'Recaps, promos and teasers, with music and a voice', 'Keeps your GM secrets out'], true, 'note'),
     tool('Set up a vault', 'Get your campaign organised in Obsidian.', ['Folders, templates and a dashboard', 'For a new campaign or a vault you already have', 'Sorts notes you\'ve imported, such as from OneNote'], false, 'vault'),
-    h('p', { className: 'small quiet' }, 'Each tool works without the other. Everything stays on this computer, unless you let your own AI help. ', h('button', { className: 'link', onclick: () => go('connect') }, 'Connect your AI'))))];
+    h('p', { className: 'small quiet' }, 'Each tool works without the other. Everything stays on this computer, unless you let your own AI help. ', h('button', { className: 'link', onclick: () => go('connect') }, 'Connect your AI')), foot))];
 }
 
 // ----------------------------------------------------------------- 1. story

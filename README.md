@@ -70,6 +70,8 @@ Making a trailer never changes your vault. Trailers are kept in `Videos\Patrons 
 
 The computer voice is optional. The Studio offers to download it (about 420 MB), and it then runs on your computer. It brings its own private copy of Python and doesn't touch any other. On a Mac, which is untested, it may also need Apple's command line tools.
 
+**New versions.** When the app opens, it asks GitHub whether there is a newer version and shows a link if there is. It never downloads or installs anything itself. Nothing about you or your stories is sent, though GitHub sees your internet address, as any website does. To stop it, untick **Tell me about new versions** on the start page.
+
 Prefer the command line? [Everything works from there too](engine/README.md).
 
 ## The Claude Code skill

@@ -34,8 +34,8 @@ try {
   if (cmd === 'app') { const { app } = await import('./app.mjs'); await app(); process.exit(0); }
   if (cmd === 'connect') { const { connect } = await import('./connect.mjs'); await connect(); process.exit(0); }
   if (cmd === 'studio') {
-    const { studio, openBrowser } = await import('./studio.mjs'), { dataFolder } = await import('./connect.mjs'), args = process.argv.slice(3), quiet = args.includes('--no-open'), at = args.indexOf('--out');
-    const s = studio({ keys: dataFolder(), ...(at >= 0 && args[at + 1] ? { out: path.resolve(args[at + 1]) } : {}), log: console.error }), url = await s.listen();
+    const { studio, openBrowser } = await import('./studio.mjs'), { dataFolder } = await import('./connect.mjs'), { newest } = await import('./updates.mjs'), args = process.argv.slice(3), quiet = args.includes('--no-open'), at = args.indexOf('--out');
+    const s = studio({ keys: dataFolder(), news: newest, ...(at >= 0 && args[at + 1] ? { out: path.resolve(args[at + 1]) } : {}), log: console.error }), url = await s.listen();
     console.log(`Patron's Favour is open at:\n\n  ${url}\n\nKeep this window open while you use it. Press Ctrl+C here to close it.`); if (!quiet) openBrowser(url);
     for (const x of ['SIGINT', 'SIGTERM']) process.on(x, () => { s.stop(); process.exit(0); }); await new Promise(() => {});
   }

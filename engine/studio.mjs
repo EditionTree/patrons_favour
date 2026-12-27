@@ -14,6 +14,7 @@ import * as narrator from './narrator.mjs';
 import { answer, hush, NotAllowed } from './ai.mjs';
 import { promptFor, useAnswer } from './chatbot.mjs';
 import { CantOpen, openDocument } from './document.mjs';
+import { VERSION } from './updates.mjs';
 import { flashes } from './drawing.js';
 import { extension, settings } from './extension.mjs';
 import { merge } from './merge.mjs';
@@ -73,8 +74,8 @@ function levelOf(b) {
 }
 const within = (v, a, b) => Math.max(a, Math.min(b, Number.isFinite(v) ? v : a)), flat = (t, n) => String(t ?? '').replace(/[\s\x00-\x1f]+/g, ' ').trim().slice(0, n);
 
-/** present(n) is told how many pages are open each time that changes. */
-export function studio({ out = path.resolve('trailer-output'), data = out, keys = data, log = () => {}, present = () => {} } = {}) {
+/** present(n) is told how many pages are open each time that changes. news() looks for a later version; without it, nothing is asked. */
+export function studio({ out = path.resolve('trailer-output'), data = out, keys = data, log = () => {}, present = () => {}, news = async () => null } = {}) {
   const pages = new Set(), tellPages = (what, value) => { for (const r of pages) r.write(`event: ${what}\ndata: ${JSON.stringify(value)}\n\n`); };
   // Every saved storyboard gets a number, so a page that was open while an AI made a change can be caught up without losing either.
   let rev = 0; const past = new Map(), mark = (b) => { past.set(++rev, { project, text: JSON.stringify(b) }); if (past.size > 80) past.delete(past.keys().next().value); return rev; };
@@ -146,7 +147,9 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
   }
   const status = () => { if (!job) return null; const { child, ...j } = job; return j; };
   const projects = made.list;
-  const remember = (vault) => { fs.mkdirSync(out, { recursive: true }); const old = readJson(prefs, {}).vaults ?? []; writeJson(prefs, { vaults: [vault, ...old.filter((v) => v !== vault)].slice(0, 6) }); };
+  const remember = (vault) => { fs.mkdirSync(out, { recursive: true }); const had = readJson(prefs, {}), old = had.vaults ?? []; writeJson(prefs, { ...had, vaults: [vault, ...old.filter((v) => v !== vault)].slice(0, 6) }); };
+  /** Asked at most once each time the app is opened, and only when the start page wants it. */
+  let looked = null; const latest = async () => { const on = readJson(prefs, {}).news !== false; return { version: VERSION, on, newer: on ? await (looked ??= news()) : null }; };
   const folder = (p) => { const f = path.resolve(String(p ?? '').trim().replace(/^["']|["']$/g, '') || os.homedir()); let ok = false; try { ok = fs.statSync(f).isDirectory(); } catch { /* not there */ } if (!ok) throw new Refused(`There is no folder at ${f}.`); return f; };
   const vaultAt = (p) => { const v = folder(p); if (!fs.existsSync(path.join(v, '.obsidian'))) throw new Refused('That folder isn\'t an Obsidian vault. Choose the folder you open in Obsidian.'); return v; };
   const mine = (p) => { const v = vaultAt(p); if (!path.relative(EXAMPLE, v)) throw new Refused('That is the example vault, which stays as it is. Choose your own.'); return v; }, backups = path.join(data, 'Note backups');
@@ -167,6 +170,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
   const told = ({ id, vault, note, story }) => { const n = notesIn(vault).find((x) => x.path === note); return { id, vault, story, note: { ...n, name: story.title || 'Your story' }, stories: written.list() }; };
   const IMAGE = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' };
   const GET = {
+    news: () => latest(),
     story: (q) => told(written.open(q.get('id'))),
     start: () => ({ templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: NAMES[id], about: t.about })), moods: options(STYLES).map((m) => ({ ...m, font: STYLES[m.id].font })), paces: options(PACES), voices: options(VOICES), fonts: options(FONTS), flows: options(FLOWS), transitions: options(TRANSITIONS), ends: options(ENDS), lengths: LENGTHS, needs: NEEDS, vaults: (readJson(prefs, {}).vaults ?? []).filter((v) => fs.existsSync(v)), projects: projects(), deleted: made.deleted(), stories: written.list(), deletedStories: written.deleted(), out, documents: documents(), example: fs.existsSync(EXAMPLE) ? EXAMPLE : null, slash: path.sep, ffmpeg: hasFfmpeg(), narrator: narrator.installed() }),
     folder: (q) => { const f = folder(q.get('path')); const drives = process.platform === 'win32' && path.dirname(f) === f ? 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((d) => `${d}:\\`).filter((d) => fs.existsSync(d) && d !== f) : []; let list; try { list = fs.readdirSync(f, { withFileTypes: true }); } catch { throw new Refused(`This computer won't let me look in ${f}.`); } return { path: f, up: path.dirname(f) === f ? null : path.dirname(f), vault: fs.existsSync(path.join(f, '.obsidian')), folders: [...drives.map((d) => ({ name: d, path: d, vault: false })), ...list.filter((e) => e.isDirectory() && !/^[.$]/.test(e.name)).map((e) => ({ name: e.name, path: path.join(f, e.name), vault: fs.existsSync(path.join(f, e.name, '.obsidian')) }))].sort((a, b) => b.vault - a.vault || a.name.localeCompare(b.name)) }; },
@@ -182,6 +186,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
     held: () => ({ text: fs.readFileSync(path.join(need(), 'gm-report.md'), 'utf8') }),
   };
   const POST = {
+    news: (_, body) => { fs.mkdirSync(out, { recursive: true }); writeJson(prefs, { ...readJson(prefs, {}), news: body.on === true }); return latest(); },
     story: (_, body) => { if (!body.id && empty(tidy(body.story))) throw new Refused('Write something first.'); return told(writing(out, () => written.save(body.id ?? null, body.story))); },
     storypicture: (q, _, raw, type) => { const ext = IMAGE[type]; if (!ext || !raw?.length || !pictureSize(raw)?.every((n) => n > 0)) throw new Refused('Use a JPG, PNG, WebP or GIF picture.'); return { picture: writing(out, () => written.picture(q.get('id'), raw, ext)) }; },
     /** Read a Word or text file for a story. Its pictures are kept with the story; its words go to the page, to be looked over. */
@@ -292,7 +297,7 @@ need(); if (body.on !== true) { unshare(); leavePass(); return view(); } unshare
       if (p.startsWith('/api/')) {
         const name = p.slice(5), table = q.method === 'GET' ? GET : q.method === 'POST' ? POST : {}; if (!Object.hasOwn(table, name)) return reply(404, { error: 'There is nothing here.' });
         const type = (q.headers['content-type'] ?? '').split(';')[0].trim(), raw = q.method === 'POST' ? await body(q) : null, json = type === 'application/json'; let data = {}; if (json && raw.length) try { data = JSON.parse(raw); } catch { throw new Refused('That request was garbled.'); }
-        return reply(200, table === GET ? GET[name](url.searchParams) : await POST[name](url.searchParams, data, json || !raw.length ? null : raw, type));
+        return reply(200, table === GET ? await GET[name](url.searchParams) : await POST[name](url.searchParams, data, json || !raw.length ? null : raw, type));
       }
       if (q.method !== 'GET' && q.method !== 'HEAD') return reply(405, { error: 'Not allowed.' });
       if (p === '/vault-picture') { const v = vaultAt(url.searchParams.get('vault')), f = inside(v, url.searchParams.get('file') ?? ''); if (!f || !/\.(png|jpe?g|webp|gif)$/i.test(f)) return reply(404, { error: 'There is no such picture.' }); return send(q, r, f); }

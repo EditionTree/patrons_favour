@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { dataFolder } from './connect.mjs';
 import { openBrowser, studio } from './studio.mjs';
+import { newest } from './updates.mjs';
 
 const { env, platform } = process, PORT = 47613;
 /** Edge first on Windows, because every copy has it. */
@@ -28,7 +29,7 @@ export async function app() {
   let child, timer, seen = false, finish; const over = new Promise((r) => { finish = r; }), quit = (why) => { clearTimeout(timer); finish(why); };
   // Reloading drops the page for a moment, and a sleeping PC for longer, so wait before stopping.
   const present = (n) => { clearTimeout(timer); if (n) { seen = true; return; } const closed = !child || child.exitCode !== null || child.signalCode !== null; timer = setTimeout(quit, closed ? 5000 : 45000); };
-  const s = studio({ out, data, present, log: console.error }); let url; try { url = await s.listen(PORT); } catch { url = await s.listen(0); }
+  const s = studio({ out, data, present, news: newest, log: console.error }); let url; try { url = await s.listen(PORT); } catch { url = await s.listen(0); }
   fs.writeFileSync(note, JSON.stringify({ url, pid: process.pid }), { mode: 0o600 }); child = show(url); child?.on('exit', () => { if (seen && !s.watching()) present(0); });
   timer = setTimeout(() => quit('The window didn\'t open. Try again, or check that Microsoft Edge or Chrome is installed.'), 120000); for (const x of ['SIGINT', 'SIGTERM']) process.on(x, () => quit());
   const why = await over; s.stop(); try { fs.rmSync(note); } catch { /* already gone */ } if (why && !seen) throw new Error(why);
