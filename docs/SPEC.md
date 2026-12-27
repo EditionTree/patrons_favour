@@ -42,7 +42,7 @@ All of them share the same steps:
 | Vault templates | works, tested |
 | Choosing what players see, sentence by sentence | works, tested on invented notes |
 | Sorting imported notes, with undo | works, tested on invented notes |
-| Writing or pasting a story, without Obsidian | works, tested on invented stories |
+| Writing, pasting or opening a story, without Obsidian | works, tested on invented stories |
 | Reduce flashing, and a warning about it | works; an estimate, not a medical test |
 | Campaign dashboard | works, checked in Obsidian 1.16.2 on Linux |
 | Props, sounds, transitions and music that needs no credit | works; nobody has judged how the new music and sounds feel |
@@ -125,7 +125,7 @@ The GM connects the Claude they already use to Patron's Favour, much as a plugin
 Not every GM uses Obsidian, and nothing after the first page needs it. So **Make a trailer** starts with a choice, and every way in leads to the same **What players see** page:
 
 1. **Write or paste it.** A title, the story, the people and places in it, and pictures. **Built**, and tested with invented stories. Nobody has yet pasted from a real copy of Word, Google Docs or OneNote.
-2. **Open a file.** Word documents, plain text and Markdown. Google Docs can be saved as Word. PDFs wait, because their text often comes out jumbled. **Not built.**
+2. **Open a file.** Word documents, plain text and Markdown. Google Docs can be saved as Word. PDFs wait, because their text often comes out jumbled. **Built**, and tested with files made by LibreOffice, Pandoc and python-docx. Not yet tried with files from Word itself or Google Docs.
 3. **Choose from an Obsidian vault**, as now.
 
 **Rules:**

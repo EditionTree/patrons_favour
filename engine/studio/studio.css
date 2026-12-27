@@ -187,3 +187,4 @@ kbd{font:12px ui-monospace,Consolas,monospace;border:1px solid currentColor;bord
 .drop{border:1px dashed var(--line);border-radius:4px;padding:12px}.drop.over{border-color:var(--gold);background:#eac26814}
 .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-bottom:12px}.shots img{display:block;width:100%;height:80px;object-fit:cover;border-radius:3px;margin-bottom:2px}.shots button{font-size:14px}
 @media(max-width:1150px){.telling .cols{grid-template-columns:minmax(0,1.2fr) minmax(300px,1fr);gap:12px}.telling .panel{padding:14px}.three{grid-template-columns:1fr 1fr}.three>:first-child{grid-column:1/-1}}
+.bring{display:flex;gap:16px;align-items:flex-start;margin-bottom:10px}.bring p{flex:1;margin:0}.bring button{flex:none}

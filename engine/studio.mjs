@@ -13,6 +13,7 @@ import { ffmpeg, hasFfmpeg } from './ffmpeg.mjs';
 import * as narrator from './narrator.mjs';
 import { answer, hush, NotAllowed } from './ai.mjs';
 import { promptFor, useAnswer } from './chatbot.mjs';
+import { CantOpen, openDocument } from './document.mjs';
 import { flashes } from './drawing.js';
 import { extension, settings } from './extension.mjs';
 import { merge } from './merge.mjs';
@@ -183,6 +184,11 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
   const POST = {
     story: (_, body) => { if (!body.id && empty(tidy(body.story))) throw new Refused('Write something first.'); return told(writing(out, () => written.save(body.id ?? null, body.story))); },
     storypicture: (q, _, raw, type) => { const ext = IMAGE[type]; if (!ext || !raw?.length || !pictureSize(raw)?.every((n) => n > 0)) throw new Refused('Use a JPG, PNG, WebP or GIF picture.'); return { picture: writing(out, () => written.picture(q.get('id'), raw, ext)) }; },
+    /** Read a Word or text file for a story. Its pictures are kept with the story; its words go to the page, to be looked over. */
+    storyfile: (q, _, raw) => {
+      if (!raw?.length) throw new Refused('That file is empty.'); let d; try { d = openDocument(q.get('name'), raw); } catch (e) { throw e instanceof CantOpen ? new Refused(e.message) : e; }
+      return writing(out, () => { const id = q.get('id') || written.save(null, { title: d.title }).id, pictures = d.pictures.map((p) => written.picture(id, p.bytes, p.ext)), s = written.open(id); return { id, vault: s.vault, title: d.title, text: d.text, pictures, told: d.told }; });
+    },
     storynext: (_, body) => told(writing(out, () => written.next(body.id))),
     storyremove: async (_, body) => { const id = await written.remove(body.id); return { id, stories: written.list(), deletedStories: written.deleted() }; },
     storyrestore: async (_, body) => { const id = await written.restore(body.id); return { id, stories: written.list(), deletedStories: written.deleted() }; },

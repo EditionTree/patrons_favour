@@ -2,7 +2,7 @@
 
 Two tools for tabletop GMs. Each works without the other, and both run on your own computer.
 
-- **Make a trailer:** turn your story into a video for your players, without spoiling it. Write it, paste it from anywhere, or choose a note from Obsidian.
+- **Make a trailer:** turn your story into a video for your players, without spoiling it. Write it, paste it from anywhere, open a Word file, or choose a note from Obsidian.
 - **Set up a vault:** if you use Obsidian, get folders, note templates and a campaign dashboard, for a new campaign or a vault you already have.
 
 It's free and open source, needs no account or AI, and uploads nothing unless you [connect your own AI](#connect-your-own-ai). It's an early version that is still being tested, so expect changes.
@@ -46,7 +46,7 @@ To see one filled in, open [examples/vault](examples/vault/) in Obsidian.
 ## Make a trailer
 
 1. Choose where your story is:
-   - **Write or paste it.** Type it, or copy it from Word, Google Docs, OneNote or anywhere else. Add people, places and pictures if you like. A name stays secret until you tick that players know it. It's saved as you type, and **Start the next session** reuses the same people and pictures.
+   - **Write, paste or open it.** Type it, copy it from Word, Google Docs, OneNote or anywhere else, or open a Word (`.docx`), text or Markdown file. From Google Docs, choose File, Download, Microsoft Word. Headings, lists and pictures come too; hidden text, deleted words and pictures under a GM Only heading don't. Add people, places and pictures if you like. A name stays secret until you tick that players know it. It's saved as you type, and **Start the next session** reuses the same people and pictures.
    - **Use my Obsidian vault.** Choose your vault and a note. There is an [example vault](examples/vault/) to try.
 2. Highlight the sentences and pictures your players may see. Add people, places or your last session from other notes. Everything else stays secret.
 

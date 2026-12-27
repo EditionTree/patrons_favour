@@ -7,7 +7,7 @@ const KIND = { session: 'Session', campaign: 'Campaign', pc: 'Player character',
 const PROP = { hook: 'Hook', quote: 'Quote', stakes: 'Stakes', tagline: 'Tagline' }, HIDDEN = '[REDACTED]';
 const isPast = (p) => ['session', 'campaign'].includes(p.type), many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 const parts = (p) => p.blocks.flatMap((b) => b.parts ?? []), words = (p) => parts(p).filter((x) => x.picked), pics = (p) => p.pictures.filter((x) => x.picked);
-const inUse = (p) => !p.locked && !p.never && (words(p).length > 0 || pics(p).length > 0 || (p.as !== 'main' && p.named));
+const inUse = (p) => !p.locked && !p.never && (words(p).length > 0 || pics(p).length > 0 || (!['main', 'previously'].includes(p.as) && p.named));
 
 /** shown is what this page last gave to keep(), or null. */
 export function playersPage({ vault, note, shown, typed, keep, next }) {
