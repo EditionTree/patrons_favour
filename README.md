@@ -71,6 +71,10 @@ You can add:
 - **Painted places:** a stormy coast, a forest, mountains, ruins, a tavern, a crypt, a harbour city, a palace hall and a throne of the dead. They are old paintings and drawings cut into layers, so the camera moves through them. If you have no pictures, your first draft uses the ones your words mention.
 - **Figures:** a cloaked stranger, a knight, a robed scholar or a traveller, standing close, a few steps away or in the distance. They take on the light of the place.
 - **Creatures:** a dragon, a skeleton on horseback, a hydra, a three-headed fiend and a griffin, from old bronzes, carvings and engravings. They, or anyone else, can step out of the dark, open their eyes before you see them, or pass by as only a shadow.
+- **Your own characters:** cut someone out of your own picture and use them anywhere a figure can go: in a scene, in the storybook, on a card or as a shadow puppet. Draw a box around them, brush over anything the outline got wrong, and circle what should move. It all happens on your computer, with no AI and nothing to install. Choose **Add your own** beside the figures, or **Your characters** on the start page.
+
+  ![Cutting a character out of a painting: a gold outline around a swordfighter, with Keep and Remove brushes and a preview of them standing in some ruins. The painting is by Manet, and is in the public domain](docs/images/character.webp)
+
 - **A dice roll:** a twenty-sided die tumbles in and lands on the number you choose. A 20 shines gold, and a 1 turns red.
 
   ![A dragon by a mountain lake, a hydra on a stormy coast, a skeleton rider in a throne room, a three-headed fiend over a harbour, a griffin in ruins, and a die showing 20](docs/images/creatures.webp)
@@ -92,7 +96,7 @@ You can add:
 
 **The same look every time.** Under the preview, or beside the finished video, open **Keep this look for next time** and give it a name. It keeps the mood, pace, voice, lettering, music and title card, but not the title, date or story. The next trailer from the same vault or story starts with it, and you can choose another or none. The title card's picture is kept only if you tick it, and never if it came from a secret note you unlocked for one trailer.
 
-Making a trailer never changes your vault. Trailers are kept in `Videos\Patrons Favour`, or in `trailer-output/` if you run it from this folder. Stories you write in the app are kept there too, in `Stories`, and saved looks in `Campaign looks`. Share only `trailer.mp4`, `trailer-discord.mp4`, `trailer-phone.mp4` and `poster.jpg`, because the other files there contain spoilers. You can rename, copy or delete a trailer from the list where you choose a note. A deleted one can be put back until you delete it for good.
+Making a trailer never changes your vault. Trailers are kept in `Videos\Patrons Favour`, or in `trailer-output/` if you run it from this folder. Stories you write in the app are kept there too, in `Stories`, saved looks in `Campaign looks`, and your own characters in `Characters`. Share only `trailer.mp4`, `trailer-discord.mp4`, `trailer-phone.mp4` and `poster.jpg`, because the other files there contain spoilers. You can rename, copy or delete a trailer from the list where you choose a note. A deleted one can be put back until you delete it for good.
 
 The computer voice is optional. The Studio offers to download it (about 420 MB), and it then runs on your computer. It brings its own private copy of Python and doesn't touch any other. On a Mac, which is untested, it may also need Apple's command line tools.
 

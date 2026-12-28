@@ -7,6 +7,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export function merge(was, mine, theirs) {
   const map = (b) => new Map(b.scenes.map((s) => [s.id, s])), [W, M, T] = [was, mine, theirs].map(map), out = {}, ids = (b) => b.scenes.map((s) => s.id);
   for (const k of new Set([...Object.keys(theirs), ...Object.keys(mine)])) { if (k === 'scenes') continue; const v = same(mine[k], was[k]) ? theirs[k] : mine[k]; if (v !== undefined) out[k] = v; }
+  if (mine.people || theirs.people) out.people = { ...theirs.people, ...mine.people }; // whoever isn't in a scene is left out when it is saved
   const kept = (id) => {
     const w = W.get(id), m = M.get(id), t = T.get(id);
     if (!w) return m ?? t; if (!m) return null; if (!t) return same(m, w) ? null : m; return same(m, w) ? t : m;

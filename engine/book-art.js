@@ -2,9 +2,9 @@
 import { PLACES } from './backdrops.js';
 import { opened, pages, turnedOver } from './book.js';
 import { canvas, filmed, g, H, LOOK, mix, noiseTile, rng, SHARP, ss, TALL, type, W } from './draw.js';
-import { FIGURES } from './figures.js';
+import { figureOf } from './figures.js';
 import { strokes } from './prop-art.js';
-import { PUPPETS } from './puppets.js';
+import { puppetOf } from './puppets.js';
 import { isLabel } from './timing.js';
 const { sin, cos, PI, max, min, hypot, tan, exp, abs, atan2 } = Math, TAU = PI * 2;
 /** Pictures for the pages, by figure, place or file name. */
@@ -42,8 +42,8 @@ const SETS = {
 };
 /** Somebody on the page, in a boat if it is the sea. The one on the left looks right, and the other left. */
 function stand(x, id, right, h, set) {
-  const im = LEAVES.get(id), f = FIGURES[id]; if (!im) return; const sea = set === SETS.sea, X = right ? 1490 : 560, Y = h * (1 - set.foot), high = min(h * (f.beast ? .84 : .72) * (sea ? f.beast ? .88 : .86 : 1), 560 * im.height / im.width), w = high * im.width / im.height;
-  x.save(); x.translate(X, Y + (sea && f.beast ? h * .15 : 0)); if (right === Boolean(PUPPETS[id].flip)) x.scale(-1, 1); x.imageSmoothingQuality = 'high'; x.filter = 'saturate(1.2) contrast(1.1) brightness(1.25)'; x.drawImage(im, -w / 2, -high, w, high); x.restore(); if (!sea || f.beast) return;
+  const im = LEAVES.get(id), f = figureOf(id); if (!im) return; const sea = set === SETS.sea, X = right ? 1490 : 560, Y = h * (1 - set.foot), high = min(h * (f.beast ? .84 : .72) * (sea ? f.beast ? .88 : .86 : 1), 560 * im.height / im.width), w = high * im.width / im.height;
+  x.save(); x.translate(X, Y + (sea && f.beast ? h * .15 : 0)); if (right === Boolean(puppetOf(id).flip)) x.scale(-1, 1); x.imageSmoothingQuality = 'high'; x.filter = 'saturate(1.2) contrast(1.1) brightness(1.25)'; x.drawImage(im, -w / 2, -high, w, high); x.restore(); if (!sea || f.beast) return;
   x.save(); x.translate(X, Y - 26); x.scale(.86, .86); x.fillStyle = '#7a4524'; x.beginPath(); x.moveTo(-300, -62); x.quadraticCurveTo(-190, 14, 0, 8); x.quadraticCurveTo(190, 14, 300, -84); x.quadraticCurveTo(268, 128, 140, 146); x.lineTo(-156, 146); x.quadraticCurveTo(-272, 108, -300, -62); x.fill(); x.strokeStyle = '#a8683a'; x.lineWidth = 8; for (const d of [36, 72, 108]) { x.beginPath(); x.moveTo(-274 + d * .7, -36 + d); x.quadraticCurveTo(0, d + 12, 270 - d * .7, -52 + d); x.stroke(); } x.restore();
 }
 const backdrop = (im, focus) => (x, w, h) => { x.beginPath(); x.moveTo(60, h); x.lineTo(60, h * .42); x.bezierCurveTo(90, h * .2, 330, h * .24, 430, h * .15); x.bezierCurveTo(640, -h * .02, 1400, -h * .02, 1618, h * .15); x.bezierCurveTo(1720, h * .24, 1960, h * .2, 1988, h * .42); x.lineTo(1988, h); x.closePath(); x.clip(); const k = max(LW / im.width, h / im.height), wide = im.width * k; x.imageSmoothingQuality = 'high'; x.filter = 'saturate(1.25) contrast(1.06) brightness(1.08)'; x.drawImage(im, min(0, max(LW - wide, LW / 2 - focus * wide)), (h - im.height * k) * .42, wide, im.height * k); };

@@ -1,7 +1,7 @@
 // The start page, and the trailer Studio. Vault setup is in vault.js.
 import { cues, SOUNDS } from '/engine/sounds.js';
 import { FREE, loudness, paceFor, STYLES, TRACKS, VOICES } from '/engine/styles.js';
-import { ENTRANCES, FIGURES, NEARNESS, ROOMY, setWho, STANDS } from '/engine/figures.js';
+import { enrol, ENTRANCES, figureOf, FIGURES, NEARNESS, ROOMY, setWho, STANDS } from '/engine/figures.js';
 import { FRONTS, LONGEST_TITLE, setBook } from '/engine/book.js';
 import { CLOTHS, LONGEST, MOST_CARDS, newCard, setFace, setWay, TURNS } from '/engine/cards.js';
 import { LAMPS, LAND, PLAYS, setPlay } from '/engine/puppets.js';
@@ -10,6 +10,7 @@ import { LIGHTS, MOVES, PLACES, PLAIN, placeFor, setPlace, WEATHER } from '/engi
 import { LOOKS, canInk, mist, setBegins, setLook, setPicture } from '/engine/looks.js';
 import { inkRows, isLabel, readAt } from '/engine/timing.js';
 
+import { characterPage } from './character.js';
 import { chatbotPanel } from './chatbot.js';
 import { connectPage, linkLine, sees } from './connect.js';
 import { die, waiting as loading } from './die.js';
@@ -30,10 +31,10 @@ const S = { start: null, vault: null, notes: null, note: null, shown: null, look
 const B = () => S.view.board, sceneNow = () => B().scenes[S.scene], minutes = (s) => s < 60 ? `${Math.round(s)} seconds` : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`;
 const STEPS = [['note', 'Story'], ['players', 'What players see'], ['style', 'Style'], ['scenes', 'Scenes'], ['make', 'Video'], ['share', 'Share']];
 const trailer = async (v) => { await openVault(v); go('note'); };
-const PAGES = { home: homePage, vault: (at) => vaultPage({ start: S.start, refresh, trailer, at, sort: (v) => go('sort', v) }), sort: (at) => sortPage({ start: S.start, refresh, trailer, at, setup: (v) => go('vault', v) }), connect: () => { api('ready', {}).catch(() => {}); return connectPage({ make: () => go('note') }); }, note: notePage, players: () => playersPage({ vault: S.vault, note: S.note, shown: S.shown, recap: S.recap, keep: (x) => { S.shown = x; }, typed: Boolean(S.story), next: () => go('style') }), style: stylePage, scenes: scenesPage, make: makePage, share: () => { const p = sharePage({ view: () => S.view, make: async (what) => { const go = api('version', { what }); try { await job(await go, () => p.draw()); } finally { S.view = await api('project'); } }, progress: () => progress(false), running: () => S.job?.state === 'running' ? S.job.kind : null, crop: async (id, side) => adopt(await api('crop', { id, side })), words: async (blob, w) => { S.view = await api(`poster?${new URLSearchParams(w)}`, blob, 'image/jpeg'); } }); return p.nodes; } };
+const PAGES = { home: homePage, characters: charactersPage, character: makingPage, vault: (at) => vaultPage({ start: S.start, refresh, trailer, at, sort: (v) => go('sort', v) }), sort: (at) => sortPage({ start: S.start, refresh, trailer, at, setup: (v) => go('vault', v) }), connect: () => { api('ready', {}).catch(() => {}); return connectPage({ make: () => go('note') }); }, note: notePage, players: () => playersPage({ vault: S.vault, note: S.note, shown: S.shown, recap: S.recap, keep: (x) => { S.shown = x; }, typed: Boolean(S.story), next: () => go('style') }), style: stylePage, scenes: scenesPage, make: makePage, share: () => { const p = sharePage({ view: () => S.view, make: async (what) => { const go = api('version', { what }); try { await job(await go, () => p.draw()); } finally { S.view = await api('project'); } }, progress: () => progress(false), running: () => S.job?.state === 'running' ? S.job.kind : null, crop: async (id, side) => adopt(await api('crop', { id, side })), words: async (blob, w) => { S.view = await api(`poster?${new URLSearchParams(w)}`, blob, 'image/jpeg'); } }); return p.nodes; } };
 function go(step, at) {
   const early = step === 'share' && (!S.view?.video || S.view.video.stale); if (early) step = 'make';
-  silence(); if (step !== 'note') S.writing = null; say(early ? 'You have changed the trailer. Make it again first.' : ''); S.step = step; const trailer = STEPS.some(([id]) => id === step); $('#where').textContent = trailer ? '' : { vault: 'Set up a vault', sort: 'Sort your notes', connect: 'Connect your AI' }[step] ?? ''; $('#home').hidden = step === 'home';
+  S.making?.close(); S.making = null; silence(); if (step !== 'note') S.writing = null; say(early ? 'You have changed the trailer. Make it again first.' : ''); S.step = step; const trailer = STEPS.some(([id]) => id === step); $('#where').textContent = trailer ? '' : { vault: 'Set up a vault', sort: 'Sort your notes', connect: 'Connect your AI', characters: 'Your characters', character: 'Add a character' }[step] ?? ''; $('#home').hidden = step === 'home';
   fill($('#steps'), trailer && STEPS.map(([id, label], i) => h('li', {}, h('button', { disabled: id === 'players' ? !S.note : id === 'style' ? !S.note || !S.shown?.ready : id === 'share' ? !S.view?.video || S.view.video.stale : id !== 'note' && !S.view, 'aria-current': id === step ? 'step' : null, onclick: act(async () => { if (S.writing) { if (id !== 'note') await S.writing.finish(id); return; } await settle(); if (id === 'note' && S.story) write(await api(`story?id=${encodeURIComponent(S.story.id)}`)); else go(id); }) }, `${i + 1}. ${label}`))));
   const page = PAGES[step](at); document.body.classList.toggle('editing', step === 'scenes' || step === 'players' || (step === 'note' && Boolean(S.writing))); document.body.classList.toggle('front', step === 'home'); main.replaceChildren(...page); window.scrollTo(0, 0);
 }
@@ -41,7 +42,7 @@ const refresh = async () => { S.start = await api('start'); };
 async function openVault(path) { S.way = 'vault'; if (S.story) { S.story = S.note = S.shown = null; } const r = await api(`notes?vault=${encodeURIComponent(path)}`); S.vault = r.vault; S.notes = r.notes; S.look = r.look; }
 /** Start from what suits the note, or from the look this vault or story used last. */
 function fitting(note, look) { const l = S.start.looks.find((x) => x.id === look); return { ...note.suggest, ...(S.recap ? { template: 'recap', length: 30, pace: paceFor(note.suggest.mood, 'recap') } : {}), look: l?.id ?? null, ...(l ? { mood: l.mood, pace: l.pace, voice: l.voice } : {}) }; }
-$('#home').addEventListener('click', act(async () => { await settle(); await refresh(); go('home'); }));
+$('#home').addEventListener('click', act(async () => { if (S.making?.unsaved()) { say('Your character isn\'t saved yet. Click again to leave without them.'); return; } await settle(); await refresh(); go('home'); }));
 
 // -------------------------------------------------------------------- start
 function homePage() {
@@ -56,7 +57,7 @@ function homePage() {
   return [h('div', { className: 'home' }, h('div', { className: 'mark' }, h('img', { src: '/engine/studio/mark.webp', alt: '' })), h('div', { className: 'tools' }, h('p', { className: 'patron' }, 'Your patron grants two favours.'), news,
     tool('Make a trailer', 'Turn your story into a video for your players.', ['Write it, open a file, or choose a note from Obsidian', 'Recaps, promos and teasers, with music and a voice', 'Keeps your GM secrets out'], true, 'note'),
     tool('Set up a vault', 'Get your campaign organised in Obsidian.', ['Folders, templates and a dashboard', 'For a new campaign or a vault you already have', 'Sorts notes you\'ve imported, such as from OneNote'], false, 'vault'),
-    h('p', { className: 'small quiet' }, 'Each tool works without the other. Everything stays on this computer, unless you let your own AI help. ', h('button', { className: 'link', onclick: () => go('connect') }, 'Connect your AI')), foot))];
+    h('p', { className: 'small quiet' }, 'Each tool works without the other. Everything stays on this computer, unless you let your own AI help. ', h('button', { className: 'link', onclick: () => go('connect') }, 'Connect your AI'), ' · ', h('button', { className: 'link', onclick: () => go('characters') }, 'Your characters')), foot))];
 }
 
 // ----------------------------------------------------------------- 1. story
@@ -241,7 +242,7 @@ function addScene(text) { const id = newId(), n = B().scenes.filter((s) => s.eff
 function extras() { const { unused = [], notes = [] } = B(); desk.more.replaceChildren(h('section', { className: 'panel' }, h('h3', {}, 'Add a scene after this one'), h('div', { className: 'row' }, h('button', { onclick: () => addScene('New words') }, 'New scene')), unused.length > 0 && h('details', { open: true }, h('summary', {}, `From your note, not used yet (${unused.length})`), h('ul', { className: 'list' }, unused.map((t) => h('li', { className: 'row' }, h('button', { 'aria-label': `Add: ${t}`, onclick: () => addScene(t) }, 'Add'), h('span', { className: 'grow' }, t))))), notes.length > 0 && h('details', { open: true }, h('summary', {}, 'Trailer beats you wrote'), h('ul', {}, notes.map((t) => h('li', {}, t)))))); }
 
 function editor() {
-  const s = sceneNow(), i = S.scene; if (!s) return; const me = s.id, mine = (b) => b.scenes.find((x) => x.id === me); let timer, typed = false;
+  const s = sceneNow(), i = S.scene; if (!s) return; enrol(B().people); const me = s.id, mine = (b) => b.scenes.find((x) => x.id === me); let timer, typed = false;
   /** One undo step for each burst of typing. */
   const typing = (f) => (e) => { if (!typed) { keep(); typed = true; } f(mine(B()), e.target.value); clearTimeout(timer); flush = () => { clearTimeout(timer); flush = null; typed = false; save([me], false); }; timer = setTimeout(() => flush?.(), 600); version++; };
   const text = (label, value, f, more) => h('label', { style: 'margin-bottom:12px' }, h('span', {}, label), h('input', { type: 'text', value: value ?? '', oninput: typing(f), ...more }));
@@ -277,6 +278,27 @@ function editor() {
       s.effect === 'backdrop' && h('div', { className: 'pair', style: 'margin-top:16px' }, choose('Camera', Object.entries(MOVES).map(([id, label]) => ({ id, label })), s.move ?? 'in', (v) => change((x) => { if (v === 'in') delete x.move; else x.move = v; }), false))]);
   desk.length.textContent = `${s.seconds.toFixed(1)} seconds, set by the words and the pace`;
 }
+/** The GM's own characters, and a way to add one. is(id) says whether one is chosen, and put(scene, id) puts one there. */
+function ownTiles(is, put, plain) {
+  const me = sceneNow().id, kept = S.start.characters.map((c) => ({ ...c, src: `/character/${c.id}/small?${c.made}` })), here = Object.entries(B().people ?? {}).filter(([id]) => !kept.some((c) => c.id === id)).map(([id, p]) => ({ id, name: p.label, src: `/project/${p.image}`, only: true }));
+  const label = (t) => plain ? null : h('span', {}, t), use = (c) => act(async () => { if (is(c.id)) return; if (c.only) { edit((b) => put(b.scenes.find((x) => x.id === me), c.id), [me]); return; } await useCharacter(c.id, me, put); });
+  return [...kept, ...here].map((c) => h('button', { 'aria-pressed': String(is(c.id)), 'aria-label': c.name, title: c.name, onclick: use(c) }, h('img', { src: c.src, alt: '', loading: 'lazy' }), label(c.name))).concat(h('button', { className: 'adds', 'aria-label': 'Add your own character', title: 'Add your own character', onclick: act(async () => { await settle(); player.stop(); go('character', { scene: me, put }); }) }, h('div', { className: 'nobody' }, '+'), label('Add your own')));
+}
+/** Put a character in the open trailer. scene and put say where, and without them only what the trailer holds is brought up to date. */
+async function useCharacter(id, scene, put) {
+  await settle(); const r = await api('usecharacter', { id }), at = B().scenes.find((s) => s.id === scene);
+  await edit((b) => { (b.people ??= {})[id] = r.person; enrol(b.people); if (at && put) put(b.scenes.find((s) => s.id === scene), id); }, at ? [scene] : [], S.step === 'scenes');
+}
+/** at.id is one to change, and at.scene and at.put say where a new one goes. */
+function makingPage(at = {}) {
+  const back = () => at.scene ? go('scenes') : go('characters', at);
+  S.making = characterPage({ id: at.id ?? null, leave: back, done: async (id, list) => { S.start.characters = list; const inUse = S.view && B().people?.[id]; if (at.put || inUse) await useCharacter(id, at.scene, at.put); back(); say(at.id ? 'Your changes are saved.' : 'Your character is ready to use.'); } }); return S.making.nodes;
+}
+function charactersPage(at = {}) {
+  const from = at.from ?? 'home', list = h('div', { className: 'cast' }); let sure = null;
+  const draw = () => fill(list, S.start.characters.map((c) => h('section', { className: 'panel' }, h('img', { src: `/character/${c.id}/small?${c.made}`, alt: '' }), h('h3', {}, c.name), h('div', { className: 'row' }, h('button', { onclick: () => go('character', { id: c.id, from }) }, 'Change'), h('button', { onclick: act(async () => { if (sure !== c.id) { sure = c.id; draw(); return; } S.start.characters = (await api('forgetcharacter', { id: c.id })).characters; sure = null; draw(); }) }, sure === c.id ? 'Delete for good?' : 'Delete')))));
+  draw(); return [h('section', { className: 'panel' }, h('h2', {}, 'Your characters'), h('p', {}, S.start.characters.length ? 'Use them in any trailer: standing in a scene, in the storybook, on a card or as a shadow puppet. A trailer keeps its own copy, so deleting one here doesn\'t change trailers you have already made.' : 'Cut a character out of your own picture, and they can stand in a scene, step into the storybook, appear on a card or become a shadow puppet.'), h('div', { className: 'row' }, h('button', { className: 'main', onclick: () => go('character', { from }) }, 'Add a character'), h('button', { onclick: () => go(from) }, 'Back'))), list];
+}
 const options = (o) => Object.entries(o).map(([id, { label }]) => ({ id, label }));
 /** The painted places, to pick from. */
 function places(s, change) {
@@ -286,7 +308,7 @@ function places(s, change) {
 /** Two pages of a storybook: what stands behind, in front and between, and the title if this is where the book opens. */
 function pageOf(s, i, change, text) {
   const b = s.book, on = (what) => change((x) => setBook(x, what)), first = B().scenes[i - 1]?.effect !== 'book', tile = (is, what, pic, label) => h('button', { 'aria-pressed': String(is), onclick: () => on(what) }, pic, h('span', {}, label)), img = (src) => h('img', { src, alt: '', loading: 'lazy' });
-  const who = (k, label) => h('div', { style: 'margin-top:16px' }, h('h3', {}, label), h('div', { className: 'pics places people' }, tile(!b[k], { [k]: null }, h('span', { className: 'nobody' }), 'Nobody'), Object.entries(FIGURES).map(([id, f]) => tile(b[k] === id, { [k]: id }, img(`/engine/figures/${id}-small.webp`), f.label))));
+  const who = (k, label) => h('div', { style: 'margin-top:16px' }, h('h3', {}, label), h('div', { className: 'pics places people' }, tile(!b[k], { [k]: null }, h('span', { className: 'nobody' }), 'Nobody'), Object.entries(FIGURES).map(([id, f]) => tile(b[k] === id, { [k]: id }, img(`/engine/figures/${id}-small.webp`), f.label)), ownTiles((id) => b[k] === id, (x, id) => setBook(x, { [k]: id }))));
   return h('div', { style: 'margin-top:16px' }, h('p', { className: 'small quiet' }, first ? 'The book opens here. Give the next scene this look too, and the page turns to it.' : 'The page turns to this from the scene before.'),
     first && text('Title on the cover', b.title ?? B().scenes.find((x) => x.effect === 'title')?.title ?? '', (x, v) => setBook(x, { title: v.slice(0, LONGEST_TITLE) }), { maxLength: LONGEST_TITLE }),
     h('h3', {}, 'At the back'), h('div', { className: 'pics places' }, Object.entries(PLACES).map(([id, p]) => tile(b.place === id, { place: id }, img(`/engine/backdrops/${id}-small.webp`), p.label))), h('div', { style: 'height:14px' }), pictures('Or a picture of your own', b.image, (x, p) => setBook(x, { image: p })),
@@ -296,7 +318,7 @@ function pageOf(s, i, change, text) {
 function spread(s, change, text) {
   const n = Math.min(S.card ?? 0, s.cards.length - 1), c = s.cards[n], way = c.way ?? 'up', on = (f) => change((x) => f(x.cards[n])), show = (i) => { S.card = i; paint(); }, face = (k, id, pic, label) => h('button', { 'aria-pressed': String(c[k] === id), 'aria-label': label, title: label, onclick: () => on((x) => setFace(x, { [k]: id })) }, pic);
   const img = (src) => h('img', { src, alt: '', loading: 'lazy' }), kind = ['who', 'place', 'image'].find((k) => c[k]) ?? 'prop', first = { prop: 'crown', who: 'stranger', place: 'ruins', image: S.view.pictures[0] };
-  const faces = { prop: () => Object.entries(PROPS).map(([id, p]) => face('prop', id, icon(p), p.label)), who: () => Object.entries(FIGURES).map(([id, f]) => face('who', id, img(`/engine/figures/${id}-small.webp`), f.label)), place: () => Object.entries(PLACES).map(([id, p]) => face('place', id, img(`/engine/backdrops/${id}-small.webp`), p.label)) }, own = (label) => pictures(label, c.image, (x, p) => setFace(x.cards[n], { image: p }));
+  const faces = { prop: () => Object.entries(PROPS).map(([id, p]) => face('prop', id, icon(p), p.label)), who: () => Object.entries(FIGURES).map(([id, f]) => face('who', id, img(`/engine/figures/${id}-small.webp`), f.label)).concat(ownTiles((id) => c.who === id, (x, id) => setFace(x.cards[n], { who: id }), true)), place: () => Object.entries(PLACES).map(([id, p]) => face('place', id, img(`/engine/backdrops/${id}-small.webp`), p.label)) }, own = (label) => pictures(label, c.image, (x, p) => setFace(x.cards[n], { image: p }));
   return h('div', { style: 'margin-top:16px' }, h('h3', {}, 'Cards'), h('div', { className: 'row', style: 'margin:8px 0 12px' }, s.cards.map((_, i) => h('button', { 'aria-pressed': String(i === n), onclick: () => show(i) }, `Card ${i + 1}`)), s.cards.length < MOST_CARDS && h('button', { onclick: () => { S.card = s.cards.length; change((x) => { x.cards.push(newCard(x.cards.length)); }); } }, 'Add a card')),
     choose('What it does', options(TURNS), way, (v) => on((x) => setWay(x, v)), false), way === 'down' && h('p', { className: 'small quiet' }, 'It stirs and lets out some light, but players never see its face. Nothing about it is kept.'),
     way !== 'down' && [h('div', { style: 'height:12px' }), text('Its name', c.name, (x, v) => { x.cards[n].name = v.slice(0, LONGEST); }, { maxLength: LONGEST }), choose('What it shows', [{ id: 'prop', label: 'A drawing' }, { id: 'who', label: 'Someone, or a creature' }, { id: 'place', label: 'A painted place' }, { id: 'image', label: 'Your own picture', off: !S.view.pictures.length }], kind, (v) => on((x) => setFace(x, { [v]: first[v] })), false), kind === 'image' ? own('Picture') : h('div', { className: `pics faces faces-${kind}` }, faces[kind]()), !S.view.pictures.length && own('Or use a picture of your own')],
@@ -305,17 +327,17 @@ function spread(s, change, text) {
 }
 /** A shadow play: what happens, who is in it, and where. */
 function theatre(s, change) {
-  const cast = (key, label) => h('div', { style: 'margin-top:16px' }, h('h3', {}, label), h('div', { className: 'pics places people' }, Object.entries(FIGURES).map(([id, f]) => h('button', { 'aria-pressed': String(s[key] === id), onclick: () => change((x) => setPlay(x, { [key]: id })) }, h('img', { src: `/engine/figures/${id}-small.webp`, alt: '', loading: 'lazy' }), h('span', {}, f.label))))), two = PLAYS[s.play].two;
+  const cast = (key, label) => h('div', { style: 'margin-top:16px' }, h('h3', {}, label), h('div', { className: 'pics places people' }, Object.entries(FIGURES).map(([id, f]) => h('button', { 'aria-pressed': String(s[key] === id), onclick: () => change((x) => setPlay(x, { [key]: id })) }, h('img', { src: `/engine/figures/${id}-small.webp`, alt: '', loading: 'lazy' }), h('span', {}, f.label))), ownTiles((id) => s[key] === id, (x, id) => setPlay(x, { [key]: id })))), two = PLAYS[s.play].two;
   return h('div', {}, choose('What happens', options(PLAYS), s.play, (v) => change((x) => setPlay(x, { play: v }))), h('p', { className: 'small quiet' }, `${PLAYS[s.play].about[0].toUpperCase()}${PLAYS[s.play].about.slice(1)}.`), cast('lead', two ? 'First puppet' : 'Puppet'), two && cast('other', s.play === 'attack' ? 'Second puppet, which strikes' : 'Second puppet'),
     h('div', { className: 'pair', style: 'margin-top:16px' }, choose('Behind them', options(LAND), s.behind ?? 'hills', (v) => change((x) => { x.behind = v; }), false), choose('The lamp', options(LAMPS), s.lamp ?? 'amber', (v) => change((x) => { x.lamp = v; }), false)));
 }
 /** Somebody to stand in the scene, or nobody. */
 function people(s, change) {
-  const tile = (id, label) => h('button', { 'aria-pressed': String((s.who ?? null) === id), onclick: () => change((x) => setWho(x, id)) }, id ? h('img', { src: `/engine/figures/${id}-small.webp`, alt: '', loading: 'lazy' }) : h('div', { className: 'nobody' }), h('span', {}, label)), from = s.who && FIGURES[s.who].from;
-  return h('div', { style: 'margin-top:16px' }, h('h3', {}, 'Someone in the scene'), [false, true].map((beast) => [beast && h('h3', { style: 'margin-top:14px' }, 'Creatures'), h('div', { className: 'pics places people' }, !beast && tile(null, 'No one'), Object.entries(FIGURES).filter(([, f]) => Boolean(f.beast) === beast).map(([id, f]) => tile(id, f.label)))]),
+  const tile = (id, label) => h('button', { 'aria-pressed': String((s.who ?? null) === id), onclick: () => change((x) => setWho(x, id)) }, id ? h('img', { src: `/engine/figures/${id}-small.webp`, alt: '', loading: 'lazy' }) : h('div', { className: 'nobody' }), h('span', {}, label)), from = FIGURES[s.who]?.from;
+  return h('div', { style: 'margin-top:16px' }, h('h3', {}, 'Someone in the scene'), [false, true].map((beast) => [beast && h('h3', { style: 'margin-top:14px' }, 'Creatures'), h('div', { className: 'pics places people' }, !beast && tile(null, 'No one'), Object.entries(FIGURES).filter(([, f]) => Boolean(f.beast) === beast).map(([id, f]) => tile(id, f.label)))]), h('h3', { style: 'margin-top:14px' }, 'Your own'), h('div', { className: 'pics places people' }, ownTiles((id) => s.who === id, (x, id) => setWho(x, id))),
     s.who && h('div', { className: 'pair' }, choose('Where', Object.entries(STANDS).map(([id, [label]]) => ({ id, label })), s.stand ?? 'right', (v) => change((x) => { x.stand = v; }), false), choose('How near', options(NEARNESS), s.near ?? 'middle', (v) => change((x) => { x.near = v; }), false)),
-    s.who && choose('How they arrive', options(ENTRANCES), s.arrive ?? 'still', (v) => change((x) => { if (v === 'still') delete x.arrive; else x.arrive = v; })),
-    s.who && h('p', { className: 'small quiet', style: 'margin-top:8px' }, `From "${from[0]}" by ${from[1]}, ${from[2]}. No credit is needed.`));
+    s.who && choose('How they arrive', options(ENTRANCES).map((x) => ({ ...x, off: x.id === 'eyes' && figureOf(s.who).blind })), s.arrive ?? 'still', (v) => change((x) => { if (v === 'still') delete x.arrive; else x.arrive = v; })),
+    from && h('p', { className: 'small quiet', style: 'margin-top:8px' }, `From "${from[0]}" by ${from[1]}, ${from[2]}. No credit is needed.`));
 }
 function pictures(label, value, pick, none) {
   const me = sceneNow().id, put = (p) => edit((b) => pick(b.scenes.find((x) => x.id === me), p), [me]), on = (p) => Array.isArray(value) ? value.includes(p) : value === p, file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', hidden: true, onchange: act(async () => { const f = file.files[0]; if (!f) return; const r = await api('picture', f, f.type || 'application/octet-stream'); S.view.pictures = r.pictures; await put(r.picture); }) });

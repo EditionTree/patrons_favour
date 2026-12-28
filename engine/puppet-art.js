@@ -1,9 +1,11 @@
 // Draws shadow puppets: black figures with light coming through their cuts, on lamplit paper. What they do is in puppets.js.
 import { canvas, floorShade, g, H, LOOK, rng, SHARP, ss, TALL, W, wander } from './draw.js';
-import { carried, PUPPETS, stage, turned } from './puppets.js';
+import { carried, puppetOf, stage, turned } from './puppets.js';
 const { sin, cos, PI } = Math, SKINS = new Map(), made = new Map(), once = (key, f) => { if (!made.has(key)) made.set(key, f()); return made.get(key); };
 /** Keep a puppet's picture, once it has loaded. */
 export const skin = (who, picture) => SKINS.set(who, picture);
+/** A GM may have changed their own characters since. */
+export const forgetPuppets = () => { for (const k of made.keys()) if (k.startsWith('own-')) made.delete(k); };
 /** Where the ground is, and how big things are beside a wide frame. */
 const G = TALL ? 1190 : 845, U = TALL ? .72 : 1, HOLD = 30;
 /** A layer as sharp as the frame, drawn in frame units. */
@@ -13,7 +15,7 @@ const LIGHT = { amber: ['#ffe9a8', '#fbc765', '#d17f2f', '#6d2f12', '#2a0f07'], 
 /** One piece of a puppet, cut from its picture at the size it is drawn. */
 function piece(who, id, scale) {
   return once(`${who} ${id} ${scale}`, () => {
-    const p = PUPPETS[who], im = SKINS.get(who), wide = im.width / im.height * 1000, k = scale * SHARP, part = p.parts.find((q) => q.id === id), box = part ? [Math.min(...part.cut.map((c) => c[0])), Math.min(...part.cut.map((c) => c[1])), Math.max(...part.cut.map((c) => c[0])), Math.max(...part.cut.map((c) => c[1]))] : [0, 0, wide, 1000], [x0, y0] = [Math.max(0, box[0]) - 12, Math.max(0, box[1]) - 12], w = Math.min(wide, box[2]) + 12 - x0, h = Math.min(1000, box[3]) + 12 - y0;
+    const p = puppetOf(who), im = SKINS.get(who), wide = im.width / im.height * 1000, k = scale * SHARP, part = p.parts.find((q) => q.id === id), box = part ? [Math.min(...part.cut.map((c) => c[0])), Math.min(...part.cut.map((c) => c[1])), Math.max(...part.cut.map((c) => c[0])), Math.max(...part.cut.map((c) => c[1]))] : [0, 0, wide, 1000], [x0, y0] = [Math.max(0, box[0]) - 12, Math.max(0, box[1]) - 12], w = Math.min(wide, box[2]) + 12 - x0, h = Math.min(1000, box[3]) + 12 - y0;
     const line = (x, c) => { x.beginPath(); c.forEach((q, i) => i ? x.lineTo(...q) : x.moveTo(...q)); x.closePath(); };
     const cut = canvas(Math.ceil(w * k), Math.ceil(h * k), (x) => {
       x.imageSmoothingQuality = 'high'; x.scale(k, k); x.translate(-x0, -y0); const kids = p.parts.filter((q) => q.on === id && q !== part);
@@ -40,7 +42,7 @@ const PIN = '#1a0b08';
 function boat(x, y, way, size) { g.save(); g.translate(x, y); g.scale(way * size * U, size * U); g.fillStyle = PIN; g.beginPath(); g.moveTo(-262, -118); g.quadraticCurveTo(-215, -92, -196, -44); g.quadraticCurveTo(0, -18, 196, -52); g.quadraticCurveTo(222, -84, 250, -92); g.quadraticCurveTo(246, 40, 150, 78); g.lineTo(-140, 78); g.quadraticCurveTo(-236, 30, -262, -118); g.fill(); g.strokeStyle = 'rgba(230,160,80,.55)'; g.lineWidth = 3; g.setLineDash([22, 14]); for (const d of [0, 34]) { g.beginPath(); g.moveTo(-190 + d * .5, -14 + d); g.quadraticCurveTo(0, 12 + d, 196 - d * .6, -20 + d); g.stroke(); } g.restore(); }
 /** Draw a puppet, and say where its mouth is and which way it points. */
 function puppet(m, t, light, sea) {
-  const p = PUPPETS[m.who], im = SKINS.get(m.who); if (!im) return null; const afloat = sea && !p.sunk && m.up === 1; if (afloat) { m = { ...m, go: 0 }; g.save(); const y = 14 * sin(t * 1.5 + m.x * 5); g.translate(m.x * W, G + 6 + y); g.rotate(.035 * sin(t * 1.1 + m.x * 7)); g.translate(-m.x * W, -G - 6); boat(m.x * W, G + 6, m.right ? -1 : 1, p.gallop || p.parts.length > 4 ? 1.25 : 1); } const s = p.scale * U * m.big, wide = im.width / im.height * 1000, { tip, lift } = carried(m, t), base = p.base ?? 985, foot = p.foot ?? [wide / 2, base], y = G + (p.sunk ?? 0) * U * m.big + (1 - m.up) * 900 * s - lift * U; let mouth = null;
+  const p = puppetOf(m.who), im = SKINS.get(m.who); if (!im) return null; const afloat = sea && !p.sunk && m.up === 1; if (afloat) { m = { ...m, go: 0 }; g.save(); const y = 14 * sin(t * 1.5 + m.x * 5); g.translate(m.x * W, G + 6 + y); g.rotate(.035 * sin(t * 1.1 + m.x * 7)); g.translate(-m.x * W, -G - 6); boat(m.x * W, G + 6, m.right ? -1 : 1, p.gallop || p.parts.length > 4 ? 1.25 : 1); } const s = p.scale * U * m.big, wide = im.width / im.height * 1000, { tip, lift } = carried(m, t), base = p.base ?? 985, foot = p.foot ?? [wide / 2, base], y = G + (p.sunk ?? 0) * U * m.big + (1 - m.up) * 900 * s - lift * U; let mouth = null;
   const hold = ([a, b]) => { const q = new DOMPoint(a, b).matrixTransform(g.getTransform()); return [q.x / SHARP, q.y / SHARP]; }, draw = (id) => { const c = piece(m.who, id, s); g.drawImage(c.im, c.x0, c.y0, c.w, c.h); };
   g.save(); g.translate(m.x * W, y); if (Boolean(m.right) !== Boolean(p.flip)) g.scale(-1, 1); g.scale(s, s); g.translate(0, -m.fallen * 40); g.rotate(tip); g.translate(-foot[0], -base);
   const rods = m.fallen > .1 ? [] : p.rods.map(hold), pins = [];
@@ -82,7 +84,7 @@ export function puppets(s, u, D) {
   g.save(); g.drawImage(paper(), 0, 0, W, H); g.globalCompositeOperation = 'multiply'; glow(LIGHT[lamp]); g.globalCompositeOperation = 'source-over'; if (red > 0 && lamp !== 'blood') { g.save(); glow(LIGHT.blood, red * .75); g.restore(); }
   if (TALL && cast.length === 1) cast[0].big *= 1.45; // room to spare
   const [far, middle, near] = land(kind, lamp), pan = Math.min(170, u * (s.play === 'journey' ? 14 : 5)), swell = kind === 'sea' ? 1 : 0; lay(far, -30 - pan * .4 - swell * 20 * sin(t * .5), swell * 6 * sin(t * .9));
-  const behind = (m) => m.up < 1 || PUPPETS[m.who].sunk > 100; let mouth = null; for (const m of cast) if (behind(m)) mouth = puppet(m, t, LIGHT[lamp][2], swell) ?? mouth;
+  const behind = (m) => m.up < 1 || puppetOf(m.who).sunk > 100; let mouth = null; for (const m of cast) if (behind(m)) mouth = puppet(m, t, LIGHT[lamp][2], swell) ?? mouth;
   lay(middle, -100 - pan + swell * 40 * sin(t * .6 + 1), swell * 9 * sin(t * 1.1 + 2)); for (const m of cast) if (!behind(m)) mouth = puppet(m, t, LIGHT[lamp][2], swell) ?? mouth; if (mouth) flame(mouth, t, fire);
   lay(near, -20 - pan * 1.05 - swell * 60 * sin(t * .7), swell * 12 * sin(t * 1.3)); if (fire) { g.globalCompositeOperation = 'soft-light'; g.fillStyle = `rgba(255,110,20,${.45 * fire})`; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
   lay(front(), 0, 0); if (s.captions?.length) floorShade(.85, G - 30); g.fillStyle = `rgba(0,0,0,${1 - Math.min(1, lit)})`; g.fillRect(0, 0, W, H); g.restore();

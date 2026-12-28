@@ -30,10 +30,10 @@ export function pages(lines) {
   const trim = (a) => a.slice(a[0] === null ? 1 : 0, a.at(-1) === null ? -1 : undefined); return [trim(all.slice(0, best)), trim(all.slice(best))];
 }
 /** What is wrong with a scene's book, in plain words. found(picture) says whether a picture is there, and secret(words) whether they give something away. */
-export function wrongBook(s, found, secret) {
+export function wrongBook(s, found, secret, people = FIGURES) {
   const b = s.book, out = []; if (!b || typeof b !== 'object' || Array.isArray(b)) return ['"book" must say what the page shows, such as { "place": "forest" }.'];
   if (Boolean(b.place) === Boolean(b.image)) out.push('a book page needs either a place or an image, and not both.');
-  for (const [k, from] of [['place', PLACES], ['front', FRONTS], ['left', FIGURES], ['right', FIGURES]]) if (b[k] != null && !Object.hasOwn(from, b[k])) out.push(`a book page has no ${k} called "${b[k]}". Choose from: ${Object.keys(from).join(', ')}.`);
+  for (const [k, from] of [['place', PLACES], ['front', FRONTS], ['left', people], ['right', people]]) if (b[k] != null && !Object.hasOwn(from, b[k])) out.push(`a book page has no ${k} called "${b[k]}". Choose from: ${Object.keys(from).join(', ')}.`);
   if (b.image != null && (typeof b.image !== 'string' || !found(b.image))) out.push(`can't find the picture "${b.image}" inside the project folder.`);
   if (b.title != null && (typeof b.title !== 'string' || b.title.length > LONGEST_TITLE)) out.push(`the title on the cover can be at most ${LONGEST_TITLE} letters.`); else if (/\[REDACTED\]/i.test(b.title ?? '') || secret(b.title)) out.push('the title on the cover gives away something you marked secret. Change it.');
   const n = (Array.isArray(s.captions) ? s.captions : []).reduce((a, c) => a + String(c?.text ?? '').length, 0); if (n > MOST_LETTERS) out.push(`two pages hold about ${MOST_LETTERS} letters, and this has ${n}. Move some of the words to a page of their own.`);

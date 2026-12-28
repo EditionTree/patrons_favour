@@ -11,10 +11,10 @@ import { dashboard, newVault } from '../skills/trailer/scripts/setup_vault.mjs';
 import { prepare as filter, parseNote, secretReason } from '../skills/trailer/scripts/prepare_source.mjs';
 import { PLACES } from './backdrops.js';
 import { QUALITIES } from './frames.js';
-import { ENTRANCES, FIGURES, NEARNESS, STANDS } from './figures.js';
+import { ENTRANCES, everyone, NEARNESS, shownIn, STANDS, wrongPeople } from './figures.js';
 import { wrongBook } from './book.js';
 import { CLOTHS, wrongCards } from './cards.js';
-import { LAMPS, LAND, PLAYS, PUPPETS } from './puppets.js';
+import { LAMPS, LAND, PLAYS } from './puppets.js';
 import { BEGINS } from './trace.js';
 import { ffmpeg, hasFfmpeg } from './ffmpeg.mjs';
 import * as narrator from './narrator.mjs';
@@ -31,6 +31,7 @@ import { OWN, score, SHORTEST } from './score.mjs';
 import { shelf } from './shelf.mjs';
 import { lastSort, listNotes, readNote, sortNotes, undoSort } from './sort.mjs';
 import { campaigns, cardPictures } from './campaigns.mjs';
+import { characters } from './characters.mjs';
 import { empty, stories, tidy } from './stories.mjs';
 import { check, ENGINE, inside, NEEDS, prepare, SFX } from './storyboard.mjs';
 import { guard } from './withheld.mjs';
@@ -91,7 +92,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
   let rev = 0; const past = new Map(), mark = (b) => { past.set(++rev, { project, text: JSON.stringify(b) }); if (past.size > 80) past.delete(past.keys().next().value); return rev; };
   // The trailer an AI may work on, the key it uses, and the changes it has made. All gone when the program closes.
   let shared = null, pass = null, aiChanges = [], greeted = null;
-  const token = randomBytes(24).toString('hex'), prefs = path.join(out, 'studio.json'), made = shelf(out), written = stories(out), looks = campaigns(out), sending = new Set(); let project = null, job = null;
+  const token = randomBytes(24).toString('hex'), prefs = path.join(out, 'studio.json'), made = shelf(out), written = stories(out), looks = campaigns(out), cast = characters(out), sending = new Set(); let project = null, job = null;
   const lengths = new Map();
   /** Seconds of sound in a recording. Browser recordings don't say, so it is decoded and counted. */
   const seconds = (root, file) => { const f = inside(root, file); if (!f) return 0; const key = `${f}|${fs.statSync(f).mtimeMs}`; if (!lengths.has(key)) { try { lengths.set(key, ffmpeg(['-i', f, '-vn', '-ac', '1', '-ar', '8000', '-f', 'f32le', '-']).length / 32000); } catch { lengths.set(key, 0); } } return lengths.get(key); };
@@ -108,8 +109,9 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
   }
   /** Work out the timings, voices and music of an edited storyboard. Scenes named in changed get new timings; the music is laid again to fit. */
   function fit(b, changed = []) {
-    if (!b || !Array.isArray(b.scenes) || !b.scenes.length) throw new Refused('That storyboard has no scenes.');
-    if (b.scenes.some((s) => !s || typeof s !== 'object' || !Object.hasOwn(NEEDS, s.effect) || (s.effect === 'cards' && wrongCards(s.cards, () => true, () => false).length) || (s.effect === 'book' && wrongBook({ book: s.book }, () => true, () => false).length) || (s.effect === 'puppets' && (!Object.hasOwn(PLAYS, s.play ?? '') || !Object.hasOwn(PUPPETS, s.lead ?? '') || (PLAYS[s.play].two && !s.other))) || (s.effect === 'backdrop' && !Object.hasOwn(PLACES, s.place ?? '')) || [[s.who, FIGURES], [s.stand, STANDS], [s.near, NEARNESS], [s.arrive, ENTRANCES], [s.begins, BEGINS], [s.play, PLAYS], [s.lead, PUPPETS], [s.other, PUPPETS], [s.behind, LAND], [s.lamp, LAMPS], [s.cloth, CLOTHS]].some(([v, l]) => v != null && !Object.hasOwn(l, v)) || (s.captions != null && (!Array.isArray(s.captions) || s.captions.some((c) => typeof c?.text !== 'string'))) || [s.props, s.sounds, s.drawings].some((x) => x != null && (!Array.isArray(x) || x.some((y) => !y || typeof y !== 'object'))))) throw new Refused('That storyboard has a scene the Studio can\'t read.');
+    if (!b || !Array.isArray(b.scenes) || !b.scenes.length) throw new Refused('That storyboard has no scenes.'); if (wrongPeople(b.people, () => true).length) throw new Refused('A character in this trailer can\'t be read.'); const people = everyone(b);
+    if (b.scenes.some((s) => !s || typeof s !== 'object' || !Object.hasOwn(NEEDS, s.effect) || (s.effect === 'cards' && wrongCards(s.cards, () => true, () => false, people).length) || (s.effect === 'book' && wrongBook({ book: s.book }, () => true, () => false, people).length) || (s.effect === 'puppets' && (!Object.hasOwn(PLAYS, s.play ?? '') || !Object.hasOwn(people, s.lead ?? '') || (PLAYS[s.play].two && !s.other))) || (s.effect === 'backdrop' && !Object.hasOwn(PLACES, s.place ?? '')) || [[s.who, people], [s.stand, STANDS], [s.near, NEARNESS], [s.arrive, ENTRANCES], [s.begins, BEGINS], [s.play, PLAYS], [s.lead, people], [s.other, people], [s.behind, LAND], [s.lamp, LAMPS], [s.cloth, CLOTHS]].some(([v, l]) => v != null && !Object.hasOwn(l, v)) || (s.captions != null && (!Array.isArray(s.captions) || s.captions.some((c) => typeof c?.text !== 'string'))) || [s.props, s.sounds, s.drawings].some((x) => x != null && (!Array.isArray(x) || x.some((y) => !y || typeof y !== 'object'))))) throw new Refused('That storyboard has a scene the Studio can\'t read.');
+    if (b.people) { const seen = new Set(b.scenes.flatMap(shownIn)); b.people = Object.fromEntries(Object.entries(b.people).filter(([id]) => seen.has(id))); if (!Object.keys(b.people).length) delete b.people; }
     for (const s of b.scenes) for (const c of s.captions ?? []) if (narrator.isSpoken(c.voice) && c.voice !== narrator.spokenFile(c, b)) delete c.voice; // read out in other words, or another voice
     if (b.tune) { const { file: f, label, level, gain, from, credit } = b.tune, long = OWN.test(f ?? '') ? seconds(project, f) : 0; if (long < SHORTEST) delete b.tune; else b.tune = { file: f, label: flat(label, 60) || 'Your music', seconds: +long.toFixed(2), level: within(level ?? 0, -20, 40), gain: within(gain ?? 0, -12, 12), from: +within(from ?? 0, 0, long - SHORTEST).toFixed(1), ...(flat(credit, 160) ? { credit: flat(credit, 160) } : {}) }; }
     if (b.flow === 'own' && !b.tune) delete b.flow;
@@ -192,7 +194,7 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
   const GET = {
     news: () => latest(),
     story: (q) => told(written.open(q.get('id'))),
-    start: () => ({ templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: NAMES[id], about: t.about })), moods: options(STYLES).map((m) => ({ ...m, font: STYLES[m.id].font })), paces: options(PACES), voices: options(VOICES), fonts: options(FONTS), flows: options(FLOWS), transitions: options(TRANSITIONS), ends: options(ENDS), lengths: LENGTHS, needs: NEEDS, vaults: (readJson(prefs, {}).vaults ?? []).filter((v) => fs.existsSync(v)), projects: projects(), deleted: made.deleted(), stories: written.list(), deletedStories: written.deleted(), looks: looks.list(), out, documents: documents(), example: fs.existsSync(EXAMPLE) ? EXAMPLE : null, slash: path.sep, ffmpeg: hasFfmpeg(), narrator: narrator.installed() }),
+    start: () => ({ templates: Object.entries(TEMPLATES).map(([id, t]) => ({ id, label: NAMES[id], about: t.about })), moods: options(STYLES).map((m) => ({ ...m, font: STYLES[m.id].font })), paces: options(PACES), voices: options(VOICES), fonts: options(FONTS), flows: options(FLOWS), transitions: options(TRANSITIONS), ends: options(ENDS), lengths: LENGTHS, needs: NEEDS, vaults: (readJson(prefs, {}).vaults ?? []).filter((v) => fs.existsSync(v)), projects: projects(), deleted: made.deleted(), stories: written.list(), deletedStories: written.deleted(), looks: looks.list(), characters: cast.list(), out, documents: documents(), example: fs.existsSync(EXAMPLE) ? EXAMPLE : null, slash: path.sep, ffmpeg: hasFfmpeg(), narrator: narrator.installed() }),
     folder: (q) => { const f = folder(q.get('path')); const drives = process.platform === 'win32' && path.dirname(f) === f ? 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((d) => `${d}:\\`).filter((d) => fs.existsSync(d) && d !== f) : []; let list; try { list = fs.readdirSync(f, { withFileTypes: true }); } catch { throw new Refused(`This computer won't let me look in ${f}.`); } return { path: f, up: path.dirname(f) === f ? null : path.dirname(f), vault: fs.existsSync(path.join(f, '.obsidian')), folders: [...drives.map((d) => ({ name: d, path: d, vault: false })), ...list.filter((e) => e.isDirectory() && !/^[.$]/.test(e.name)).map((e) => ({ name: e.name, path: path.join(f, e.name), vault: fs.existsSync(path.join(f, e.name, '.obsidian')) }))].sort((a, b) => b.vault - a.vault || a.name.localeCompare(b.name)) }; },
     notes: (q) => { const v = vaultAt(q.get('vault')); if (path.relative(EXAMPLE, v)) remember(v); return { vault: v, notes: notesIn(v), look: lookFor(v) }; },
     plan: (q) => { const v = vaultAt(q.get('vault')); return { vault: v, files: dashboard(v, { title: titled(q.get('title')), dry: true }) }; },
@@ -206,6 +208,8 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
     looks: () => { const b = board(), v = fromVault(), id = v && lookFor(v); return { looks: looks.list(), last: id, ...cardPictures(need(), b) }; },
     /** Whether an AI app is connected, and what one needs to know to connect. */
     link: () => ({ client: client(), settings: settings(keys) }),
+    /** What is needed to change a character again. */
+    character: (q) => cast.open(q.get('id')),
     source: () => ({ text: fs.readFileSync(path.join(need(), 'player-safe-source.md'), 'utf8') }),
     held: () => ({ text: fs.readFileSync(path.join(need(), 'gm-report.md'), 'utf8') }),
   };
@@ -250,6 +254,10 @@ export function studio({ out = path.resolve('trailer-output'), data = out, keys 
     keeplook: (_, body) => { const b = board(), root = need(), id = writing(out, () => looks.keep(root, b, { id: body.id ?? null, name: body.name, picture: body.picture === true })), v = fromVault(); if (v) useLook(v, id); return { id, looks: looks.list(), last: id, ...cardPictures(root, b) }; },
     renamelook: (_, body) => { looks.rename(body.id, body.name); return { looks: looks.list() }; },
     forgetlook: async (_, body) => { await looks.forget(await looks.remove(body.id)); return { looks: looks.list() }; },
+    character: (_, body) => { const id = writing(out, () => cast.keep(body)); return { id, characters: cast.list() }; },
+    /** Copy a character's pictures into the open trailer, and say what the trailer has to know about them. */
+    usecharacter: (_, body) => { need(); idle(); return writing(out, () => cast.use(body.id, project)); },
+    forgetcharacter: async (_, body) => { await cast.forget(body.id); return { characters: cast.list() }; },
     rename: (_, body) => { made.rename(body.id, body.name); return { projects: projects() }; },
     copy: (_, body) => { idle(); const id = writing(out, () => made.copy(body.id)); return { id, projects: projects() }; },
     /** Put a trailer with the deleted ones. If it's the open one, it is closed, and an AI can no longer reach it. */
@@ -342,11 +350,12 @@ need(); if (body.on !== true) { unshare(); leavePass(); return view(); } unshare
       }
       if (q.method !== 'GET' && q.method !== 'HEAD') return reply(405, { error: 'Not allowed.' });
       if (p === '/vault-picture') { const v = vaultAt(url.searchParams.get('vault')), f = inside(v, url.searchParams.get('file') ?? ''); if (!f || !/\.(png|jpe?g|webp|gif)$/i.test(f)) return reply(404, { error: 'There is no such picture.' }); return send(q, r, f); }
+      if (p.startsWith('/character/')) { const [id, name] = p.slice(11).split('/'), f = cast.file(id, name); if (!f) return reply(404, { error: 'There is no such picture.' }); return send(q, r, f); }
       if (p === '/storyboard.json') return reply(200, prepare(board(need()), project).board);
       if (p === '/trailer.mp4') { const f = inside(need(), 'trailer.mp4'); if (!f) return reply(404, { error: 'No video yet.' }); return send(q, r, f, { download: url.searchParams.has('save') }); }
       if (p.startsWith('/share/') && Object.hasOwn(SHARED, p.slice(7))) { const f = inside(need(), SHARED[p.slice(7)]); if (!f) return reply(404, { error: 'It hasn\'t been made yet.' }); return send(q, r, f, { download: url.searchParams.has('save') }); }
       // A trailer folder may have come from someone else, so only its pictures and sounds are served, never a page or script.
-      const f = p === '/' ? path.join(ENGINE, 'studio/index.html') : p.startsWith('/engine/') ? inside(ENGINE, p.slice(8)) : p.startsWith('/sfx/') ? inside(SFX, p.slice(5)) : p.startsWith('/project/') && /^\/project\/(images|voice|sounds|music)\//.test(p) && /^(image|audio)\//.test(TYPES[path.extname(p).toLowerCase()] ?? '') ? inside(need(), p.slice(9)) : null;
+      const f = p === '/' ? path.join(ENGINE, 'studio/index.html') : p.startsWith('/engine/') ? inside(ENGINE, p.slice(8)) : p.startsWith('/sfx/') ? inside(SFX, p.slice(5)) : p.startsWith('/project/') && /^\/project\/(images|voice|sounds|music|people)\//.test(p) && /^(image|audio)\//.test(TYPES[path.extname(p).toLowerCase()] ?? '') ? inside(need(), p.slice(9)) : null;
       if (!f) return reply(404, { error: 'There is nothing here.' }); send(q, r, f);
     } catch (e) { if (r.headersSent) return r.destroy(); if (!(e instanceof Refused) && !e.message) log(e); reply(e.status ?? 400, { error: e.message }); }
   });

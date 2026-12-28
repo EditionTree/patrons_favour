@@ -115,6 +115,20 @@ A figure can stand in a `backdrop`, `room`, `flow`, `mist`, `dark` or `corridor`
 
 A first draft never adds one, because a stranger in a scene can give something away.
 
+### The GM's own characters
+
+The Studio cuts these out of the GM's own pictures. Each is kept in `Characters`, beside the trailers, and copied into the `people` folder of any trailer that uses it. `trailer.json` then lists it under `"people"`, and its id works wherever a figure's does: `"who"`, `"lead"`, `"other"`, a card's `"who"`, and a book's `"left"` and `"right"`.
+
+```json
+{ "people": { "own-3f9a02c1d7": { "label": "Captain Vey", "image": "people/own-3f9a02c1d7-1a2b3c4d.webp", "puppet": "people/own-3f9a02c1d7-1a2b3c4d-puppet.webp", "wide": 510, "mid": 293, "beast": false, "eyes": [[0.61, 0.12]], "parts": [{ "kind": "strike", "cut": [[0, 200], [250, 200], [250, 400]], "at": [250, 300] }] } } }
+```
+
+- Both pictures face left. `"wide"` and everything in `"parts"` are in thousandths of the picture's height, and `"mid"` is where the middle of the body is.
+- `"parts"` are the pieces that bend as a puppet: the loop to cut along, the pin it turns on, and `"kind"`: `head`, `strike`, `arm`, `leg` or `sway`.
+- `"eyes"` are where they glow for `"arrive": "eyes"`, from 0 to 1 across and down. Without them, the character steps out of the dark instead.
+
+`cutout.js` finds the outline from the colours inside and outside the box. It's ordinary arithmetic, with no AI model. A connected AI is told that a scene has one of these characters, but not the name.
+
 ### Drawn in ink
 
 ```json

@@ -74,6 +74,7 @@ Built so far: trailers without AI from the command line, the start page and Stud
 | **8. Every week** (0.7), built. Phases 4 to 8 go out together as 0.7.0 | quick "Previously on…" recaps, and a campaign's look, music, title card and voice kept for next time | a recap takes a few minutes from the write-up |
 | **Looks like a film** (0.8), built. It goes out with 0.9.1 | painted places in layers, figures to put in them, creatures and dramatic entrances, a dice roll, creature and magic sounds, light and weather for any picture, and a best-quality setting | someone with no pictures still gets a trailer worth watching |
 | **New styles** (0.9), built | scenes that begin as an ink drawing, shadow puppets, fortune cards and a pop-up storybook. Possible later: a GM's own short clips, a route map | a trailer can have a look of its own, not only a mood |
+| **Your own characters** (0.9.2), built | cut a character out of a GM's own picture, tidy the outline with a brush, choose what bends, and use them in painted places, the storybook, on cards and as shadow puppets | a GM gets a clean cut-out in a few minutes, without image editing |
 | **9. Launch** (1.0) | signing, a showcase trailer, licences checked, and Mac if testers ask for it | a stranger installs it and makes a trailer |
 
 After 1.0: sharing an effect or a style with another GM as a file. No more props, sounds or effects until testers say what is missing.

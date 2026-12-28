@@ -15,6 +15,31 @@ export const FIGURES = {
   fiend: { label: 'Three-headed fiend', beast: true, cloth: 0, eyes: [[.065, .179], [.113, .165], [.171, .125]], glow: [255, 60, 40], from: ['The Chimera', 'Louis Jean Desprez', 'about 1780', 336133] },
   griffin: { label: 'Griffin', beast: true, cloth: 0, eyes: [[.302, .095]], glow: [255, 210, 90], from: ['Griffin', 'Martin Schongauer', '1400s', 336196] },
 };
+/** What makes a GM's own character's id, and where a trailer keeps its pictures. */
+export const OWN_ID = /^own-[0-9a-f]{10}$/, OWN_ART = /^people\/own-[0-9a-z-]+\.(webp|png)$/;
+/** How a part of a GM's own character moves as a shadow puppet. puppets.js says how much. */
+export const PARTS = { head: { label: 'Head' }, strike: { label: 'Arm that strikes' }, arm: { label: 'Other arm' }, leg: { label: 'Leg' }, sway: { label: 'Something that sways' } };
+export const MOST_PARTS = 8, MOST_EYES = 6, LONGEST_NAME = 40;
+const own = new Map();
+/** Take in the GM's own characters that a trailer uses. people is the board's list of them. */
+export function enrol(people) { own.clear(); for (const [id, p] of Object.entries(people ?? {})) own.set(id, { ...p, figure: { label: p.label, beast: Boolean(p.beast), cloth: 0, size: p.beast ? 1.1 : 1, blind: !p.eyes?.length, eyes: p.eyes?.length ? p.eyes : [[p.mid / p.wide, .09]], glow: [255, 205, 130] } }); }
+export const isOwn = (id) => own.has(id), ownOf = (id) => own.get(id), figureOf = (id) => FIGURES[id] ?? own.get(id)?.figure;
+/** Where a figure's picture is: [file, folder]. kind is "image" or "puppet". */
+export const artOf = (id, kind = 'image') => own.has(id) ? [own.get(id)[kind], '/project/'] : [`figures/${id}${kind === 'puppet' ? '-puppet' : ''}.webp`, '/engine/'];
+/** Everybody a trailer can use: ours, and the GM's own that are in it. */
+export const everyone = (board, ours = FIGURES) => ({ ...ours, ...(board?.people ?? {}) });
+/** Which figures a scene shows, by id. */
+export const shownIn = (s) => [ROOMY.includes(s.effect) && s.who, ...(s.effect === 'puppets' ? [s.lead, s.other] : []), ...(s.effect === 'cards' ? (s.cards ?? []).map((c) => c?.who) : []), ...(s.effect === 'book' ? [s.book?.left, s.book?.right] : [])].filter(Boolean);
+/** What is wrong with a trailer's own characters, in plain words. found(picture) says whether a picture is there. */
+export function wrongPeople(people, found) {
+  if (people == null) return []; if (typeof people !== 'object' || Array.isArray(people)) return ['"people" must be a list of characters by id.'];
+  const num = (v, a, b) => typeof v === 'number' && v >= a && v <= b, dot = (p, a, b) => Array.isArray(p) && p.length === 2 && p.every((v) => num(v, a, b)), many = (l, most, f) => l == null || (Array.isArray(l) && l.length <= most && l.every(f));
+  return Object.entries(people).flatMap(([id, p]) => {
+    if (!OWN_ID.test(id) || !p || typeof p !== 'object') return [`there is no character called "${id.slice(0, 40)}".`]; const name = typeof p.label === 'string' && p.label.trim() && p.label.length <= LONGEST_NAME ? p.label : null; if (!name) return ['a character has no name, or a very long one.'];
+    if (['image', 'puppet'].some((k) => !OWN_ART.test(p[k] ?? '') || !found(p[k]))) return [`the pictures of "${name}" are missing. Choose them again, or take them out of the scene.`];
+    return num(p.wide, 20, 9000) && num(p.mid, 0, p.wide) && many(p.eyes, MOST_EYES, (e) => dot(e, 0, 1)) && many(p.parts, MOST_PARTS, (q) => q && Object.hasOwn(PARTS, q.kind) && dot(q.at, -500, 9500) && Array.isArray(q.cut) && q.cut.length > 2 && many(q.cut, 80, (c) => dot(c, -500, 9500))) ? [] : [`"${name}" can't be read. Open them again and save them.`];
+  });
+}
 /** How a figure comes into the scene. */
 export const ENTRANCES = {
   still: { label: 'Already there', about: 'They are there from the start.' },

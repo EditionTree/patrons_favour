@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { QUALITIES } from './frames.js';
-import { ENTRANCES, FIGURES, NEARNESS, STANDS } from './figures.js';
+import { ENTRANCES, everyone, NEARNESS, shownIn, STANDS, wrongPeople } from './figures.js';
 import { wrongBook } from './book.js';
 import { CLOTHS, wrongCards } from './cards.js';
-import { LAMPS, LAND, PLAYS, PUPPETS } from './puppets.js';
+import { LAMPS, LAND, PLAYS } from './puppets.js';
 import { BEGINS, INKY } from './trace.js';
 import { LIGHTS, MOVES, PLACES, WEATHER } from './backdrops.js';
 import { flashes, LIMIT, open } from './drawing.js';
@@ -51,7 +51,8 @@ export function prepare(input, root) {
 export const fingerprint = (board, frame) => createHash('sha256').update(JSON.stringify(frame === 'phone' ? board : { ...board, scenes: board.scenes.map(({ phone, ...s }) => s) })).digest('hex').slice(0, 20);
 export function check({ board, root }) {
   const errors = [], warnings = [], ids = new Set(), known = Object.keys(NEEDS).join(', '), secret = guard(root);
-  if (!board.scenes.length) errors.push('There are no scenes.');
+  if (!board.scenes.length) errors.push('There are no scenes.'); const people = everyone(board), cast = new Set(board.scenes.flatMap((s) => s && typeof s === 'object' ? shownIn(s) : []));
+  errors.push(...wrongPeople(board.people && typeof board.people === 'object' ? Object.fromEntries(Object.entries(board.people).filter(([id]) => cast.has(id))) : board.people, (p) => inside(root, p)).map((e) => e[0].toUpperCase() + e.slice(1)));
   if (!Number.isInteger(board.fps) || board.fps < 1 || board.fps > 60) errors.push('"fps" must be a whole number from 1 to 60.');
   if (board.style != null && !Object.hasOwn(STYLES, board.style)) errors.push(`There is no style called "${board.style}". Choose from: ${Object.keys(STYLES).join(', ')}.`);
   if (board.font != null && !Object.hasOwn(FONTS, board.font)) errors.push(`There is no lettering called "${board.font}". Choose from: ${Object.keys(FONTS).join(', ')}.`);
@@ -66,9 +67,9 @@ export function check({ board, root }) {
     if (!num(s.seconds) || s.seconds < 1) errors.push(`${at}: "seconds" must be 1 or more.`);
     for (const k of NEEDS[s.effect]) if (!s[k]?.length) errors.push(`${at}: the ${s.effect} effect needs "${k}".`);
     if (s.effect === 'backdrop' && s.place && !Object.hasOwn(PLACES, s.place)) { errors.push(`${at}: there is no backdrop called "${s.place}". Choose from: ${Object.keys(PLACES).join(', ')}.`); continue; }
-    for (const [k, list, what] of [['light', LIGHTS, 'light'], ['weather', WEATHER, 'weather'], ['move', MOVES, 'camera move'], ['who', FIGURES, 'figure'], ['stand', STANDS, 'place to stand'], ['near', NEARNESS, 'distance'], ['arrive', ENTRANCES, 'way to arrive'], ['begins', BEGINS, 'way to begin'], ['play', PLAYS, 'puppet play'], ['lead', PUPPETS, 'puppet'], ['other', PUPPETS, 'puppet'], ['behind', LAND, 'land for puppets'], ['lamp', LAMPS, 'lamp for puppets'], ['cloth', CLOTHS, 'cloth for cards']]) if (s[k] != null && !Object.hasOwn(list, s[k])) errors.push(`${at}: there is no ${what} called "${s[k]}". Choose from: ${Object.keys(list).join(', ')}.`);
-    if (s.effect === 'cards' && s.cards) for (const e of wrongCards(s.cards, (p) => inside(root, p), secret)) errors.push(`${at}: ${e}`);
-    if (s.effect === 'book') for (const e of wrongBook(s, (p) => inside(root, p), secret)) errors.push(`${at}: ${e}`);
+    for (const [k, list, what] of [['light', LIGHTS, 'light'], ['weather', WEATHER, 'weather'], ['move', MOVES, 'camera move'], ['who', people, 'figure'], ['stand', STANDS, 'place to stand'], ['near', NEARNESS, 'distance'], ['arrive', ENTRANCES, 'way to arrive'], ['begins', BEGINS, 'way to begin'], ['play', PLAYS, 'puppet play'], ['lead', people, 'puppet'], ['other', people, 'puppet'], ['behind', LAND, 'land for puppets'], ['lamp', LAMPS, 'lamp for puppets'], ['cloth', CLOTHS, 'cloth for cards']]) if (s[k] != null && !Object.hasOwn(list, s[k])) errors.push(`${at}: there is no ${what} called "${s[k]}". Choose from: ${Object.keys(list).join(', ')}.`);
+    if (s.effect === 'cards' && s.cards) for (const e of wrongCards(s.cards, (p) => inside(root, p), secret, people)) errors.push(`${at}: ${e}`);
+    if (s.effect === 'book') for (const e of wrongBook(s, (p) => inside(root, p), secret, people)) errors.push(`${at}: ${e}`);
     if (s.effect === 'puppets' && Object.hasOwn(PLAYS, s.play ?? '') && PLAYS[s.play].two && !s.other) errors.push(`${at}: "${s.play}" needs a second puppet, as "other".`);
     if (s.begins === 'ink' && Object.hasOwn(NEEDS, s.effect) && !INKY.includes(s.effect)) errors.push(`${at}: the ${s.effect} effect can't begin in ink. Use it with: ${INKY.join(', ')}.`);
     if (s.images != null && !Array.isArray(s.images)) errors.push(`${at}: "images" must be a list.`);

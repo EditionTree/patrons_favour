@@ -2,7 +2,7 @@
 import { W, H, SHARP, g, cv, canvas, ss, wash, finish, fog, LOOK, setLook } from './draw.js';
 import { onrestore } from './shaders.js';
 import { cast, EFFECTS, forget, show, titleBlock } from './effects.js';
-import { ROOMY } from './figures.js';
+import { artOf, enrol, ROOMY } from './figures.js';
 import { KINDS, PLACES } from './backdrops.js';
 import { FACE } from './card-art.js';
 import { LEAVES } from './book-art.js';
@@ -17,21 +17,26 @@ const load = (src, from = '/project/') => { if (!pictures.has(src)) pictures.set
 let scenes, board; onrestore(() => window.redraw?.());
 /** Read the storyboard again, after a change. */
 window.reload = () => window.ready = (async () => {
-  const b = await (await fetch('/storyboard.json', { cache: 'no-store' })).json(); setLook(b); const f = LOOK.font;
+  const got = await fetch('/storyboard.json', { cache: 'no-store' }); if (!got.ok) throw new Error('There is no trailer open.'); await open(await got.json());
+})();
+/** Show scenes that aren't in a trailer, to try out a character. given holds pictures by file name. */
+window.trial = (b, given) => window.ready = (async () => { for (const k of pictures.keys()) if (k.startsWith('people/')) pictures.delete(k); for (const [k, v] of Object.entries(given)) pictures.set(k, Promise.resolve(v)); await open(b); })();
+async function open(b) {
+  enrol(b.people); setLook(b); const f = LOOK.font;
   await Promise.all([`40px ${f.body}`, ...(f.italic ? [`italic 40px ${f.body}`] : []), `40px ${f.caps}`, '40px CinzelBold'].map((x) => document.fonts.load(x)));
   const next = await Promise.all(b.scenes.map(async (s, n) => {
     const I = {}; for (const k of ['image', 'backdrop', 'mask', 'emblem']) if (s[k]) I[k] = await load(s[k]);
     if (s.images) I.images = await Promise.all(s.images.map((f) => load(f)));
     if (s.effect === 'backdrop') { const P = PLACES[s.place], [A, B, C, M] = await Promise.all(KINDS.map((k) => k === '' || k === '-map' || P.near ? load(`backdrops/${s.place}${k}.webp`, '/engine/') : null)); I.place = { A, B: B ?? A, C: C ?? A, M }; }
-    if (s.who && ROOMY.includes(s.effect)) cast(s.who, await load(`figures/${s.who}.webp`, '/engine/'));
-    if (s.effect === 'cards') await Promise.all((s.cards ?? []).map(async (c) => { if (c.way === 'down') return; if (c.image) FACE.set(c.image, await load(c.image)); else if (c.who) FACE.set(c.who, await load(`figures/${c.who}.webp`, '/engine/')); else if (c.place) FACE.set(c.place, await load(`backdrops/${c.place}.webp`, '/engine/')); }));
-    if (isBook(s)) { const { place, image, left, right } = s.book; I.book = bookAt(b, n); for (const [k, src, from] of [[place, `backdrops/${place}.webp`, '/engine/'], [image, image], ...[left, right].map((w) => [w, `figures/${w}.webp`, '/engine/'])]) if (k) LEAVES.set(k, await load(src, from)); }
-    if (s.effect === 'puppets') await Promise.all([s.lead, s.other].filter(Boolean).map(async (w) => skin(w, await load(`figures/${w}-puppet.webp`, '/engine/'))));
+    if (s.who && ROOMY.includes(s.effect)) cast(s.who, await load(...artOf(s.who)));
+    if (s.effect === 'cards') await Promise.all((s.cards ?? []).map(async (c) => { if (c.way === 'down') return; if (c.image) FACE.set(c.image, await load(c.image)); else if (c.who) FACE.set(c.who, await load(...artOf(c.who))); else if (c.place) FACE.set(c.place, await load(`backdrops/${c.place}.webp`, '/engine/')); }));
+    if (isBook(s)) { const { place, image, left, right } = s.book; I.book = bookAt(b, n); for (const [k, src, from] of [[place, `backdrops/${place}.webp`, '/engine/'], [image, image], ...[left, right].map((w) => w ? [w, ...artOf(w)] : [w])]) if (k) LEAVES.set(k, await load(src, from)); }
+    if (s.effect === 'puppets') await Promise.all([s.lead, s.other].filter(Boolean).map(async (w) => skin(w, await load(...artOf(w, 'puppet')))));
     for (const p of s.props ?? []) if (p.image) OWN.set(p.image, await load(p.image)); return { s, I };
   }));
   forget(); scenes = next; board = b;
-})();
-window.reload().catch(() => {});
+}
+if (!new URLSearchParams(location.search).has('trial')) window.reload().catch(() => {});
 let under;
 function paint(n, u) {
   const { s, I } = scenes[n], { enter, leave, seconds } = joins(board, n); LOOK.dawn = enter === 'fade' ? 1 : .02; LOOK.off = leave === 'blend' || leave === 'turn' ? Math.min(.6, seconds) : 0;

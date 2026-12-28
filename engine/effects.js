@@ -3,15 +3,16 @@
 import { cv, W, H, SHARP, TALL, X, Y, stacked, evenly, g, cl, lin, ss, mix, rng, canvas, noiseTile, flicker, wander, cover, wash, floorShade, motes, parchmentBg, lightPool, caption, filmed, COLOURS, LOOK, type } from './draw.js';
 import { drawProps } from './prop-art.js';
 import { LIGHTS, PLACES, PLAIN, WEATHER } from './backdrops.js';
-import { FIGURES, NEARNESS, ROOMY, STANDS } from './figures.js';
+import { figureOf, NEARNESS, ROOMY, STANDS } from './figures.js';
 import { drawDie, unit } from './d20.js';
 import { LANDS } from './timing.js';
 import { heldAt, inked, PARTS, pictureTime, trace } from './trace.js';
 import { book as storybook, forgetBook } from './book-art.js';
 import { cards as table, forgetCards } from './card-art.js';
 import { puppets as theatre } from './puppet-art.js';
+import { forgetPuppets } from './puppet-art.js';
 import { shade, forget as forgetTextures } from './shaders.js';
-export const memo = new Map(), forget = () => { memo.clear(); forgetCards(); forgetBook(); forgetTextures(); }, once = (key, f) => { if (!memo.has(key)) memo.set(key, f()); return memo.get(key); };
+export const memo = new Map(), forget = () => { memo.clear(); forgetCards(); forgetBook(); forgetPuppets(); forgetTextures(); }, once = (key, f) => { if (!memo.has(key)) memo.set(key, f()); return memo.get(key); };
 /** Props, then the words on top of them. */
 const BAND = { page: 'page', centre: 'centre', high: 'high' };
 const say = (s, u, D, base) => { if (s.who && s.effect !== 'backdrop' && ROOMY.includes(s.effect)) { person(s, u, D); if (s.captions?.length) floorShade(.6, 620); } if (!PLAIN.includes(s.effect)) { light(s); weather(s, u); } drawProps(s, u); if (inked(s)) drawing(s, clock); words(s, inked(s) ? clock : u, D, base); };
@@ -68,8 +69,9 @@ function drawing(s, u) {
 const PEOPLE = new Map();
 /** Somebody standing in the scene. seen, in a painted place, moves them with the camera. */
 function person(s, u, D, seen) {
+  if (s.arrive === 'eyes' && figureOf(s.who).blind) s = { ...s, arrive: 'dark' }; // nobody has said where their eyes are
   const late = s.arrive ? heldAt(s) : 0; // in a drawing, someone who arrives does so once it comes alive
-  const im = PEOPLE.get(s.who), F = FIGURES[s.who], N = NEARNESS[s.near ?? 'middle'], close = s.near === 'near', [tall, ground] = N[TALL ? 'tall' : 'wide'], full = tall * H * (close ? 1 : F.size ?? 1), h = Math.min(full, W * { near: TALL ? 1.9 : 1.1, middle: .74, far: .4 }[s.near ?? 'middle'] * im.height / im.width), floor = close ? ground - (full - h) / H : ground, foot = !TALL && s.effect === 'backdrop' && PLACES[s.place].flow[0] > 2 ? Math.max(floor, 1.05) : floor, [, a, b] = STANDS[s.stand ?? 'right'], mist = air(s), w = h * im.width / im.height, turn = (s.stand ?? 'right') === 'left';
+  const im = PEOPLE.get(s.who), F = figureOf(s.who), N = NEARNESS[s.near ?? 'middle'], close = s.near === 'near', [tall, ground] = N[TALL ? 'tall' : 'wide'], full = tall * H * (close ? 1 : F.size ?? 1), h = Math.min(full, W * { near: TALL ? 1.9 : 1.1, middle: .74, far: .4 }[s.near ?? 'middle'] * im.height / im.width), floor = close ? ground - (full - h) / H : ground, foot = !TALL && s.effect === 'backdrop' && PLACES[s.place].flow[0] > 2 ? Math.max(floor, 1.05) : floor, [, a, b] = STANDS[s.stand ?? 'right'], mist = air(s), w = h * im.width / im.height, turn = (s.stand ?? 'right') === 'left';
   const body = once(`${s.who} ${h | 0} ${turn} ${mist} ${s.light} ${s.place}`, () => canvas(Math.ceil(w * SHARP) + 40, Math.ceil(h * SHARP) + 20, (x, cw, ch) => {
     const put = (c) => { c.save(); if (turn) { c.translate(cw, 0); c.scale(-1, 1); } c.imageSmoothingQuality = 'high'; c.drawImage(im, 20, 10, w * SHARP, h * SHARP); c.restore(); }; put(x);
     const day = s.effect === 'backdrop' && !PLACES[s.place].dark, k = day ? .5 : s.effect === 'backdrop' ? .95 : { mist: .36, corridor: .34 }[s.effect] ?? .5;

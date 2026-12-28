@@ -8,7 +8,7 @@ import path from 'node:path';
 import { ffmpeg, ffmpegPipe } from './ffmpeg.mjs';
 import { filesOf } from './backdrops.js';
 import { bookAt, isBook } from './book.js';
-import { ROOMY } from './figures.js';
+import { shownIn } from './figures.js';
 import { frameOf, QUALITIES } from './frames.js';
 import { mix } from './mix.mjs';
 import { remember } from './share.mjs';
@@ -48,7 +48,7 @@ const hash = (...parts) => { const h = createHash('sha256'); for (const p of par
 function sceneKey(board, n, root, engine, frame) {
   const { fps, style, font, calm, quality } = board, join = joins(board, n), shown = [n, ...(['blend', 'turn'].includes(join.enter) ? [n - 1] : [])].map((i) => board.scenes[i]), files = shown.flatMap((s) => ['image', 'backdrop', 'mask', 'emblem'].map((k) => s[k]).concat(s.images ?? [], (s.props ?? []).map((p) => p.image), (s.cards ?? []).map((c) => c.image), s.book?.image)).filter(Boolean);
   const book = isBook(board.scenes[n]) && bookAt(board, n), look = shown.map(({ captions, sounds, id, start, firstFrame, transition, phone, ...x }) => [x, (captions ?? []).map(({ voice, delivery, ...c }) => c), ...(frame && phone ? [phone] : [])]);
-  return hash(engine, String(fps), JSON.stringify([style, font, join, look, ...(book ? [[book.since, book.title]] : []), ...(calm ? ['calm'] : []), ...(quality ? [quality] : []), ...(frame ? [frame] : [])]), ...files.map((f) => fs.readFileSync(inside(root, f))), ...shown.flatMap((s) => [...(s.effect === 'backdrop' ? filesOf(s.place) : []), ...(s.who && ROOMY.includes(s.effect) ? [`figures/${s.who}.webp`] : []), ...(s.effect === 'puppets' ? [s.lead, s.other].filter(Boolean).map((w) => `figures/${w}-puppet.webp`) : []), ...(s.effect === 'cards' ? (s.cards ?? []).flatMap((c) => c.who ? [`figures/${c.who}.webp`] : c.place ? [`backdrops/${c.place}.webp`] : []) : []), ...(isBook(s) ? [s.book.place && `backdrops/${s.book.place}.webp`, ...[s.book.left, s.book.right].map((w) => w && `figures/${w}.webp`)].filter(Boolean) : [])]).map((f) => fs.readFileSync(path.join(ENGINE, f))));
+  return hash(engine, String(fps), JSON.stringify([style, font, join, look, ...(book ? [[book.since, book.title]] : []), ...(calm ? ['calm'] : []), ...(quality ? [quality] : []), ...(frame ? [frame] : [])]), ...files.map((f) => fs.readFileSync(inside(root, f))), ...shown.flatMap((s) => shownIn(s).filter((w) => board.people?.[w]).flatMap((w) => [JSON.stringify(board.people[w]), ...['image', 'puppet'].map((k) => fs.readFileSync(inside(root, board.people[w][k])))])), ...shown.flatMap((s) => [...(s.effect === 'backdrop' ? filesOf(s.place) : []), ...shownIn(s).filter((w) => !board.people?.[w]).map((w) => `figures/${w}${s.effect === 'puppets' ? '-puppet' : ''}.webp`), ...(s.effect === 'cards' ? (s.cards ?? []).filter((c) => c.place).map((c) => `backdrops/${c.place}.webp`) : []), ...(isBook(s) && s.book.place ? [`backdrops/${s.book.place}.webp`] : [])]).map((f) => fs.readFileSync(path.join(ENGINE, f))));
 }
 const workers = () => Number(process.env.TRAILER_WORKERS) || Math.max(1, Math.min(4, Math.floor(os.cpus().length * .75), Math.floor(os.totalmem() / 2 ** 31)));
 
