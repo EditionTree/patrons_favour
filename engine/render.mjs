@@ -35,7 +35,7 @@ async function launch() {
 }
 async function page1(server, frame, quality) {
   const { W: width, H: height } = frameOf(frame), q = new URLSearchParams({ ...(frame ? { frame } : {}), ...(quality ? { quality } : {}) }), browser = await launch(), page = await browser.newPage({ viewport: { width, height } }), faults = []; page.on('pageerror', (e) => faults.push(e.message));
-  try { await page.goto(`http://127.0.0.1:${server.address().port}/engine/page.html?${q}`); await page.waitForFunction(() => 'shot' in window, null, { timeout: 20000 }); await page.evaluate(() => window.ready); } catch (e) { await browser.close(); throw new Error(faults[0] ?? e.message); }
+  try { await page.goto(`http://127.0.0.1:${server.address().port}/engine/page.html?${q}`, { timeout: 120000 }); await page.waitForFunction(() => 'shot' in window, null, { timeout: 60000 }); await page.evaluate(() => window.ready); } catch (e) { await browser.close(); throw new Error(faults[0] ?? e.message); }
   return { browser, shot: async (n, u, words) => Buffer.from(await page.evaluate(([n, u, words]) => window.shot(n, u, words), [n, u, words]), 'base64') };
 }
 /** A page to draw in. If the graphics card or the browser stops, a new one is opened and the frame is drawn again. */
