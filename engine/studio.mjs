@@ -359,6 +359,7 @@ need(); if (body.on !== true) { unshare(); leavePass(); return view(); } unshare
       if (!f) return reply(404, { error: 'There is nothing here.' }); send(q, r, f);
     } catch (e) { if (r.headersSent) return r.destroy(); if (!(e instanceof Refused) && !e.message) log(e); reply(e.status ?? 400, { error: e.message }); }
   });
+  server.keepAliveTimeout = 0; // after a few busy seconds, such as mixing sound, the usual limit would cut off the page's next request
   return { server, token, watching: () => pages.size, stop: () => { unshare(); POST.stop(); server.close(); server.closeAllConnections?.(); }, listen: (port = 0) => new Promise((ok, bad) => server.once('error', bad).listen(port, '127.0.0.1', () => ok(`http://127.0.0.1:${server.address().port}/?key=${token}`))) };
 }
 /** Show a file in the computer's own file browser. */
